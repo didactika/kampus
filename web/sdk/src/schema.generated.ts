@@ -1120,6 +1120,231 @@ export type paths = {
         patch?: never;
         trace?: never;
     };
+    "/activity_survey/surveys/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A survey as the caller finds it, by its course module: its questions, what they wrote or answered and what they may do */
+        get: operations["get_activity_survey_surveys_id"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/activity_survey/surveys/{id}/draft": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Keep what is written so far, without sending it */
+        put: operations["put_activity_survey_surveys_id_draft"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/activity_survey/surveys/{id}/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The responses, in a CSV file (query `group`) */
+        get: operations["get_activity_survey_surveys_id_export"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/activity_survey/surveys/{id}/participation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** How many people are expected to answer and how many did */
+        get: operations["get_activity_survey_surveys_id_participation"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/activity_survey/surveys/{id}/people": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The people of a survey with names, and whether each answered (query `search`, `group`, `answered`, `limit`, `after`) */
+        get: operations["get_activity_survey_surveys_id_people"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/activity_survey/surveys/{id}/questions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The questions as they are taken to another survey: without the files of its notes */
+        get: operations["get_activity_survey_surveys_id_questions"];
+        /** Change the questions: those given, in their order, are the ones it has */
+        put: operations["put_activity_survey_surveys_id_questions"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/activity_survey/surveys/{id}/questions/{question}/texts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What was written to a question, in no order (query `group`, `limit`, `after`) */
+        get: operations["get_activity_survey_surveys_id_questions_question_texts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/activity_survey/surveys/{id}/reminders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Remind those who did not answer, at most once a day */
+        post: operations["post_activity_survey_surveys_id_reminders"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/activity_survey/surveys/{id}/responses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The responses, each with its answers (query `group`, `account`, `limit`, `after`) */
+        get: operations["get_activity_survey_surveys_id_responses"];
+        put?: never;
+        /** Send the answers; where they may be changed, they take the place of those sent before */
+        post: operations["post_activity_survey_surveys_id_responses"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/activity_survey/surveys/{id}/responses/{response}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Take a response away */
+        delete: operations["delete_activity_survey_surveys_id_responses_response"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/activity_survey/surveys/{id}/results": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What the answers add up to, or why it is not shown (query `group`) */
+        get: operations["get_activity_survey_surveys_id_results"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/activity_survey/surveys/{id}/templates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The questions kept in the course and above it, and where more may be kept */
+        get: operations["get_activity_survey_surveys_id_templates"];
+        put?: never;
+        /** Keep the questions of the survey with a name, to be used again */
+        post: operations["post_activity_survey_surveys_id_templates"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/activity_survey/surveys/{id}/templates/{template}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The questions of a template */
+        get: operations["get_activity_survey_surveys_id_templates_template"];
+        put?: never;
+        post?: never;
+        /** Delete a template */
+        delete: operations["delete_activity_survey_surveys_id_templates_template"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/calendar/agenda": {
         parameters: {
             query?: never;
@@ -6780,6 +7005,398 @@ export type components = {
              * @description The version of the row.
              */
             version: number;
+        };
+        /** @description What is answered to a question: only what its kind asks for. */
+        ActivitySurveyAnswer: {
+            /**
+             * @description The number.
+             * @default null
+             */
+            number: string | null;
+            /**
+             * @description The options chosen.
+             * @default []
+             */
+            options: string[];
+            /**
+             * Format: uuid
+             * @description The question.
+             */
+            question: string;
+            /**
+             * @description The text.
+             * @default null
+             */
+            text: string | null;
+        };
+        /** @description What has to be answered before for something to be asked. */
+        ActivitySurveyDepends: {
+            /**
+             * Format: uuid
+             * @description The option to be chosen in it.
+             */
+            option: string;
+            /**
+             * Format: uuid
+             * @description A question that comes before, with options.
+             */
+            question: string;
+        };
+        /** @description What a question asks for, or what stands between questions. */
+        ActivitySurveyKind: "section" | "note" | "choice" | "rating" | "number" | "text";
+        /** @description How many times an option was chosen. */
+        ActivitySurveyOptionTaken: {
+            /**
+             * Format: int64
+             * @description In how many responses.
+             */
+            answers: number;
+            /**
+             * Format: uuid
+             * @description The option.
+             */
+            option: string;
+        };
+        /** @description How many people take part in a survey. */
+        ActivitySurveyParticipation: {
+            /**
+             * Format: int64
+             * @description Of those, how many did.
+             */
+            answered: number;
+            /**
+             * Format: int64
+             * @description How many are expected to answer.
+             */
+            expected: number;
+            /** @description Whether they may be reminded now. */
+            may_remind: boolean;
+            /**
+             * Format: date-time
+             * @description When those who did not were last reminded.
+             */
+            reminded_at: string | null;
+        };
+        /** @description Where questions may be kept. */
+        ActivitySurveyPlace: {
+            /** @description What it is. */
+            kind: components["schemas"]["ScopeKind"];
+            /** @description Whether the person may keep questions there. */
+            may_keep: boolean;
+            /**
+             * Format: uuid
+             * @description The scope.
+             */
+            scope: string;
+        };
+        /** @description A question of a survey, or what stands between them. What its kind has no use for is left as it is by default. */
+        ActivitySurveyQuestion: {
+            /**
+             * @description What a note says, with format.
+             * @default
+             */
+            content: string;
+            /**
+             * @description What has to be answered before for it to be asked; always without it.
+             * @default null
+             */
+            depends: components["schemas"]["ActivitySurveyDepends"] | null;
+            /**
+             * Format: uuid
+             * @description The question, which whoever writes it identifies.
+             */
+            id: string;
+            /** @description What it asks for. */
+            kind: components["schemas"]["ActivitySurveyKind"];
+            /**
+             * @description Whether a text has room for several lines.
+             * @default false
+             */
+            long: boolean;
+            /**
+             * @description The most a number may be.
+             * @default null
+             */
+            max: string | null;
+            /**
+             * @description The least a number may be.
+             * @default null
+             */
+            min: string | null;
+            /**
+             * @description The options, in their order.
+             * @default []
+             */
+            options: components["schemas"]["ActivitySurveyWrittenOption"][];
+            /**
+             * @description Whether it has to be answered.
+             * @default false
+             */
+            required: boolean;
+            /**
+             * @description Whether several options may be chosen.
+             * @default false
+             */
+            several: boolean;
+            /**
+             * @description The question itself, or the title of a section.
+             * @default
+             */
+            text: string;
+        };
+        /** @description What a question adds up to. */
+        ActivitySurveyQuestionResults: {
+            /**
+             * Format: int64
+             * @description How many responses answered it.
+             */
+            answers: number;
+            /** @description The least. */
+            least: string | null;
+            /** @description The mean of its numbers, or of the values of a rating. */
+            mean: string | null;
+            /** @description The one in the middle. */
+            median: string | null;
+            /** @description The most. */
+            most: string | null;
+            /** @description How many chose each of its options. */
+            options: components["schemas"]["ActivitySurveyOptionTaken"][];
+            /**
+             * Format: uuid
+             * @description The question.
+             */
+            question: string;
+            /** @description How its numbers spread: one by one when few are different, otherwise by ranges. */
+            ranges: components["schemas"]["ActivitySurveyRange"][];
+        };
+        /** @description The questions of a survey, all of them, as they are changed and kept. */
+        ActivitySurveyQuestionSet: {
+            /** @description The questions, in their order. */
+            questions: components["schemas"]["ActivitySurveyQuestion"][];
+        };
+        /** @description How many numbers fall between two, or how many are the same one. */
+        ActivitySurveyRange: {
+            /**
+             * Format: int64
+             * @description How many.
+             */
+            answers: number;
+            /** @description From this one. */
+            from: string;
+            /** @description To this one, which only the last range includes; the same as the other when a number is counted by itself. */
+            to: string;
+        };
+        /** @description A person of a survey with a name. */
+        ActivitySurveyRespondent: {
+            /**
+             * Format: uuid
+             * @description The person.
+             */
+            account: string;
+            /** @description Whether they take part in the course now. */
+            active: boolean;
+            /**
+             * Format: date-time
+             * @description When they last did.
+             */
+            answered_at: string | null;
+            /** @description The name they show. */
+            name: string;
+            /**
+             * Format: int32
+             * @description How many times they answered.
+             */
+            times: number;
+        };
+        /** @description A page of the people of a survey, by name. */
+        ActivitySurveyRespondents: {
+            /** @description The people of the page. */
+            items: components["schemas"]["ActivitySurveyRespondent"][];
+            /** @description Where the next page starts, when there are more. */
+            next: string | null;
+            /**
+             * Format: int64
+             * @description How many people the search finds in all.
+             */
+            total: number;
+        };
+        /** @description What was answered at once. */
+        ActivitySurveyResponse: {
+            /**
+             * Format: uuid
+             * @description Whoever gave it; nobody in an anonymous survey.
+             */
+            account: string | null;
+            /** @description What was answered. */
+            answers: components["schemas"]["ActivitySurveyAnswer"][];
+            /**
+             * Format: uuid
+             * @description The response.
+             */
+            id: string;
+            /** @description The name they show. */
+            name: string | null;
+            /**
+             * Format: int64
+             * @description Its place among those there are, from one.
+             */
+            number: number;
+            /**
+             * Format: date-time
+             * @description When; it is not known in an anonymous survey.
+             */
+            submitted_at: string | null;
+        };
+        /** @description A page of responses. */
+        ActivitySurveyResponses: {
+            /** @description The responses of the page. */
+            items: components["schemas"]["ActivitySurveyResponse"][];
+            /** @description Where the next page starts, when there are more. */
+            next: string | null;
+            /**
+             * Format: int64
+             * @description How many there are in all.
+             */
+            total: number;
+            /**
+             * Format: int64
+             * @description How many more there are in an anonymous survey that wait to come in with others.
+             */
+            waiting: number;
+        };
+        /** @description What a survey adds up to. */
+        ActivitySurveyResults: {
+            /** @description What each question adds up to, in their order. */
+            questions: components["schemas"]["ActivitySurveyQuestionResults"][];
+            /**
+             * Format: int64
+             * @description How many responses they are of.
+             */
+            responses: number;
+            /** @description Whether they are here, or why not. */
+            shown: components["schemas"]["ActivitySurveyShown"];
+            /**
+             * Format: int64
+             * @description How many more there are in an anonymous survey that wait to come in with others.
+             */
+            waiting: number;
+        };
+        /** @description Whether the results of a survey are for whoever reads it. */
+        ActivitySurveyShown: "shown" | "never" | "after_answering" | "too_few";
+        /** @description A survey as a person finds it. */
+        ActivitySurveySurvey: {
+            /** @description Whether nobody can tell who answered what. */
+            anonymous: boolean;
+            /** @description Whether somebody answered, and so what they answered to stays as it is. */
+            answered: boolean;
+            /**
+             * Format: date-time
+             * @description When they last did.
+             */
+            answered_at: string | null;
+            /** @description Whether a person may change what they answered. */
+            change: boolean;
+            /**
+             * Format: date-time
+             * @description Since when there is something of theirs that was not sent.
+             */
+            draft_at: string | null;
+            /** @description Whether they prepare its questions. */
+            edits: boolean;
+            /** @description Whether they take responses away and remind those who did not answer. */
+            manages: boolean;
+            /** @description Whether they may answer now, or change what they answered. */
+            may_answer: boolean;
+            /** @description What the person has written: what they left without sending or, when they may change it, what they answered. */
+            mine: components["schemas"]["ActivitySurveyAnswer"][];
+            /** @description Its questions, in their order; none before it opens, but for whoever prepares it or reads its results. */
+            questions: components["schemas"]["ActivitySurveyQuestion"][];
+            /** @description Whether they may see the results, or why not. */
+            results: components["schemas"]["ActivitySurveyShown"];
+            /** @description Whether they read what others answered. */
+            reviews: boolean;
+            /** @description Whether a person may answer several times. */
+            several: boolean;
+            /**
+             * Format: int32
+             * @description How many times they answered.
+             */
+            times: number;
+            /**
+             * Format: int32
+             * @description The version of its questions, to change them.
+             */
+            version: number;
+            /** @description Where this moment falls between the dates that apply to the person. */
+            window: components["schemas"]["ActivitySurveyWindow"];
+        };
+        /** @description Questions kept to be used again. */
+        ActivitySurveyTemplate: {
+            /**
+             * Format: uuid
+             * @description The template.
+             */
+            id: string;
+            /** @description Whether the person may delete it. */
+            may_delete: boolean;
+            /** @description Its name. */
+            name: string;
+            /**
+             * Format: int64
+             * @description How many questions it has.
+             */
+            questions: number;
+            /**
+             * Format: uuid
+             * @description Where it is kept, and so in which courses it is offered.
+             */
+            scope: string;
+        };
+        /** @description The templates a survey may use, and where they are kept. */
+        ActivitySurveyTemplates: {
+            /** @description The templates, by name. */
+            items: components["schemas"]["ActivitySurveyTemplate"][];
+            /** @description The course of the survey and what is above it, the nearest first. */
+            places: components["schemas"]["ActivitySurveyPlace"][];
+        };
+        /** @description Where a moment falls between the dates that apply to a person. */
+        ActivitySurveyWindow: "early" | "open" | "late" | "closed";
+        /** @description A page of what was written to a question. */
+        ActivitySurveyWritings: {
+            /** @description The texts of the page. */
+            items: components["schemas"]["ActivitySurveyWritten"][];
+            /** @description Where the next page starts, when there are more. */
+            next: string | null;
+            /**
+             * Format: int64
+             * @description How many there are in all.
+             */
+            total: number;
+        };
+        /** @description A text somebody wrote. */
+        ActivitySurveyWritten: {
+            /**
+             * Format: uuid
+             * @description Which one it is.
+             */
+            id: string;
+            /** @description The text. */
+            text: string;
+        };
+        /** @description An option of a question. */
+        ActivitySurveyWrittenOption: {
+            /**
+             * Format: uuid
+             * @description The option.
+             */
+            id: string;
+            /** @description What it says. */
+            text: string;
+            /**
+             * @description What it is worth in a rating.
+             * @default null
+             */
+            value: string | null;
         };
         /** @description A type of activity or material, as registered. */
         ActivityType: {
@@ -15691,6 +16308,700 @@ export interface operations {
                 content: {
                     "text/html": string;
                 };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_activity_survey_surveys_id: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActivitySurveySurvey"];
+                };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    put_activity_survey_surveys_id_draft: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Any value; a request that changes something with a session cookie must carry it. */
+                "x-kampus": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description An answer for each question that has one. */
+                    answers: {
+                        /**
+                         * @description The number.
+                         * @default null
+                         */
+                        number?: string | number | null;
+                        /**
+                         * @description The options chosen.
+                         * @default []
+                         */
+                        options?: string[];
+                        /**
+                         * Format: uuid
+                         * @description The question.
+                         */
+                        question: string;
+                        /**
+                         * @description The text.
+                         * @default null
+                         */
+                        text?: string | null;
+                    }[];
+                };
+            };
+        };
+        responses: {
+            /** @description Done, with nothing to answer */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_activity_survey_surveys_id_export: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
+                };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_activity_survey_surveys_id_participation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActivitySurveyParticipation"];
+                };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_activity_survey_surveys_id_people: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActivitySurveyRespondents"];
+                };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_activity_survey_surveys_id_questions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActivitySurveyQuestionSet"];
+                };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    put_activity_survey_surveys_id_questions: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Any value; a request that changes something with a session cookie must carry it. */
+                "x-kampus": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description The questions, in their order. */
+                    questions: {
+                        /**
+                         * @description What a note says, with format.
+                         * @default
+                         */
+                        content?: string;
+                        /**
+                         * @description What has to be answered before for it to be asked; always without it.
+                         * @default null
+                         */
+                        depends?: {
+                            /**
+                             * Format: uuid
+                             * @description The option to be chosen in it.
+                             */
+                            option: string;
+                            /**
+                             * Format: uuid
+                             * @description A question that comes before, with options.
+                             */
+                            question: string;
+                        } | null;
+                        /**
+                         * Format: uuid
+                         * @description The question, which whoever writes it identifies.
+                         */
+                        id: string;
+                        /** @description What it asks for. */
+                        kind: "section" | "note" | "choice" | "rating" | "number" | "text";
+                        /**
+                         * @description Whether a text has room for several lines.
+                         * @default false
+                         */
+                        long?: boolean;
+                        /**
+                         * @description The most a number may be.
+                         * @default null
+                         */
+                        max?: string | number | null;
+                        /**
+                         * @description The least a number may be.
+                         * @default null
+                         */
+                        min?: string | number | null;
+                        /**
+                         * @description The options, in their order.
+                         * @default []
+                         */
+                        options?: {
+                            /**
+                             * Format: uuid
+                             * @description The option.
+                             */
+                            id: string;
+                            /** @description What it says. */
+                            text: string;
+                            /**
+                             * @description What it is worth in a rating.
+                             * @default null
+                             */
+                            value?: string | number | null;
+                        }[];
+                        /**
+                         * @description Whether it has to be answered.
+                         * @default false
+                         */
+                        required?: boolean;
+                        /**
+                         * @description Whether several options may be chosen.
+                         * @default false
+                         */
+                        several?: boolean;
+                        /**
+                         * @description The question itself, or the title of a section.
+                         * @default
+                         */
+                        text?: string;
+                    }[];
+                };
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActivitySurveySurvey"];
+                };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_activity_survey_surveys_id_questions_question_texts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                question: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActivitySurveyWritings"];
+                };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    post_activity_survey_surveys_id_reminders: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Any value; a request that changes something with a session cookie must carry it. */
+                "x-kampus": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done, with nothing to answer */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_activity_survey_surveys_id_responses: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActivitySurveyResponses"];
+                };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    post_activity_survey_surveys_id_responses: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Any value; a request that changes something with a session cookie must carry it. */
+                "x-kampus": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description An answer for each question that has one. */
+                    answers: {
+                        /**
+                         * @description The number.
+                         * @default null
+                         */
+                        number?: string | number | null;
+                        /**
+                         * @description The options chosen.
+                         * @default []
+                         */
+                        options?: string[];
+                        /**
+                         * Format: uuid
+                         * @description The question.
+                         */
+                        question: string;
+                        /**
+                         * @description The text.
+                         * @default null
+                         */
+                        text?: string | null;
+                    }[];
+                };
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActivitySurveySurvey"];
+                };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    delete_activity_survey_surveys_id_responses_response: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Any value; a request that changes something with a session cookie must carry it. */
+                "x-kampus": string;
+            };
+            path: {
+                id: string;
+                response: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done, with nothing to answer */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_activity_survey_surveys_id_results: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActivitySurveyResults"];
+                };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_activity_survey_surveys_id_templates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActivitySurveyTemplates"];
+                };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    post_activity_survey_surveys_id_templates: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Any value; a request that changes something with a session cookie must carry it. */
+                "x-kampus": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description Its name. */
+                    name: string;
+                    /**
+                     * Format: uuid
+                     * @description The course or what is above it where they are kept.
+                     */
+                    scope: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Done, with nothing to answer */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_activity_survey_surveys_id_templates_template: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                template: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActivitySurveyQuestionSet"];
+                };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    delete_activity_survey_surveys_id_templates_template: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Any value; a request that changes something with a session cookie must carry it. */
+                "x-kampus": string;
+            };
+            path: {
+                id: string;
+                template: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done, with nothing to answer */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description A problem (RFC 9457) */
             default: {

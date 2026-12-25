@@ -53,6 +53,10 @@ rectangle "Kampus" {
   package "choice" {
     usecase "See who chose what" as UC_reviewChoice
   }
+  package "survey" {
+    usecase "Write the questions of a survey" as UC_writeSurvey
+    usecase "Read the results of a survey" as UC_reviewSurvey
+  }
   package "assignment" {
     usecase "Grade an assignment" as UC_gradeAssignment
   }
@@ -88,6 +92,8 @@ A_Teacher --> UC_createRule
 A_Teacher --> UC_resetActivity
 A_Teacher --> UC_manageFolder
 A_Teacher --> UC_reviewChoice
+A_Teacher --> UC_writeSurvey
+A_Teacher --> UC_reviewSurvey
 A_Teacher --> UC_gradeAssignment
 A_Teacher --> UC_readReport
 A_Teacher --> UC_exportReport
