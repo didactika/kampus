@@ -69,6 +69,10 @@ pub(super) struct Placed {
 
 /// Somebody in a forum.
 #[derive(Debug, Clone)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "each is one thing they may do or not"
+)]
 pub(super) struct Here {
     /// How they act.
     pub(super) actor: Actor,
@@ -126,24 +130,16 @@ impl Here {
         self.beyond
     }
 
-    /// Whether they read a discussion.
-    pub(super) fn reads(&self, placed: &Placed) -> bool {
-        self.every_group()
-            || !placed.of_group
-            || placed.group.is_some_and(|group| self.groups.contains(&group))
-    }
-
     /// Whether the groups let them write in a discussion they read: in one of a group, its members; in one of everybody,
     /// anybody but where groups are separate, since the others would read them.
     fn in_group(&self, placed: &Placed) -> bool {
         match self.mode {
             _ if self.beyond => true,
-            GroupMode::None => true,
             GroupMode::Separate | GroupMode::Visible if placed.of_group => {
                 placed.group.is_some_and(|group| self.groups.contains(&group))
             }
             GroupMode::Separate => false,
-            GroupMode::Visible => true,
+            GroupMode::None | GroupMode::Visible => true,
         }
     }
 
@@ -262,7 +258,7 @@ impl Forums {
                 &opened.module.settings,
                 edit_minutes.as_i64().unwrap_or(DEFAULT_EDIT_MINUTES),
             ),
-            actor: actor.clone(),
+            actor: *actor,
             opened,
             me,
             rights: Rights {

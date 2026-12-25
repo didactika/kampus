@@ -41,8 +41,7 @@ use kampus_common::Timestamp;
 use serde_json::Value;
 
 use crate::settings::activities::{
-    ANSWERED_ANNOUNCEMENTS, IDLE_DAYS, KIND, LIMIT_HOURS, LIMIT_MESSAGES, MAX_FILE_MB,
-    MAX_FILES, ONE_EACH,
+    ANSWERED_ANNOUNCEMENTS, IDLE_DAYS, KIND, LIMIT_HOURS, LIMIT_MESSAGES, MAX_FILE_MB, MAX_FILES, ONE_EACH,
 };
 use crate::{Closed, Kind};
 

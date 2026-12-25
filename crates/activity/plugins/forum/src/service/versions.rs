@@ -48,7 +48,13 @@ use crate::{Forums, Version, Versions};
 fn before(cursor: Option<&Cursor>) -> Result<Option<i32>> {
     let wrong = || Error::validation("common.page_invalid", vec![FieldError::new("after", "cursor")]);
     cursor
-        .map(|cursor| cursor.as_bytes().try_into().map(i32::from_be_bytes).map_err(|_| wrong()))
+        .map(|cursor| {
+            cursor
+                .as_bytes()
+                .try_into()
+                .map(i32::from_be_bytes)
+                .map_err(|_| wrong())
+        })
         .transpose()
 }
 
