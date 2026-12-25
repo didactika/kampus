@@ -156,9 +156,8 @@ async fn remove(
     Extension(caller): Extension<Caller>,
     Path((scope, schedule)): Path<(String, String)>,
 ) -> ApiResult<Response> {
-    shared
-        .reports()?
-        .stop_sending(caller.signed_in()?, (id(&scope)?, id(&schedule)?))
-        .await?;
+    let scope: ScopeId = id(&scope)?;
+    let actor = caller.acting(shared.identity()?, EXPORT, scope).await?;
+    shared.reports()?.stop_sending(actor, (scope, id(&schedule)?)).await?;
     Ok(StatusCode::NO_CONTENT.into_response())
 }
