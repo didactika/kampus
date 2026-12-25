@@ -37,3 +37,4 @@
 pub mod conditions;
 pub mod notifications;
 pub mod notify;
+pub mod reports;
