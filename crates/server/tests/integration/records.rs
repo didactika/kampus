@@ -607,7 +607,31 @@ async fn a_teacher_exports_the_grades_of_a_course_as_a_file_only_they_read() {
     .execute(site.db.pool())
     .await
     .unwrap();
-    assert_eq!(records.expire_exports(&site.context).await.unwrap(), 1);
+    let files_are = async |from: &str, to: &str| {
+        sqlx::query(sqlx::AssertSqlSafe(format!(
+            "alter table {}.\"{from}\" rename to \"{to}\"",
+            site.db.prefix().schema("files")
+        )))
+        .execute(site.db.pool())
+        .await
+        .unwrap();
+    };
+    files_are("file", "away").await;
+    records.expire_exports(&site.context).await.unwrap_err();
+    files_are("away", "file").await;
+    assert_eq!(
+        records.expire_exports(&site.context).await.unwrap(),
+        1,
+        "an export names its file until the file goes"
+    );
+    let left: i64 = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
+        "select count(*) from {}.\"file\" where area_code = 'records.export'",
+        site.db.prefix().schema("files")
+    )))
+    .fetch_one(site.db.pool())
+    .await
+    .unwrap();
+    assert_eq!(left, 0);
     let gone = site
         .call(
             Method::GET,

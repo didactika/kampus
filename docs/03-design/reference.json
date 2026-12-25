@@ -5524,7 +5524,8 @@
               "key": "thanks"
             }
           ],
-          "summary": "Questions to a group of people, with a name or without one"
+          "summary": "Questions to a group of people, with a name or without one",
+          "tells_who_took_part": false
         }
       ],
       "commands": [],
@@ -5682,6 +5683,7 @@
         }
       ],
       "progress_rules": [],
+      "reports": [],
       "rule_actions": [],
       "settings": [],
       "summary": "Questions to a group of people, with a name or without one",

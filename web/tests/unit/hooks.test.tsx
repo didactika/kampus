@@ -86,6 +86,18 @@ describe("a change", () => {
     expect(router.refresh).toHaveBeenCalledOnce();
   });
 
+  it("tells that the page is being read again until it has been read", async () => {
+    const hook = await start();
+    const reading = pending<void>();
+    router.refresh.mockReturnValueOnce(reading.promise);
+    await act(async () => {
+      await hook.now().run(() => Promise.resolve());
+    });
+    expect(hook.now()).toMatchObject({ busy: false, refreshing: true });
+    await act(async () => reading.end());
+    expect(hook.now()).toMatchObject({ busy: false, refreshing: false });
+  });
+
   it("gives what is wrong with each field until the person changes it", async () => {
     const hook = await start();
     const refused = new ApiError(422, "x", {}, [
