@@ -39,7 +39,6 @@ use kampus_activity::{ActivityFuture, Identities, ModuleChange, ModuleImport, Mo
 use kampus_common::{Error, FieldError, Result};
 use kampus_db::Database;
 use serde_json::Value;
-use uuid::Uuid;
 
 use super::{sql, table};
 use crate::settings::activities::ANONYMOUS;
