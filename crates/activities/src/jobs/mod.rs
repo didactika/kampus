@@ -32,30 +32,56 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // ------------------------------------------------------------------------------
 
-//! The jobs of activities, run by the task runner: the daily purge of course modules whose time in the
-//! recycle bin ended.
+//! The jobs of activities, run by the task runner: the daily purges of the course modules whose time in the recycle bin
+//! ended and of the visits a campus keeps no longer.
 
 use kampus_module::{JobDeclaration, JobFuture, JobRun, ScheduleDeclaration};
 
 use crate::Activities;
 
 /// The jobs of this module.
-pub const JOBS: &[JobDeclaration] = &[JobDeclaration {
-    code: "activities.purge",
-    summary: "Remove the course modules whose time in the recycle bin ended",
-    max_attempts: 3,
-    backoff_seconds: 300,
-    timeout_seconds: 1800,
-    concurrency: Some("all"),
-    run: purge,
-}];
+pub const JOBS: &[JobDeclaration] = &[
+    JobDeclaration {
+        code: "activities.purge",
+        summary: "Remove the course modules whose time in the recycle bin ended",
+        max_attempts: 3,
+        backoff_seconds: 300,
+        timeout_seconds: 1800,
+        concurrency: Some("all"),
+        run: purge,
+    },
+    JobDeclaration {
+        code: "activities.purge_visits",
+        summary: "Remove the visits to courses and activities each campus keeps no longer",
+        max_attempts: 3,
+        backoff_seconds: 300,
+        timeout_seconds: 1800,
+        concurrency: Some("all"),
+        run: purge_visits,
+    },
+];
 
 /// The schedules of this module.
-pub const SCHEDULES: &[ScheduleDeclaration] = &[ScheduleDeclaration {
-    job: "activities.purge",
-    cron: "30 3 * * *",
-    time_zone: "UTC",
-}];
+pub const SCHEDULES: &[ScheduleDeclaration] = &[
+    ScheduleDeclaration {
+        job: "activities.purge",
+        cron: "30 3 * * *",
+        time_zone: "UTC",
+    },
+    ScheduleDeclaration {
+        job: "activities.purge_visits",
+        cron: "45 3 * * *",
+        time_zone: "UTC",
+    },
+];
+
+/// Runs the purge of visits.
+fn purge_visits(run: JobRun<'_>) -> JobFuture<'_> {
+    Box::pin(async move {
+        run.services.service::<Activities>()?.purge_visits().await?;
+        Ok(())
+    })
+}
 
 /// Runs the purge.
 fn purge(run: JobRun<'_>) -> JobFuture<'_> {

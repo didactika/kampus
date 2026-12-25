@@ -37,7 +37,8 @@
  * installed on the site are spoken: in the pages of a course the one the course is given in, if it is given in one; then
  * the one of the profile of the person, then the one of the browser, then the default one of the campus. What the
  * campus renamed, such as its courses, is told with its words: those of the course in its pages, and those of the campus
- * elsewhere. Moments are told in the time zone of the profile, in UTC without one; a component that tells a moment to the
+ * elsewhere. Moments are told in the time zone of the profile, without one in the one of the campus, and in UTC when
+ * nobody chose any; a component that tells a moment to the
  * person does it in the browser, which knows the time of their device.
  */
 
@@ -56,8 +57,8 @@ import { directionOf, formatsOf, textOr, type Words } from "./translator";
 /** The profile of the person of the request; none when nobody is signed in. */
 const profile = () => optional<Profile | null>("/users/me/profile", null);
 
-/** The languages installed on the site and the default one of the campus. */
-const site = () => optional<{ readonly installed: readonly string[]; readonly default: string }>("/customise/languages", { installed: ["en"], default: "en" });
+/** The languages installed on the site, the default one of the campus and its time zone, when it chose one. */
+const site = () => optional<{ readonly installed: readonly string[]; readonly default: string; readonly time_zone: string | null }>("/customise/languages", { installed: ["en"], default: "en", time_zone: null });
 
 /** The course whose page is asked for, when the person sees it. */
 async function courseAsked(): Promise<CourseWithOwners | null> {
@@ -89,7 +90,7 @@ async function i18nOf(course: CourseWithOwners | null) {
   const language = spoken(course?.language_code) ?? spoken(person?.language_code) ?? languageOf(asked.get("accept-language"), languages, campus.default);
   const [words, plugins] = await Promise.all([wordsOf(course?.scope ?? account?.campus, language), account ? namesOf(language) : NO_NAMES]);
   const t = translator(language, words, plugins.texts);
-  const timeZone = person?.time_zone && known(person.time_zone) ? person.time_zone : null;
+  const timeZone = [person?.time_zone, campus.time_zone].find((zone) => zone && known(zone)) ?? null;
   return { language, languages, words, plugins, timeZone, direction: directionOf(language), t, or: (key: string, fallback: string) => textOr(t, key, fallback), ...formatsOf(language, timeZone ?? "UTC") };
 }
 

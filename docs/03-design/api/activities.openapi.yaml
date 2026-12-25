@@ -26,6 +26,10 @@ paths:
     post: { summary: 'Start an activity again: what people did goes, what teachers prepared stays (RN-236)', responses: { '200': { description: 'The course module' }, '403': { description: Without activities.module.manage }, '404': { description: Not found or not visible }, '409': { description: 'In the bin, or a grade of it is locked' } } }
   /api/v1/activities/courses/{course_id}/overview:
     get: { summary: 'What is told of each course module the caller may open: dates and limits that apply to them, where they stand, and how much was handed in and waits to be graded for whoever looks at it (RN-242)', responses: { '200': { description: 'Course modules, in the order of the course' }, '404': { description: 'The caller does not enter the course' } } }
+  /api/v1/activities/courses/{course_id}/visits:
+    post: { summary: 'Note that the caller opened a course; a guest leaves none (RN-320)', responses: { '204': { description: Noted }, '403': { description: 'Seen as another role, or with an API token' }, '404': { description: 'The caller does not enter the course' } } }
+  /api/v1/activities/courses/{course_id}/last-visits:
+    get: { summary: 'When each of some people was last in a course, and since when visits are counted (RN-322)', parameters: [{ name: account, in: query, description: 'Once for each person, up to a hundred', schema: { type: array, items: { type: string, format: uuid } } }], responses: { '200': { description: 'The last visit of each who has any' }, '403': { description: Without activities.visits.view }, '404': { description: 'The caller does not enter the course' } } }
   /api/v1/activities/course-modules/{course_module_id}/restore:
     post: { summary: 'Bring back from the recycle bin to its section and place (RN-088)', responses: { '200': { description: Restored }, '409': { description: 'Not in the bin, or its section was deleted' } } }
   /api/v1/activities/course-modules/{course_module_id}/file:

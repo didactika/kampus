@@ -30,12 +30,19 @@ class Exception {
   attempts
   reason
 }
+class Visit {
+  day
+  first_at
+  last_at
+  times
+}
 class RecycleBinItem {
   deleted_at
   expires_at
   error
 }
 class Section <<courses>>
+class Course <<courses>>
 class Account <<identity>>
 class Group <<courses>>
 
@@ -48,6 +55,9 @@ Exception "*" --> "1" CourseModule
 Exception "*" --> "0..1" Account : person
 Exception "*" --> "0..1" Group : or group
 RecycleBinItem "0..1" --> "1" CourseModule
+Visit "*" --> "1" Account
+Visit "*" --> "1" Course
+Visit "*" --> "0..1" CourseModule : of an activity
 note right of Exception
   Person xor group; unique per
   course module and target.

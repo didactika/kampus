@@ -19,6 +19,7 @@ package identity {
     username : text
     email : text
     status : text
+    last_seen_at : timestamptz
     pseudonym : text
     deletion_due_at : timestamptz
   }

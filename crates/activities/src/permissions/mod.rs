@@ -32,7 +32,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // ------------------------------------------------------------------------------
 
-//! The permissions activities declares: placing and changing course modules, and recycling them.
+//! The permissions activities declares: placing and changing course modules, recycling them, and who opened what.
 
 use kampus_module::{PermissionDeclaration, PermissionKind, Risk, ScopeKind};
 
@@ -51,6 +51,9 @@ pub const CONDITIONS_MANAGE: &str = "activities.conditions.manage";
 
 /// Open course modules whatever their access conditions say.
 pub const CONDITIONS_IGNORE: &str = "activities.conditions.ignore";
+
+/// See who opened a course and its activities, and when each person was last in it.
+pub const VISITS_VIEW: &str = "activities.visits.view";
 
 /// The permissions of this module.
 pub const PERMISSIONS: &[PermissionDeclaration] = &[
@@ -77,5 +80,11 @@ pub const PERMISSIONS: &[PermissionDeclaration] = &[
         kind: PermissionKind::Read,
         risks: &[],
         lowest_kind: ScopeKind::Activity,
+    },
+    PermissionDeclaration {
+        code: VISITS_VIEW,
+        kind: PermissionKind::Read,
+        risks: &[Risk::PersonalData],
+        lowest_kind: ScopeKind::Course,
     },
 ];

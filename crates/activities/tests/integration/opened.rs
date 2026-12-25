@@ -74,7 +74,7 @@ fn a_moment_is_early_open_late_or_closed() {
 }
 
 /// The principal of an actor.
-fn person(actor: &Actor) -> PrincipalId {
+pub(crate) fn person(actor: &Actor) -> PrincipalId {
     let Actor::Principal(person) = actor else {
         panic!("a person")
     };
@@ -83,7 +83,7 @@ fn person(actor: &Actor) -> PrincipalId {
 
 impl World {
     /// Makes a group of the course with the learner in it or not.
-    async fn group(&self, name: &str, with_learner: bool) -> GroupId {
+    pub(crate) async fn group(&self, name: &str, with_learner: bool) -> GroupId {
         let fields = GroupFields {
             name: name.to_owned(),
             code: None,
@@ -106,7 +106,7 @@ impl World {
     }
 
     /// Sets how the groups of a scope work.
-    async fn set_group_mode(&self, scope: ScopeId, mode: &str) {
+    pub(crate) async fn set_group_mode(&self, scope: ScopeId, mode: &str) {
         let access = kampus_access::Access::new(
             self.db.clone(),
             std::sync::Arc::new(kampus_common::clock::SystemClock),

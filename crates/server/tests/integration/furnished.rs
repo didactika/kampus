@@ -242,6 +242,12 @@ pub(crate) async fn furnished(site: &Site, admin: &str) -> BTreeMap<&'static str
     let groups = format!("/courses/courses/{course}/groups");
     let group = made(site, admin, &groups, json!({ "name": "Morning" })).await;
     let instance = site.enrol(admin, &course, &account, "learner").await;
+    site.context
+        .service::<kampus_activities::Activities>()
+        .unwrap()
+        .note_visit(course.parse().unwrap(), None, account.parse().unwrap())
+        .await
+        .unwrap();
     done(
         site,
         admin,

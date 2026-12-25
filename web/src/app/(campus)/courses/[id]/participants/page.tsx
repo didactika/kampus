@@ -40,6 +40,7 @@ import { notFound, redirect } from "next/navigation";
 
 import { optional } from "../../../../../api/server";
 import type { CourseWithOwners, RoleView, ViewAsRole } from "../../../../../api/types";
+import { openCourse } from "../../../../../features/course/frame/open-course";
 import { roleName } from "../../../../../features/admin/roles/words";
 import { ParticipantsView } from "../../../../../features/course/participants/ParticipantsView";
 import { type GroupSetView, type GroupView, EVERYONE, type InstanceView, PARTICIPANT_TABS, peopleAddress, type PeoplePage, type RequestView } from "../../../../../features/course/participants/types";
@@ -70,8 +71,9 @@ export default async function ParticipantsPage({ params, searchParams }: Partici
   const { t } = await requestI18n();
   // The tabs that list nobody only ask whether the person may read the participants, and how many there are.
   const address = peopleAddress(id, tab === "people" ? askedOf(EVERYONE, asked) : EVERYONE)(tab === "people" || tab === "groups" ? TABLE_SIZE : 1);
-  const [course, page] = await Promise.all([optional<CourseWithOwners | null>(`/courses/courses/${id}`, null), optional<PeoplePage | null>(address, null)]);
-  if (!course || page === null) notFound();
+  const [open, page] = await Promise.all([openCourse(id), optional<PeoplePage | null>(address, null)]);
+  if (!open || page === null) notFound();
+  const { course, can } = open;
   // A campus or a course that works without groups shows none of them.
   const { enabled: grouped } = await optional<{ readonly enabled: boolean }>(`/customise/scopes/${course.scope}/flags/courses.groups`, { enabled: true });
   if (tab === "groups" && !grouped) redirect(`/courses/${id}/participants`);
@@ -94,6 +96,7 @@ export default async function ParticipantsPage({ params, searchParams }: Partici
       people={{ address, page }}
       instances={instances}
       viewable={viewable}
+      visits={can.has("activities.visits.view")}
       requests={requests}
       groups={groups.map((g, i) => ({ ...g, members: members[i] ?? [] }))}
       sets={sets}
