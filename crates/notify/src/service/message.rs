@@ -76,6 +76,23 @@ fn message(row: &PgRow) -> Message {
     }
 }
 
+/// A message that is not as they are taken.
+fn invalid(field: &'static str, rule: &'static str) -> Error {
+    Error::validation("notify.message_invalid", vec![FieldError::new(field, rule)])
+}
+
+/// The text of a message once sanitised; it says something, unless files go with it.
+pub(crate) fn checked(body: &str, with_files: bool) -> Result<String> {
+    let body = sanitise_rich(body.trim());
+    if plain_of_rich(&body).is_empty() && !with_files {
+        return Err(invalid("body", "required"));
+    }
+    if body.len() > MAX_BODY {
+        return Err(invalid("body", "max_length"));
+    }
+    Ok(body)
+}
+
 impl Notify {
     /// Sends a message to a conversation, with files the actor uploaded to the area of messages; a job of the same
     /// change notifies the other members who did not mute it.
@@ -102,21 +119,9 @@ impl Notify {
                 return Err(not_allowed());
             }
         }
-        let body = sanitise_rich(body.trim());
-        let wrong = if plain_of_rich(&body).is_empty() && files.is_empty() {
-            Some(("body", "required"))
-        } else if body.len() > MAX_BODY {
-            Some(("body", "max_length"))
-        } else if files.len() > MAX_FILES {
-            Some(("files", "max_items"))
-        } else {
-            None
-        };
-        if let Some((field, rule)) = wrong {
-            return Err(Error::validation(
-                "notify.message_invalid",
-                vec![FieldError::new(field, rule)],
-            ));
+        let body = checked(body, !files.is_empty())?;
+        if files.len() > MAX_FILES {
+            return Err(invalid("files", "max_items"));
         }
         let attachments = match (files.is_empty(), self.files.as_ref()) {
             (true, _) => None,

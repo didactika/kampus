@@ -39,7 +39,18 @@ import { describe, expect, it } from "vitest";
 
 import { completenessOf, gendersOf, languageOf, matching, spokenOf, translator } from "../../src/i18n/bundles";
 import { BUNDLES } from "../../src/i18n/generated/bundles";
-import { directionOf, formatsOf, languageNameOf } from "../../src/i18n/translator";
+import { directionOf, formatsOf, languageNameOf, translatorOf } from "../../src/i18n/translator";
+
+describe("an amount in a message", () => {
+  const texts = { "people.one": "{n} person", "people.other": "{n} people", since: "Since {year}" };
+
+  it("is told as the language writes it, with the form of its count, and a text as it is", () => {
+    expect(translatorOf("en", texts)("people", { n: 20000 })).toBe("20,000 people");
+    expect(translatorOf("es", texts)("people", { n: 20000 })).toBe("20.000 people");
+    expect(translatorOf("en", texts)("people", { n: 1 })).toBe("1 person");
+    expect(translatorOf("en", texts)("since", { year: "2026" })).toBe("Since 2026");
+  });
+});
 
 describe("the language of a request", () => {
   it("is the first the shell speaks, English otherwise", () => {

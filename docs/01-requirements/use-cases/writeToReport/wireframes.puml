@@ -1,0 +1,17 @@
+@startsalt
+{+
+  <b>Write to them
+  --
+  The 12 people in this list receive the message from you,
+  each in a conversation of their own.
+  They are not told that they are in it.
+  --
+  Message
+  {SI
+    "                                              "
+    "                                              "
+  }
+  --
+  { [ Cancel ] | [ Send ] }
+}
+@endsalt

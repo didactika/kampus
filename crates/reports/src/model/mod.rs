@@ -72,6 +72,8 @@ pub struct Offered {
     pub reports: Vec<Report>,
     /// Whether they may take them to a file.
     pub exports: bool,
+    /// Whether they may write to the people of those that tell of people one writes to.
+    pub writes: bool,
 }
 
 /// Where a file that was asked for stands.

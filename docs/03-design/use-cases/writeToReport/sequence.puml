@@ -1,0 +1,23 @@
+@startuml
+!theme plain
+skinparam linetype polyline
+skinparam responseMessageBelowArrow true
+
+actor "Teacher" as a
+participant "kampus-api" as api
+participant "Reports" as svc
+participant "Module of the report" as mod
+participant "Notify" as notify
+database "notify schema" as db
+
+a -> api : POST .../reports/{code}/messages {choices, body}
+api -> svc : write_to(actor, code, choices, body)
+svc -> svc : require notify.message.many
+loop every page, 500 people at most
+  svc -> mod : read(ask) with who may be told of
+end
+svc -> notify : write_to_each(actor, scope, people, body)
+notify -> notify : rule of the campus, blocks, who may sign in
+notify -> db : conversations, messages and their jobs, together
+notify --> a : how many, and how many were left out
+@enduml

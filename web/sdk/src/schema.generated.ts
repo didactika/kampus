@@ -5812,6 +5812,23 @@ export type paths = {
         patch?: never;
         trace?: never;
     };
+    "/reports/scopes/{scope}/reports/{code}/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Write the same to everybody a report tells of now, each in their own conversation with the caller; whoever they may not write to is left out and counted */
+        post: operations["post_reports_scopes_scope_reports_code_messages"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/scopes/{scope}": {
         parameters: {
             query?: never;
@@ -9953,6 +9970,8 @@ export type components = {
             exports: boolean;
             /** @description The reports, in the order of the modules. */
             reports: components["schemas"]["OfferedReport"][];
+            /** @description Whether they may write to the people of those that tell of people one writes to. */
+            writes: boolean;
         };
         /** @description A rule the type of a course module offers. */
         OfferedRule: {
@@ -13166,6 +13185,19 @@ export type components = {
             version: number;
             /** @description Its own visibility. */
             visibility: components["schemas"]["Visibility"];
+        };
+        /** @description What became of a message to many people. */
+        WrittenToMany: {
+            /**
+             * Format: uint
+             * @description How many were left out, because the rules of messages do not let whoever writes reach them.
+             */
+            left_out: number;
+            /**
+             * Format: uint
+             * @description How many it was sent to.
+             */
+            sent: number;
         };
     };
     responses: never;
@@ -31656,6 +31688,83 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ReportExport"];
+                };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    post_reports_scopes_scope_reports_code_messages: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Any value; a request that changes something with a session cookie must carry it. */
+                "x-kampus": string;
+            };
+            path: {
+                code: string;
+                scope: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description The message, in rich text. */
+                    body: string;
+                    /**
+                     * @description What the report is narrowed by.
+                     * @default {}
+                     */
+                    choices?: {
+                        /**
+                         * Format: uuid
+                         * @description An activity.
+                         */
+                        activity?: string | null;
+                        /**
+                         * Format: uint16
+                         * @description How many days must have gone by.
+                         */
+                        days?: number | null;
+                        /**
+                         * Format: date
+                         * @description The first day.
+                         */
+                        from?: string | null;
+                        /**
+                         * Format: uuid
+                         * @description A group.
+                         */
+                        group?: string | null;
+                        /** @description Words of a name. */
+                        search?: string | null;
+                        /** @description Which rows are shown. */
+                        show?: string | null;
+                        /**
+                         * Format: date
+                         * @description The last day.
+                         */
+                        to?: string | null;
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WrittenToMany"];
                 };
             };
             /** @description A problem (RFC 9457) */

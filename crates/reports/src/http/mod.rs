@@ -74,6 +74,13 @@ const REPORTS: &[Operation] = &[
     )
     .body::<ReportChoices>()
     .answers::<crate::Export>(202),
+    Operation::post(
+        "/scopes/{scope}/reports/{code}/messages",
+        "Write the same to everybody a report tells of now, each in their own conversation with the caller; whoever they \
+         may not write to is left out and counted",
+    )
+    .body::<MessageBody>()
+    .returns::<kampus_notify::service::many::Written>(),
     Operation::get(
         "/scopes/{scope}/exports",
         "The files the caller asked for in a campus or a course, the latest first",
@@ -92,6 +99,7 @@ pub fn routes(context: &ServiceContext) -> Router {
         .route("/scopes/{scope}/reports", get(offered))
         .route("/scopes/{scope}/reports/{code}", get(read))
         .route("/scopes/{scope}/reports/{code}/exports", post(request_export))
+        .route("/scopes/{scope}/reports/{code}/messages", post(write))
         .route("/scopes/{scope}/exports", get(exports))
         .with_state(shared)
 }
@@ -137,6 +145,18 @@ struct Asked {
     activity: Option<Uuid>,
     /// Which rows are shown.
     show: Option<String>,
+}
+
+/// A message to the people of a report.
+#[derive(Debug, Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
+#[schemars(rename = "MessageToReport")]
+struct MessageBody {
+    /// What the report is narrowed by.
+    #[serde(default)]
+    choices: ReportChoices,
+    /// The message, in rich text.
+    body: String,
 }
 
 /// The reports the caller may read.
@@ -200,6 +220,26 @@ async fn request_export(
         .request_export(actor, (scope, &code), &choices)
         .await?;
     Ok((StatusCode::ACCEPTED, Json(asked)).into_response())
+}
+
+/// Writes to the people of a report.
+async fn write(
+    State(shared): State<Shared>,
+    Extension(caller): Extension<Caller>,
+    Path((scope, code)): Path<(String, String)>,
+    Body(message): Body<MessageBody>,
+) -> ApiResult<Response> {
+    let scope: ScopeId = id(&scope)?;
+    let written = shared
+        .reports()?
+        .write_to(
+            caller.signed_in()?,
+            (scope, &code),
+            (&message.choices, &message.body),
+            &shared.services,
+        )
+        .await?;
+    Ok(Json(written).into_response())
 }
 
 /// The files the caller asked for.
