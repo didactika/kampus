@@ -542,9 +542,8 @@ impl Forums {
                     created_at: row.created_at,
                     pinned: row.pinned,
                     closed: here.closed(&row.placed),
-                    answers: tells.then(|| {
-                        i64::from(row.messages) - i64::from(!row.placed.main) + row.own_private
-                    }),
+                    answers: tells
+                        .then(|| i64::from(row.messages) - i64::from(!row.placed.main) + row.own_private),
                     unread: row.unread,
                     last: tells.then(|| Last {
                         author: row.last_by.map(|id| named(&names, id)),

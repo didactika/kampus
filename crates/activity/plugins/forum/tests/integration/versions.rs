@@ -60,16 +60,15 @@ async fn whoever_keeps_order_reads_what_a_message_was() {
     assert_eq!(read["edited_by"], json!(null), "by its author");
     edits(&site, message, &site.admin, 2, change(2)).await.ok();
     let read = first(&site, &discussion, &tom.session).await;
-    assert_eq!(read["edited_by"]["name"].as_str().is_some(), true, "and by whom: {read}");
+    assert!(
+        read["edited_by"]["name"].is_string(),
+        "and by whom: {read}"
+    );
     let path = format!("/activity_forum/messages/{message}/versions");
     for session in [&lea.session, &tom.session] {
         assert_eq!(site.get(session, &path).await.status, StatusCode::FORBIDDEN);
     }
-    let page = site
-        .get(&site.admin, &format!("{path}?limit=1"))
-        .await
-        .ok()
-        .body;
+    let page = site.get(&site.admin, &format!("{path}?limit=1")).await.ok().body;
     assert_eq!(
         (&page["items"][0]["title"], &page["items"][0]["body"]),
         (&json!("Exam 1"), &json!("<p>1</p>"))
@@ -114,7 +113,12 @@ async fn the_minutes_to_change_a_message_come_down_the_scopes() {
     let module = forum(&site, &course, json!({})).await;
     let discussion = start(&site, &module, &lea.session, "The exam").await;
     let one = say(&site, &discussion, &lea.session, ("One", None)).await;
-    sql(&site, "message", "update {} set created_at = now() - interval '20 minutes'").await;
+    sql(
+        &site,
+        "message",
+        "update {} set created_at = now() - interval '20 minutes'",
+    )
+    .await;
     let may = async || messages(&site, &discussion, &lea.session, "").await["items"][0]["may_edit"] == true;
     assert!(may().await, "half an hour where nobody says");
     site.setting(&site.admin, MINUTES, json!(10)).await.ok();

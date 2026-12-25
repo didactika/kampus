@@ -45,7 +45,12 @@ use super::world::{
 };
 
 /// Everything a forum answers to somebody who reads it, by the path asked for.
-async fn everything(site: &Site, (module, course): (&str, &str), discussion: &str, who: &Person) -> Vec<(String, Value)> {
+async fn everything(
+    site: &Site,
+    (module, course): (&str, &str),
+    discussion: &str,
+    who: &Person,
+) -> Vec<(String, Value)> {
     let mut found = Vec::new();
     for path in [
         at(module, ""),
@@ -130,7 +135,11 @@ async fn nothing_of_the_answers_is_told_to_whoever_has_not_answered() {
         .unwrap()
         .iter()
         .find(|one| one["id"] == other.as_str());
-    assert_eq!(still.unwrap()["answers"], json!(null), "each question waits for its own");
+    assert_eq!(
+        still.unwrap()["answers"],
+        json!(null),
+        "each question waits for its own"
+    );
     site.drop().await;
 }
 
@@ -165,7 +174,10 @@ async fn nothing_tells_that_somebody_else_got_an_answer_alone() {
     let page = messages(&site, &discussion, &tom.session, &format!("limit=2&after={next}")).await;
     assert_eq!(texts(&page["items"], "body"), ["<p>Between us</p>", "<p>Two</p>"]);
     let text = messages(&site, &discussion, &ana.session, "").await.to_string();
-    assert!(!text.contains("\"number\"") && !text.contains("\"thread\""), "{text}");
+    assert!(
+        !text.contains("\"number\"") && !text.contains("\"thread\""),
+        "{text}"
+    );
     super::world::deletes(&site, &one, &site.admin).await.ok();
     assert_eq!(
         super::world::said(&site, &discussion, &ana.session).await,
@@ -195,7 +207,12 @@ async fn the_answers_wait_while_they_may_come() {
         page["discussion"]["answer_first"] == true && page["items"] == json!([])
     };
     assert!(waits().await);
-    sql(&site, "discussion", "update {} set last_at = now() - interval '8 days'").await;
+    sql(
+        &site,
+        "discussion",
+        "update {} set last_at = now() - interval '8 days'",
+    )
+    .await;
     assert!(!waits().await, "nobody answers it any more");
     sql(&site, "discussion", "update {} set last_at = now()").await;
     arranges(&site, &discussion, &site.admin, json!({ "closed": true }))

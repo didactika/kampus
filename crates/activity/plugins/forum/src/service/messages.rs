@@ -107,7 +107,12 @@ fn within(table: &str) -> String {
 
 impl Forums {
     /// The place of a message a page starts after or ends before.
-    async fn place_in(&self, conn: &mut PgConnection, of: &Kept, (cursor, field): (&Cursor, &str)) -> Result<Place> {
+    async fn place_in(
+        &self,
+        conn: &mut PgConnection,
+        of: &Kept,
+        (cursor, field): (&Cursor, &str),
+    ) -> Result<Place> {
         let wrong = || Error::validation("common.page_invalid", vec![FieldError::new(field, "cursor")]);
         let id = Uuid::from_slice(cursor.as_bytes()).map_err(|_| wrong())?;
         let row = sqlx::query(sql(format!(
@@ -379,7 +384,7 @@ fn message(
     let answered: bool = row.get("answered");
     let deeper = row
         .get::<Option<i32>, _>("parent_number")
-        .is_some_and(|parent| parent != thread && !(parent == 1 && !of.placed.main));
+        .is_some_and(|parent| parent != thread && (parent != 1 || of.placed.main));
     Message {
         id,
         under: row.get("head_id"),
