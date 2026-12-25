@@ -42,8 +42,7 @@
  * - Lists: `usePagedRead` shows one a page at a time, however long it is, `useAddress` keeps what is asked of it in the
  *   address and `useSettled` waits until who types stops; `@kampus/web/host/lists` says where its pages are read.
  *   `Failure` tells why something could not be read and asks for it again.
- * - Changes: `useLeaveGuard` asks before leaving what is not saved, and `identifier` names something new that others will
- *   point to.
+ * - New things: `identifier` names something new that others will point to.
  * - Texts: `Content` shows the text of a teacher, with the links of its files made for the reader, and `ContentEditor`
  *   writes it; `RichText` and `RichTextEditor` are for the text of anybody, without files inside.
  * - Forms: `useDraft` keeps what the person changes of what the server gave, `useLeaveGuard` asks before it is lost and
@@ -71,7 +70,6 @@ export { ItemMenu, type ItemAction, type ItemMenuProps } from "../features/shell
 export { FormDialog, type FormDialogProps } from "../features/shell/FormDialog";
 export { useAction, type Action, type Ending } from "../features/shell/useAction";
 export { useRead, useSettled, type Read } from "../features/shell/useRead";
-export { useLeaveGuard } from "../features/shell/LeaveGuard";
 export { Failure, type FailureProps } from "../features/shell/Failure";
 export { useAddress } from "../features/lists/useAddress";
 export { usePagedRead, type PagedRead, type Served } from "../features/lists/usePagedRead";
