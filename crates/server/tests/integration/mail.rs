@@ -288,3 +288,54 @@ async fn whoever_writes_the_templates_sees_how_a_notification_looks_by_mail() {
     assert_eq!(unknown.status, StatusCode::NOT_FOUND);
     site.drop().await;
 }
+
+#[tokio::test]
+async fn a_report_is_sent_by_mail_with_the_way_to_it_and_none_of_its_rows() {
+    let mailbox = Arc::new(Mailbox::default());
+    let site = site_with_mailer(mailbox.clone()).await;
+    let admin = site.session("admin").await;
+    let place = format!("/reports/scopes/{}", site.campus);
+    let readers = format!("{place}/reports/users.absent/readers");
+    let readers = site.done(&admin, Method::GET, &readers, None).await;
+    let made = json!({ "choices": { "days": 3 }, "every": "week", "people": [readers[0]["account"]] });
+    let schedules = format!("{place}/reports/users.absent/schedules");
+    let there = site
+        .done(&admin, Method::POST, &schedules, Some(made.clone()))
+        .await;
+    assert_eq!(
+        (&there["every"], &there["choices"]["days"]),
+        (&json!("week"), &json!(3))
+    );
+    let one = format!("{place}/schedules/{}", there["id"].as_str().unwrap());
+    let mut changed = made;
+    changed["every"] = json!("month");
+    let changed = site.done(&admin, Method::PUT, &one, Some(changed)).await;
+    assert_eq!(changed["every"], "month");
+
+    let schema = site.db.prefix().schema("reports");
+    sqlx::raw_sql(sqlx::AssertSqlSafe(format!(
+        "update {schema}.schedule set next_at = now()"
+    )))
+    .execute(site.db.pool())
+    .await
+    .unwrap();
+    let reports: kampus_reports::Reports = site.context.service().unwrap();
+    assert_eq!(reports.begin_sending(&site.context).await.unwrap(), 1);
+    work(&site).await;
+    let mail = mailbox.last_to("admin@example.org").unwrap();
+    assert_eq!(mail.subject(), "A report is ready for you");
+    let link = format!("{CLIENT}/admin/reports/users.absent");
+    assert!(mail.text().contains(&link), "{}", mail.text());
+    assert!(mail.text().contains("Who has not signed in") && !mail.text().contains("{{"));
+    assert!(mail.page().unwrap().contains(&format!("href=\"{link}\"")));
+
+    let gone = site
+        .call(Method::DELETE, &format!("/api/v1{one}"), Some(&admin), &[], None)
+        .await;
+    assert_eq!(gone.status, StatusCode::NO_CONTENT);
+    let left = site
+        .done(&admin, Method::GET, &format!("{place}/schedules"), None)
+        .await;
+    assert_eq!(left, json!([]));
+    site.drop().await;
+}

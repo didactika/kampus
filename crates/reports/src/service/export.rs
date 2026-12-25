@@ -50,7 +50,7 @@ use super::read::checked;
 use crate::jobs::EXPORT_JOB;
 use crate::permissions::EXPORT;
 use crate::settings::files::EXPORT_AREA;
-use crate::{Export, ExportId, ExportState, Reports, sql};
+use crate::{Export, ExportId, ExportState, Reports, ScheduleId, sql};
 
 /// How long a file stays.
 pub const EXPORT_LIFETIME: time::Duration = time::Duration::days(7);
@@ -66,7 +66,7 @@ const MOST_ROWS: usize = 500_000;
 
 /// The columns of a file that was asked for.
 const COLUMNS: &str =
-    "id, report, choices, state, rows, file_id, error, created_at, completed_at, expires_at";
+    "id, report, choices, state, rows, file_id, error, schedule_id, created_at, completed_at, expires_at";
 
 /// The choices as stored; those of an older form that is no longer read are none.
 fn choices(row: &PgRow) -> ReportChoices {
@@ -83,6 +83,7 @@ fn export(row: &PgRow) -> Export {
         id: ExportId::from_uuid(row.get("id")),
         report: row.get("report"),
         choices: choices(row),
+        sent: row.get::<Option<Uuid>, _>("schedule_id").is_some(),
         state: ExportState::from_stored(row.get("state")),
         rows: row.get("rows"),
         file: row.get("file_id"),
@@ -94,7 +95,7 @@ fn export(row: &PgRow) -> Export {
 }
 
 /// Who asks for a file, which is a person as themselves.
-fn person(actor: &Actor) -> Result<PrincipalId> {
+pub(super) fn person(actor: &Actor) -> Result<PrincipalId> {
     match actor {
         Actor::Principal(person) => Ok(*person),
         Actor::ViewAs(..) => Err(Error::permission_denied("access.view_as_limit")),
@@ -124,7 +125,7 @@ impl Reports {
         let choices = checked(declared, made)?;
         let mut tx = self.db.begin().await?;
         let waiting: i64 = sqlx::query_scalar(sql(format!(
-            "select count(*) from {} where requested_by = $1 and state = 'pending'",
+            "select count(*) from {} where requested_by = $1 and state = 'pending' and schedule_id is null",
             self.table("export")
         )))
         .bind(by.as_uuid())
@@ -219,8 +220,16 @@ impl Reports {
             .await
             .map_err(kampus_db::classify)?
             .rows_affected();
-            if let (0, Some(file)) = (kept, file) {
-                files.remove(file).await.ok();
+            match (kept, file, row.get::<Option<Uuid>, _>("schedule_id")) {
+                (0, Some(file), _) => {
+                    files.remove(file).await.ok();
+                }
+                (1, Some(_), Some(schedule)) => {
+                    let whose = (asked.id, ScheduleId::from_uuid(schedule), by);
+                    let place = ScopeId::from_uuid(row.get("scope_id"));
+                    self.tell_sent(whose, (place, &asked.report), services).await?;
+                }
+                _ => {}
             }
         }
         Ok(u64::try_from(rows.len()).unwrap_or(u64::MAX))
@@ -275,7 +284,7 @@ impl Reports {
     }
 
     /// The language a person reads: the one they chose, or that of their campus.
-    async fn language_of(&self, person: PrincipalId, campus: ScopeId) -> Result<String> {
+    pub(super) async fn language_of(&self, person: PrincipalId, campus: ScopeId) -> Result<String> {
         if let Some(language) = self.users.language_of(person).await? {
             return Ok(language);
         }
