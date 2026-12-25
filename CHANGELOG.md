@@ -252,6 +252,8 @@ All notable changes to Kampus are recorded here, following [Keep a Changelog](ht
 
 - What a person may do in a place is found from the place up, and no longer from everything below the roles they hold. With 20,000 accounts it takes an administrator 3 ms where it took 55, and somebody who learns reads 25 places in 1.4 ms where it took 17.
 - Web client: what a person writes in a field while the page is still loading is kept; on a slow connection it was lost once the page was ready.
+- Web client: what a person writes in a field while the page is still loading is kept; on a slow connection it was lost once the page was ready. The tabs of a category and what a plugin shows no longer blink while their code comes.
+- Grading one after another in a course of many people: who comes before and after was found by comparing each person with all the others once a connection had been used a few times. With 20,000 people it takes about 0.1 s, and no longer 0.8 s.
 - For those who work on Kampus: the tools of the tests of the client have no known faults (`vite` 7.3.8, `jsdom` 29.1.1), and the pipeline looks for advisories in the packages of npm as it did in those of Rust.
 - Web client: a section and the head of its course counted different activities, since a text shown in the content itself was counted only while editing. The ways to the activities around are alike on a narrow screen.
 - Web client: what the API answers at an address, such as a download, was asked for as soon as its button was seen.
