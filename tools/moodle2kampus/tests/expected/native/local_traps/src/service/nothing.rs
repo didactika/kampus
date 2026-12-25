@@ -553,14 +553,14 @@ impl Traps {
         self.followed_by(board_id, next_id).await
     }
 
-    /// The same, where it is not known whether none is zero.
+    /// The same, where nobody says whether none is zero.
     ///
     /// What is left, as the plugin did it:
     ///
     /// - Counts the rows of `step`.
     /// - Answers what that gives.
     ///
-    /// It stops here because it looks for `next_id` with something that may be empty in another way (line 341 of
+    /// It stops here because it looks for `next_id` with something that may be empty in another way (line 338 of
     /// `classes/nothing.php`).
     ///
     /// # Errors
@@ -578,7 +578,7 @@ impl Traps {
     /// - Counts the rows of `step`.
     /// - Answers what that gives.
     ///
-    /// It stops here because a condition of a table has something the converter does not read (line 349 of
+    /// It stops here because a condition of a table has something the converter does not read (line 346 of
     /// `classes/nothing.php`).
     ///
     /// # Errors
@@ -591,7 +591,7 @@ impl Traps {
 
     /// Whether a step has one after it, or none for zero.
     ///
-    /// A draft of `local_traps\nothing::is_before` (line 355 of `classes/nothing.php`): read one against the other
+    /// A draft of `local_traps\nothing::is_before` (line 352 of `classes/nothing.php`): read one against the other
     /// before it is used.
     ///
     /// # Errors
@@ -618,7 +618,7 @@ impl Traps {
     /// - On a condition, answers what that gives.
     /// - On a condition, answers `false`.
     ///
-    /// It stops here because it answers no in one place and nothing in another (line 364 of `classes/nothing.php`).
+    /// It stops here because it answers no in one place and nothing in another (line 361 of `classes/nothing.php`).
     ///
     /// # Errors
     ///
@@ -635,7 +635,7 @@ impl Traps {
     /// - Reads rows of `step`.
     /// - Answers what that gives.
     ///
-    /// It stops here because the type it declares makes another value of what it answers (line 376 of
+    /// It stops here because the type it declares makes another value of what it answers (line 373 of
     /// `classes/nothing.php`).
     ///
     /// # Errors
@@ -648,7 +648,7 @@ impl Traps {
 
     /// One more, told to whoever looks at the console.
     ///
-    /// A draft of `local_traps\nothing::told` (line 384 of `classes/nothing.php`): read one against the other before
+    /// A draft of `local_traps\nothing::told` (line 381 of `classes/nothing.php`): read one against the other before
     /// it is used. It leaves out what it told whoever looked at the console.
     #[must_use]
     pub fn told(weight: i64) -> i64 {
@@ -661,7 +661,7 @@ impl Traps {
     ///
     /// - Answers what that gives.
     ///
-    /// It stops here because it gives the name of a table or of a column, which is another one now (line 392 of
+    /// It stops here because it gives the name of a table or of a column, which is another one now (line 389 of
     /// `classes/nothing.php`).
     ///
     /// # Errors
@@ -677,7 +677,7 @@ impl Traps {
     ///
     /// - Answers what that gives.
     ///
-    /// It stops here because it gives the address of a page, which is another one now (line 400 of
+    /// It stops here because it gives the address of a page, which is another one now (line 397 of
     /// `classes/nothing.php`).
     ///
     /// # Errors
@@ -693,7 +693,7 @@ impl Traps {
     ///
     /// - Answers what that gives.
     ///
-    /// It stops here because it gives a name made of that of the plugin, which is another one now (line 407 of
+    /// It stops here because it gives a name made of that of the plugin, which is another one now (line 404 of
     /// `classes/nothing.php`).
     ///
     /// # Errors
@@ -709,7 +709,7 @@ impl Traps {
     ///
     /// - Answers a text it puts together.
     ///
-    /// It stops here because it gives a name made of that of the plugin, which is another one now (line 414 of
+    /// It stops here because it gives a name made of that of the plugin, which is another one now (line 411 of
     /// `classes/nothing.php`).
     ///
     /// # Errors

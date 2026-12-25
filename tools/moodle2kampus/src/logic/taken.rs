@@ -357,8 +357,14 @@ impl<'m> Program<'m> {
             let declared = parameter.ty.as_deref().unwrap_or_default();
             let default = parameter.default.as_ref().and_then(|d| self.fixed(None, d));
             let exact = is_simple(declared.trim_start_matches('?'));
+            let (ty, thing) = self.kind_of(function, &parameter.name, &said, parameter.default.as_ref());
+            let is_zero = matches!(ty, Ty::Uuid | Ty::Instant)
+                && !thing
+                && self.may_be_zero(class, function, &parameter.name, 4);
+            let ty = if is_zero { Ty::Opt(Box::new(ty)) } else { ty };
+            let is_number = matches!(said.as_str(), "int" | "integer");
             let absent = match absent(&said, default.as_ref()) {
-                Absent::Never if exact => Absent::Zero,
+                Absent::Never if exact || is_zero && is_number => Absent::Zero,
                 Absent::Never => Absent::Several,
                 known => known,
             };
@@ -366,13 +372,6 @@ impl<'m> Program<'m> {
                 absent,
                 exact,
                 ..Seen::default()
-            };
-            let (ty, thing) = self.kind_of(function, &parameter.name, &said, parameter.default.as_ref());
-            let ty = match ty {
-                Ty::Uuid | Ty::Instant if !thing && self.may_be_zero(class, function, &parameter.name, 4) => {
-                    Ty::Opt(Box::new(ty))
-                }
-                ty => ty,
             };
             let mut named = parameter_name(&parameter.name, &ty);
             while TAKEN.contains(&named.as_str()) || parameters.iter().any(|p| p.name == named) {

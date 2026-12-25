@@ -331,10 +331,7 @@ class nothing {
     }
 
     /**
-     * The same, where it is not known whether none is zero.
-     *
-     * @param int $boardid What it looks at.
-     * @param int $nextid What it looks at.
+     * The same, where nobody says whether none is zero.
      */
     public static function followed_by_any($boardid, $nextid): int {
         global $DB;
