@@ -41,6 +41,7 @@ import { iconOf } from "@kampus/ui";
 
 import { settingsName } from "../../i18n/names";
 import type { Translate } from "../../i18n/translator";
+import type { Report } from "../reports/types";
 
 /** A page of the administration. */
 export interface AdminPage {
@@ -50,6 +51,8 @@ export interface AdminPage {
   readonly icon: string;
   /** The module it sets, for a page of settings. */
   readonly module?: string;
+  /** The key of the line about it, when it is not that of its name with `.short`. */
+  readonly about?: string;
   /** The permissions that open it, any of which is enough; whoever holds none does not see it in the map. */
   readonly needs?: readonly string[];
 }
@@ -158,17 +161,18 @@ export function tabHref(tab: string): string {
 /**
  * `adminMap(["identity", "notify"], can)`: the tabs with the pages whoever holds some permissions may open, and a page
  * of settings for each module given, unless a page of the group shows them already; a group without any page is left out,
- * and so is a tab without any group.
+ * and so is a tab without any group. The reports given, which are those the person may read, have a page each.
  */
-export function adminMap(modules: readonly string[], can: readonly string[]): readonly AdminTab[] {
+export function adminMap(modules: readonly string[], can: readonly string[], reports: readonly Pick<Report, "code" | "text" | "icon">[] = []): readonly AdminTab[] {
   const opens = ({ needs }: AdminPage) => !needs || needs.some((permission) => can.includes(permission));
   const settings = modules.map((module) => ({ module, at: SETTINGS_IN[module] ?? OF_PLUGINS, page: { href: settingsHref(module), label: `admin.settings.${module}`, icon: moduleIcon(module), module } }));
+  const offered: readonly AdminPage[] = reports.map(({ code, text, icon }) => ({ href: reportHref(code), label: text, icon, about: `${text}.about` }));
   return TABS.map((tab) => ({
     id: tab.id,
     label: `admin.tab.${tab.id}`,
     groups: tab.groups
       .map((group) => {
-        const pages = group.pages.filter(opens);
+        const pages = [...group.pages.filter(opens), ...(group.id === REPORTS ? offered : [])];
         const shown = (module: string) => pages.some((page) => page.href === SHOWN_IN[module]);
         return {
           id: group.id,
@@ -178,6 +182,22 @@ export function adminMap(modules: readonly string[], can: readonly string[]): re
       })
       .filter((group) => group.pages.length > 0),
   })).filter((tab) => tab.groups.length > 0);
+}
+
+/** The group of the reports. */
+const REPORTS = "reports";
+
+/** The permissions of the reports of the core about the whole campus, any of which opens the administration. */
+const READS = ["identity.account.read", "enrol.enrolment.read", "files.quota.manage"] as const;
+
+/** `administers(can, settings.length)`: whether anything of the administration is for whoever holds some permissions in the campus. */
+export function administers(can: ReadonlySet<string>, settings: number): boolean {
+  return settings > 0 || READS.some((permission) => can.has(permission)) || adminMap([], [...can]).length > 0;
+}
+
+/** The page of a report about the campus. */
+export function reportHref(code: string): string {
+  return `/admin/reports/${encodeURIComponent(code)}`;
 }
 
 /** Every tab, with the groups and the pages of the core. */
@@ -286,7 +306,13 @@ const TABS: readonly { readonly id: string; readonly groups: readonly Omit<Admin
       { id: "platform", pages: [] },
     ],
   },
-  { id: "reports", groups: [{ id: "reports", pages: [{ href: "/admin/system/activity", label: "admin.page.log", icon: "history", needs: ["events.audit.view"] }] }] },
+  {
+    id: "reports",
+    groups: [
+      { id: REPORTS, pages: [] },
+      { id: "activity", pages: [{ href: "/admin/system/activity", label: "admin.page.log", icon: "history", needs: ["events.audit.view"] }] },
+    ],
+  },
 ];
 
 /** Every page of a map, in its order. */

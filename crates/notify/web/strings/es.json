@@ -12,6 +12,7 @@
   "notify.group.notifications": "Notificaciones",
   "notify.message.anyone.permission": "Escribir a cualquier persona",
   "notify.message.attach.permission": "Adjuntar archivos a los mensajes",
+  "notify.message.many.permission": "Escribir a muchas personas a la vez",
   "notify.message_purge.job": "Limpiar mensajes antiguos",
   "notify.message_received.mail": "Ha recibido un mensaje nuevo. Abra el campus para leerlo y responder.",
   "notify.message_received.notification": "Nuevo mensaje recibido",

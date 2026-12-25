@@ -3212,6 +3212,7 @@ dependencies = [
  "kampus-files",
  "kampus-identity",
  "kampus-module",
+ "kampus-notify",
  "kampus-settings",
  "kampus-storage",
  "kampus-storage-opendal",

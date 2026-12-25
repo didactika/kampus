@@ -79,6 +79,15 @@ pub(crate) enum Ended {
     Interrupted,
 }
 
+/// A type of job no module declares.
+fn unknown(type_code: &str) -> Error {
+    Error::validation(
+        "tasks.job_type_unknown",
+        vec![FieldError::new("type", "declared")],
+    )
+    .with_param("type", type_code.to_owned())
+}
+
 impl Tasks {
     /// Enqueues a job of a declared type inside the caller's transaction, so it exists only if the change
     /// that needs it commits; it may run from `available_at` (now when absent).
@@ -111,13 +120,45 @@ impl Tasks {
         .map_err(kampus_db::classify)?
         .rows_affected();
         if inserted == 0 {
-            return Err(Error::validation(
-                "tasks.job_type_unknown",
-                vec![FieldError::new("type", "declared")],
-            )
-            .with_param("type", type_code.to_owned()));
+            return Err(unknown(type_code));
         }
         Ok(id)
+    }
+
+    /// Enqueues a job of a type for each of some payloads, in a transaction of whoever needs them and in one statement
+    /// however many they are.
+    ///
+    /// # Errors
+    ///
+    /// As [`Tasks::enqueue_in`].
+    pub async fn enqueue_each_in(
+        &self,
+        conn: &mut PgConnection,
+        type_code: &str,
+        payloads: &[Value],
+    ) -> Result<()> {
+        let ids: Vec<uuid::Uuid> = payloads.iter().map(|_| JobId::generate().as_uuid()).collect();
+        let inserted = sqlx::query(sql(format!(
+            "insert into {jobs} (id, type_code, payload, available_at, concurrency_key)
+             select new.id, t.code, new.payload, now(),
+                    case when t.concurrency is null then null
+                         else t.code || ':' || coalesce(new.payload ->> t.concurrency, '') end
+             from unnest($2::uuid[], $3::jsonb[]) as new(id, payload)
+             join {types} t on t.code = $1 and t.retired_at is null",
+            jobs = self.table("job"),
+            types = self.table("job_type")
+        )))
+        .bind(type_code)
+        .bind(&ids)
+        .bind(payloads)
+        .execute(conn)
+        .await
+        .map_err(kampus_db::classify)?
+        .rows_affected();
+        if inserted == 0 && !payloads.is_empty() {
+            return Err(unknown(type_code));
+        }
+        Ok(())
     }
 
     /// Enqueues a job on its own.

@@ -32,8 +32,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // ------------------------------------------------------------------------------
 
-//! The permissions notify declares: writing the templates of a campus, setting its defaults, and writing to
-//! anyone of it. Everyone reads
+//! The permissions notify declares: writing the templates of a campus, setting its defaults, writing to
+//! anyone of it and to many people at once. Everyone reads
 //! their own inbox and sets their own preferences; what a notification links to is checked against the
 //! permissions of the person when they open it.
 
@@ -54,6 +54,9 @@ pub const MESSAGE_ANYONE: &str = "notify.message.anyone";
 
 /// Attach files to messages.
 pub const MESSAGE_ATTACH: &str = "notify.message.attach";
+
+/// Write the same to many people at once, each in their own conversation.
+pub const MESSAGE_MANY: &str = "notify.message.many";
 
 /// The permissions of this module.
 pub const PERMISSIONS: &[PermissionDeclaration] = &[
@@ -80,5 +83,11 @@ pub const PERMISSIONS: &[PermissionDeclaration] = &[
         kind: PermissionKind::Write,
         risks: &[Risk::Spam],
         lowest_kind: ScopeKind::Campus,
+    },
+    PermissionDeclaration {
+        code: MESSAGE_MANY,
+        kind: PermissionKind::Write,
+        risks: &[Risk::Spam],
+        lowest_kind: ScopeKind::Course,
     },
 ];

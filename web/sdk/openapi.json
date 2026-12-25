@@ -8577,11 +8577,16 @@
               "$ref": "#/components/schemas/OfferedReport"
             },
             "type": "array"
+          },
+          "writes": {
+            "description": "Whether they may write to the people of those that tell of people one writes to.",
+            "type": "boolean"
           }
         },
         "required": [
           "reports",
-          "exports"
+          "exports",
+          "writes"
         ],
         "type": "object"
       },
@@ -16494,6 +16499,28 @@
           "outline",
           "enters",
           "guest"
+        ],
+        "type": "object"
+      },
+      "WrittenToMany": {
+        "description": "What became of a message to many people.",
+        "properties": {
+          "left_out": {
+            "description": "How many were left out, because the rules of messages do not let whoever writes reach them.",
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "sent": {
+            "description": "How many it was sent to.",
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "sent",
+          "left_out"
         ],
         "type": "object"
       }
@@ -50385,6 +50412,157 @@
           }
         ],
         "summary": "Ask for a report in a file, written in the background with what the caller may read then",
+        "tags": [
+          "reports"
+        ]
+      }
+    },
+    "/reports/scopes/{scope}/reports/{code}/messages": {
+      "post": {
+        "operationId": "post_reports_scopes_scope_reports_code_messages",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "scope",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "code",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Any value; a request that changes something with a session cookie must carry it.",
+            "in": "header",
+            "name": "x-kampus",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "description": "A message to the people of a report.",
+                "properties": {
+                  "body": {
+                    "description": "The message, in rich text.",
+                    "type": "string"
+                  },
+                  "choices": {
+                    "additionalProperties": false,
+                    "default": {},
+                    "description": "What the report is narrowed by.",
+                    "properties": {
+                      "activity": {
+                        "description": "An activity.",
+                        "format": "uuid",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "days": {
+                        "description": "How many days must have gone by.",
+                        "format": "uint16",
+                        "maximum": 65535,
+                        "minimum": 0,
+                        "type": [
+                          "integer",
+                          "null"
+                        ]
+                      },
+                      "from": {
+                        "description": "The first day.",
+                        "format": "date",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "group": {
+                        "description": "A group.",
+                        "format": "uuid",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "search": {
+                        "description": "Words of a name.",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "show": {
+                        "description": "Which rows are shown.",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "to": {
+                        "description": "The last day.",
+                        "format": "date",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      }
+                    },
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "body"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WrittenToMany"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "Write the same to everybody a report tells of now, each in their own conversation with the caller; whoever they may not write to is left out and counted",
         "tags": [
           "reports"
         ]

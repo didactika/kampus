@@ -114,12 +114,14 @@ export interface Translate {
 
 /**
  * The messages of a language: a key with no text shows as itself. When the values carry a count `n` and the key has
- * plural forms (`<key>.one`, `<key>.other`…, as `Intl.PluralRules` names them), the form of that count is used. What it
+ * plural forms (`<key>.one`, `<key>.other`…, as `Intl.PluralRules` names them), the form of that count is used. A number is
+ * told as the language writes it ("20,000"); what is not an amount, such as a year, is given as a text. What it
  * names of the campus, such as its courses, is told with the words given (see `named`). `more` are the texts of what is
  * not part of this client, such as the plugins the campus installed: they never take the place of those of the client.
  */
 export function translatorOf(language: string, texts: Texts, words: Words = {}, more: Texts = {}): Translate {
   const rules = new Intl.PluralRules(language);
+  const amounts = new Intl.NumberFormat(language, { maximumFractionDigits: 5 });
   const told = new Map<string, string>();
   /** The text of a key with the words it names, put in it once. */
   const worded = (key: string): string | undefined => {
@@ -133,7 +135,10 @@ export function translatorOf(language: string, texts: Texts, words: Words = {}, 
     const count = values["n"];
     const plural = typeof count === "number" ? (worded(`${key}.${rules.select(count)}`) ?? worded(`${key}.other`)) : undefined;
     const text = plural ?? worded(key) ?? key;
-    return text.replace(/\{(\w+)\}/g, (_, name: string) => String(values[name] ?? ""));
+    return text.replace(/\{(\w+)\}/g, (_, name: string) => {
+      const value = values[name] ?? "";
+      return typeof value === "number" ? amounts.format(value) : value;
+    });
   };
 }
 
