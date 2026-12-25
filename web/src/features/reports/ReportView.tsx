@@ -55,7 +55,10 @@ import { useAction } from "../shell/useAction";
 import { type Choice, choicesOf, daysOf, filterOf, reportAddress, takenOf, usualOf, waits } from "./asked";
 import type { ReportData } from "./report-data";
 import { ReportFiles } from "./ReportFiles";
+import { ReportSchedules } from "./ReportSchedules";
 import { ReportTable } from "./ReportTable";
+import { ScheduleDialog } from "./ScheduleDialog";
+import type { ReportSchedule } from "./types";
 import { WriteDialog } from "./WriteDialog";
 
 /** The props of `ReportView`. */
@@ -69,12 +72,13 @@ export interface ReportViewProps extends ReportData, Pick<PageHeaderProps, "back
 }
 
 /** `<ReportView scope={campus} accounts {...data} />` */
-export function ReportView({ scope, course, accounts, back, report, exports, writes, served, files, groups, activities }: ReportViewProps) {
+export function ReportView({ scope, course, accounts, back, report, exports, writes, served, files, schedules, groups, activities }: ReportViewProps) {
   const { t } = useI18n();
   const usual = useMemo(() => usualOf(report), [report]);
   const [asked, ask] = useAddress<Choice>(usual);
   const { busy, run } = useAction({ refresh: true, words: { "reports.exports_waiting": t("reports.export.waiting") } });
   const [writing, setWriting] = useState<{ readonly people: number | null } | null>(null);
+  const [arranging, setArranging] = useState<{ readonly there: ReportSchedule | null } | null>(null);
   const waiting = waits(report, asked);
   const activity = filterOf(report, "activity");
   const days = filterOf(report, "days");
@@ -98,10 +102,25 @@ export function ReportView({ scope, course, accounts, back, report, exports, wri
     </>
   );
   const actions = exports ? (
-    <Button variant="outlined" icon="download" busy={busy} disabled={waiting} onClick={() => void toFile()}>
-      {t("reports.export")}
-    </Button>
+    <>
+      <Button variant="outlined" icon="schedule_send" disabled={waiting} onClick={() => setArranging({ there: null })}>
+        {t("reports.schedule")}
+      </Button>
+      <Button variant="outlined" icon="download" busy={busy} disabled={waiting} onClick={() => void toFile()}>
+        {t("reports.export")}
+      </Button>
+    </>
   ) : null;
+
+  /** What a report that is sent is narrowed by, in words. */
+  const told = ({ choices }: ReportSchedule) =>
+    [
+      activities.find(({ id }) => id === choices.activity)?.title,
+      groups.find(({ id }) => id === choices.group)?.name,
+      choices.days ? t("reports.days.of", { n: choices.days }) : null,
+      choices.show ? t(`${report.text}.show.${choices.show}`) : null,
+      choices.search ? `"${choices.search}"` : null,
+    ].filter((words): words is string => Boolean(words));
 
   /** How many people it lists, with the way to write to them. */
   const rows = (many: number | null) =>
@@ -155,7 +174,9 @@ export function ReportView({ scope, course, accounts, back, report, exports, wri
           <ReportTable report={report} address={reportAddress(scope, report, asked)} served={served} narrowed={narrowed} course={course} accounts={accounts} actions={rows} />
         </div>
       )}
+      <ReportSchedules scope={scope} schedules={schedules} told={told} onChange={(there) => setArranging({ there })} />
       <ReportFiles files={files} />
+      {exports ? <ScheduleDialog open={arranging !== null} scope={scope} report={report} choices={choicesOf(report, asked)} there={arranging?.there ?? null} onClose={() => setArranging(null)} /> : null}
       {writes ? <WriteDialog open={writing !== null} to={`/reports/scopes/${scope}/reports/${report.code}/messages`} choices={choicesOf(report, asked)} people={writing?.people ?? null} onClose={() => setWriting(null)} /> : null}
     </Stack>
   );
