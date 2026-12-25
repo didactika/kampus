@@ -178,8 +178,8 @@ impl Activities {
         Ok(counted.max(Timestamp::from_offset_date_time(oldest)))
     }
 
-    /// Everybody who opened a course module, or those among some people, with when they last did, for a module that
-    /// already decided whom the caller may look at.
+    /// Those among some people who opened a course module, with when they last did, for a module that already decided
+    /// whom the caller may look at.
     ///
     /// # Errors
     ///
@@ -187,11 +187,12 @@ impl Activities {
     pub async fn openers(
         &self,
         module: ModuleId,
-        among: Option<&[uuid::Uuid]>,
+        among: &[uuid::Uuid],
     ) -> Result<HashMap<uuid::Uuid, Timestamp>> {
         let rows: Vec<(uuid::Uuid, time::OffsetDateTime)> = sqlx::query_as(sql(format!(
-            "select account_id, max(last_at) from {} where course_module_id = $1
-             and ($2::uuid[] is null or account_id = any($2)) group by account_id",
+            "select p.id, v.last_at from unnest($2::uuid[]) as p (id) cross join lateral (
+                 select last_at from {} where course_module_id = $1 and account_id = p.id order by day desc limit 1
+             ) v",
             self.table("visit")
         )))
         .bind(module.as_uuid())
