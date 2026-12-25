@@ -4533,6 +4533,217 @@
     {
       "activity_types": [
         {
+          "code": "activity_choice",
+          "contract": 1,
+          "features": [
+            "copy",
+            "exceptions",
+            "submissions",
+            "groups"
+          ],
+          "grades": [],
+          "icon": "how_to_vote",
+          "kind": "activity",
+          "settings": [
+            {
+              "accepts": {
+                "default": "",
+                "max": 20000,
+                "type": "content"
+              },
+              "key": "about"
+            },
+            {
+              "accepts": {
+                "default": [],
+                "fields": [
+                  {
+                    "accepts": {
+                      "default": "",
+                      "max": 200,
+                      "type": "text"
+                    },
+                    "key": "text"
+                  },
+                  {
+                    "accepts": {
+                      "default": 0,
+                      "max": 100000,
+                      "min": 0,
+                      "type": "integer"
+                    },
+                    "key": "places"
+                  }
+                ],
+                "max": 100,
+                "type": "rows"
+              },
+              "key": "options"
+            },
+            {
+              "accepts": {
+                "default": false,
+                "type": "boolean"
+              },
+              "key": "several"
+            },
+            {
+              "accepts": {
+                "default": true,
+                "type": "boolean"
+              },
+              "key": "change"
+            },
+            {
+              "accepts": {
+                "default": true,
+                "type": "boolean"
+              },
+              "key": "show_left"
+            },
+            {
+              "accepts": {
+                "default": "",
+                "type": "instant"
+              },
+              "key": "opens_at"
+            },
+            {
+              "accepts": {
+                "default": "",
+                "type": "instant"
+              },
+              "key": "closes_at"
+            },
+            {
+              "accepts": {
+                "default": "after_answering",
+                "options": [
+                  "never",
+                  "after_answering",
+                  "after_closing",
+                  "always"
+                ],
+                "type": "choice"
+              },
+              "key": "results"
+            },
+            {
+              "accepts": {
+                "default": false,
+                "type": "boolean"
+              },
+              "key": "named"
+            }
+          ],
+          "summary": "A question with options to choose from"
+        }
+      ],
+      "commands": [],
+      "condition_kinds": [],
+      "events": [
+        {
+          "audited": false,
+          "code": "activity_choice.answered",
+          "fields": [
+            "module",
+            "course",
+            "account",
+            "options"
+          ],
+          "personal_fields": [
+            "account",
+            "options"
+          ],
+          "summary": "Somebody chose in a choice, or changed what they had chosen",
+          "version": 1
+        },
+        {
+          "audited": false,
+          "code": "activity_choice.withdrawn",
+          "fields": [
+            "module",
+            "course",
+            "account",
+            "options"
+          ],
+          "personal_fields": [
+            "account",
+            "options"
+          ],
+          "summary": "What somebody chose in a choice was taken away",
+          "version": 1
+        }
+      ],
+      "field_kinds": [],
+      "file_areas": [],
+      "flags": [],
+      "jobs": [],
+      "menu_kinds": [],
+      "name": "activity_choice",
+      "notification_types": [],
+      "outlines": [],
+      "page_kinds": [],
+      "permissions": [
+        {
+          "code": "activity_choice.answer",
+          "granted_by": [
+            "learner"
+          ],
+          "kind": "write",
+          "lowest_scope": "activity",
+          "risks": []
+        },
+        {
+          "code": "activity_choice.answers.view",
+          "granted_by": [
+            "campus_administrator",
+            "course_creator",
+            "manager",
+            "non_editing_teacher",
+            "platform_administrator",
+            "teacher"
+          ],
+          "kind": "read",
+          "lowest_scope": "activity",
+          "risks": [
+            "personal_data"
+          ]
+        },
+        {
+          "code": "activity_choice.answers.manage",
+          "granted_by": [
+            "campus_administrator",
+            "course_creator",
+            "manager",
+            "platform_administrator",
+            "teacher"
+          ],
+          "kind": "write",
+          "lowest_scope": "activity",
+          "risks": [
+            "personal_data",
+            "data_loss"
+          ]
+        }
+      ],
+      "preferences": [],
+      "privacy_handlers": [
+        {
+          "code": "activity_choice.answers",
+          "purpose": "What the person chose, to count it and to give them the place they asked for"
+        }
+      ],
+      "progress_rules": [],
+      "rule_actions": [],
+      "settings": [],
+      "summary": "A question with options to choose from",
+      "terms": [],
+      "widgets": []
+    },
+    {
+      "activity_types": [
+        {
           "code": "activity_folder",
           "contract": 1,
           "features": [
