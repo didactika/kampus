@@ -61,6 +61,9 @@ use crate::{
 /// The most ranges the numbers of a question are spread in.
 const RANGES: i64 = 10;
 
+/// The most different numbers that are counted one by one, not by ranges.
+const APART: i64 = 12;
+
 /// The decimals of a mean.
 const DECIMALS: u32 = 2;
 
@@ -85,6 +88,8 @@ struct Numbers {
     least: Decimal,
     /// The most.
     most: Decimal,
+    /// How many different ones.
+    different: i64,
 }
 
 impl Surveys {
@@ -316,6 +321,7 @@ impl Surveys {
     ) -> Result<HashMap<Uuid, Numbers>> {
         let rows = sqlx::query(sql(format!(
             "select a.question_id, round(avg(a.number), 6) as mean, min(a.number) as least, max(a.number) as most,
+                    count(distinct a.number) as different,
                     round((percentile_disc(0.5) within group (order by a.number)
                          + percentile_disc(0.5) within group (order by a.number desc)) / 2, 6) as median
              from {} a join {} r on r.id = a.response_id
@@ -334,32 +340,36 @@ impl Surveys {
             median: row.get::<Decimal, _>("median").normalize(),
             least: row.get::<Decimal, _>("least").normalize(),
             most: row.get::<Decimal, _>("most").normalize(),
+            different: row.get("different"),
         };
         Ok(rows.iter().map(|row| (row.get("question_id"), of(row))).collect())
     }
 
-    /// How the numbers of each question spread, in ranges of a round size.
+    /// How the numbers of each question spread: each of them when they are few, otherwise in ranges of a round size, the
+    /// last of which takes the most.
     async fn ranges_in(
         &self,
         conn: &mut PgConnection,
         id: ModuleId,
         (people, numbers): (Option<&[Uuid]>, &HashMap<Uuid, Numbers>),
     ) -> Result<HashMap<Uuid, Vec<Range>>> {
-        let steps: BTreeMap<Uuid, Decimal> = numbers
+        let steps: HashMap<Uuid, Decimal> = numbers
             .iter()
+            .filter(|(_, n)| n.different > APART)
             .map(|(question, n)| (*question, step(n.least, n.most)))
             .collect();
-        let asked: Vec<Value> = steps
+        let asked: Vec<Value> = numbers
             .iter()
-            .map(|(question, step)| json!({ "question": question, "step": step }))
+            .map(|(question, n)| json!({ "question": question, "step": steps.get(question), "most": n.most }))
             .collect();
         let rows = sqlx::query(sql(format!(
-            "select a.question_id, floor(a.number / s.step)::bigint as place, count(*) as answers
-             from jsonb_to_recordset($3) as s (question uuid, step numeric)
+            "select a.question_id, count(*) as answers,
+                    coalesce(least(floor(a.number / s.step), ceil(s.most / s.step) - 1) * s.step, a.number) as start
+             from jsonb_to_recordset($3) as s (question uuid, step numeric, most numeric)
              join {} a on a.question_id = s.question and a.number is not null
              join {} r on r.id = a.response_id
              where r.course_module_id = $1 and ($2::uuid[] is null or r.account_id = any($2))
-             group by a.question_id, place order by a.question_id, place",
+             group by a.question_id, start order by a.question_id, start",
             self.table("answer"),
             self.table("response")
         )))
@@ -369,20 +379,20 @@ impl Surveys {
         .fetch_all(conn)
         .await
         .map_err(kampus_db::classify)?;
-        let mut ranges: HashMap<Uuid, BTreeMap<i64, i64>> = HashMap::new();
+        let mut starts: HashMap<Uuid, BTreeMap<Decimal, i64>> = HashMap::new();
         for row in &rows {
-            let places = ranges.entry(row.get("question_id")).or_default();
-            places.insert(row.get("place"), row.get("answers"));
+            let of = starts.entry(row.get("question_id")).or_default();
+            of.insert(row.get::<Decimal, _>("start").normalize(), row.get("answers"));
         }
-        Ok(ranges
+        Ok(starts
             .into_iter()
-            .filter_map(|(question, places)| Some((question, spread(&places, *steps.get(&question)?))))
+            .map(|(question, starts)| (question, spread(&starts, steps.get(&question).copied())))
             .collect())
     }
 }
 
 /// The size of the ranges from one number to another: one, two or five times a power of ten, so that they are at most
-/// [`RANGES`] and one more.
+/// [`RANGES`] and one more. The numbers are not all the same.
 fn step(least: Decimal, most: Decimal) -> Decimal {
     let wide = (most - least) / Decimal::from(RANGES);
     let mut step = Decimal::new(1, 6);
@@ -396,25 +406,32 @@ fn step(least: Decimal, most: Decimal) -> Decimal {
             step * Decimal::from(2)
         };
     }
-    if wide.is_zero() {
-        Decimal::ONE
-    } else {
-        step.normalize()
-    }
+    step.normalize()
 }
 
-/// The ranges between the first and the last that have numbers, with the empty ones among them.
-fn spread(places: &BTreeMap<i64, i64>, step: Decimal) -> Vec<Range> {
-    let (Some(first), Some(last)) = (places.keys().next(), places.keys().next_back()) else {
+/// The numbers one by one, or the ranges of a size between the first and the last that have any, with the empty ones
+/// among them.
+fn spread(starts: &BTreeMap<Decimal, i64>, step: Option<Decimal>) -> Vec<Range> {
+    let Some(step) = step else {
+        let alone = |(number, answers): (&Decimal, &i64)| Range {
+            from: *number,
+            to: *number,
+            answers: *answers,
+        };
+        return starts.iter().map(alone).collect();
+    };
+    let (Some(first), Some(last)) = (starts.keys().next(), starts.keys().next_back()) else {
         return Vec::new();
     };
-    (*first..=*last)
-        .map(|place| Range {
-            from: (Decimal::from(place) * step).normalize(),
-            to: (Decimal::from(place + 1) * step).normalize(),
-            answers: places.get(&place).copied().unwrap_or_default(),
-        })
-        .collect()
+    std::iter::successors(Some(*first), |start| {
+        Some((start + step).normalize()).filter(|next| next <= last)
+    })
+    .map(|from| Range {
+        from,
+        to: (from + step).normalize(),
+        answers: starts.get(&from).copied().unwrap_or_default(),
+    })
+    .collect()
 }
 
 /// What was counted: how many responses for each question and option, the numbers, and how they spread.
@@ -479,6 +496,7 @@ fn rated(mut values: Vec<(Decimal, i64)>) -> Option<Numbers> {
         median: (middle / Decimal::from(2)).normalize(),
         least: values.first()?.0,
         most: values.last()?.0,
+        different: i64::try_from(values.len()).unwrap_or(i64::MAX),
     })
 }
 

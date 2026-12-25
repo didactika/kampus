@@ -65,12 +65,12 @@ pub struct OptionTaken {
     pub answers: i64,
 }
 
-/// How many numbers fall between two.
+/// How many numbers fall between two, or how many are the same one.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
 pub struct Range {
     /// From this one.
     pub from: Decimal,
-    /// To this one, which only the last range includes.
+    /// To this one, which only the last range includes; the same as the other when a number is counted by itself.
     pub to: Decimal,
     /// How many.
     pub answers: i64,
@@ -93,7 +93,7 @@ pub struct QuestionResults {
     pub least: Option<Decimal>,
     /// The most.
     pub most: Option<Decimal>,
-    /// How its numbers spread.
+    /// How its numbers spread: one by one when few are different, otherwise by ranges.
     pub ranges: Vec<Range>,
 }
 

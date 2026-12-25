@@ -38,7 +38,9 @@ use http_body_util::BodyExt;
 use serde_json::{Value, json};
 
 use super::support::site::{Person, Site, site};
-use super::world::{CHANGE, HOURS, LIKED, RATED, came, learners, read, refused, respond, stayed, survey};
+use super::world::{
+    CAME, CHANGE, HOURS, LIKED, RATED, came, learners, option, read, refused, respond, stayed, survey,
+};
 
 /// Three people answer: two came and one did not.
 async fn answered(site: &Site, module: &str, people: &[Person]) {
@@ -56,6 +58,47 @@ async fn answered(site: &Site, module: &str, people: &[Person]) {
 fn of<'r>(results: &'r Value, question: &str) -> &'r Value {
     let questions = results["questions"].as_array().unwrap();
     questions.iter().find(|q| q["question"] == question).unwrap()
+}
+
+/// How the numbers of a question spread.
+fn spread(found: &Value) -> Vec<(&str, &str, i64)> {
+    let ranges = found["ranges"].as_array().unwrap().iter();
+    ranges
+        .map(|range| {
+            let of = |end: &str| range[end].as_str().unwrap();
+            (of("from"), of("to"), range["answers"].as_i64().unwrap())
+        })
+        .collect()
+}
+
+#[tokio::test]
+async fn many_numbers_are_counted_by_ranges_of_a_round_size() {
+    let site = site().await;
+    let course = site.course("R9").await;
+    let people = learners(&site, &course, &["ana"]).await;
+    let settings = json!({ "anonymous": false, "several": true });
+    let module = survey(&site, &course, settings).await;
+    for hours in [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 20, 20] {
+        let answers = json!([
+            { "question": CAME, "options": [option(CAME, 2)] },
+            { "question": HOURS, "number": hours.to_string() },
+        ]);
+        respond(&site, &module, &people[0].session, answers).await.ok();
+    }
+    let results = read(&site, &module, &site.admin, "/results").await;
+    let by_two = ["0", "2", "4", "6", "8", "10", "12", "14", "16", "18", "20"];
+    let answers = [2, 2, 2, 2, 2, 2, 0, 0, 0, 2];
+    let expected: Vec<_> = by_two
+        .windows(2)
+        .zip(answers)
+        .map(|(ends, answers)| (ends[0], ends[1], answers))
+        .collect();
+    assert_eq!(
+        spread(of(&results, HOURS)),
+        expected,
+        "the last range takes the most"
+    );
+    site.drop().await;
 }
 
 #[tokio::test]
@@ -82,14 +125,11 @@ async fn the_answers_of_a_survey_with_names_add_up_and_are_read_one_by_one() {
     let hours = of(&results, HOURS);
     assert_eq!((&hours["mean"], &hours["median"]), (&json!("3.5"), &json!("3.5")));
     assert_eq!((&hours["least"], &hours["most"]), (&json!("2"), &json!("5")));
-    let spread: i64 = hours["ranges"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .map(|r| r["answers"].as_i64().unwrap())
-        .sum();
-    assert_eq!(spread, 2);
-    assert!(hours["ranges"].as_array().unwrap().len() <= 11, "{hours}");
+    assert_eq!(
+        spread(hours),
+        [("2", "2", 1), ("5", "5", 1)],
+        "few numbers are counted one by one"
+    );
 
     let texts = read(
         &site,

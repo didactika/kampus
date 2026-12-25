@@ -151,7 +151,10 @@ function OfQuestion({ module, question, found, group, reviews }: { readonly modu
   );
   const bars = question.options?.length
     ? question.options.map((option) => bar(option.id, option.text, found.options.find((one) => one.option === option.id)?.answers ?? 0))
-    : found.ranges.map((range) => bar(String(range.from), t("activity_survey.between", { min: number(Number(range.from)), max: number(Number(range.to)) }), range.answers));
+    : found.ranges.map(({ from, to, answers }) => {
+        const [min, max] = [number(Number(from)), number(Number(to))];
+        return bar(String(from), from === to ? min : t("activity_survey.between", { min, max }), answers);
+      });
   const stats = (["mean", "median", "least", "most"] as const).flatMap((key) => {
     const value = found[key];
     return value == null ? [] : [{ key, value: number(Number(value)) }];
