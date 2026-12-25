@@ -430,8 +430,8 @@ pub struct TakingPartDeclaration {
     pub review: &'static str,
     /// The permission to take part, whose holders in the course are expected to.
     pub take_part: &'static str,
-    /// Everybody who took part, with when they last did.
-    pub read: for<'c> fn(TakingPartAsk<'c>) -> ActivityFuture<'c, HashMap<Uuid, Timestamp>>,
+    /// Everybody who took part, with when they last did; nothing when in this one they were promised that nobody is told.
+    pub read: for<'c> fn(TakingPartAsk<'c>) -> ActivityFuture<'c, Option<HashMap<Uuid, Timestamp>>>,
 }
 
 impl fmt::Debug for TakingPartDeclaration {

@@ -35,11 +35,12 @@
 //! What the answers add up to, for whoever reads them all and for learners; each response, and the file of them.
 
 use http_body_util::BodyExt;
+use kampus_activity::TakingPartAsk;
 use serde_json::{Value, json};
 
 use super::support::site::{Person, Site, site};
 use super::world::{
-    CAME, CHANGE, HOURS, LIKED, RATED, came, learners, option, read, refused, respond, stayed, survey,
+    CAME, CHANGE, HOURS, LIKED, RATED, TYPE, came, learners, option, read, refused, respond, stayed, survey,
 };
 
 /// Three people answer: two came and one did not.
@@ -336,5 +337,35 @@ async fn the_file_has_a_line_for_each_response_and_nothing_a_spreadsheet_would_r
     assert!(lines[2].ends_with(",The garden,Fair,5,'=1+1"), "{}", lines[2]);
     assert!(lines[3].ends_with(",No,,,,"), "{}", lines[3]);
     assert_eq!(lines.len(), 4);
+    site.drop().await;
+}
+
+#[tokio::test]
+async fn who_answered_is_told_of_a_survey_with_names_and_never_of_an_anonymous_one() {
+    let site = site().await;
+    let course = site.course("R9").await;
+    let people = learners(&site, &course, &["ana", "bea", "cris"]).await;
+    let declared = kampus_activity_survey::MODULE.activity_types[0]
+        .taking_part
+        .unwrap();
+    let who = async |module: &str| {
+        let ask = TakingPartAsk {
+            module: module.parse().unwrap(),
+            services: &site.context,
+        };
+        (declared.read)(ask).await.unwrap()
+    };
+    let named = survey(&site, &course, json!({ "anonymous": false })).await;
+    respond(&site, &named, &people[0].session, stayed()).await.ok();
+    let told = who(&named).await.unwrap();
+    let told: Vec<String> = told.keys().map(ToString::to_string).collect();
+    assert_eq!(told, [people[0].id.to_string()]);
+
+    let promised = site
+        .add(&course, TYPE, "Between us", json!({ "anonymous": true }))
+        .await
+        .ok()
+        .id();
+    assert!(who(&promised).await.is_none());
     site.drop().await;
 }

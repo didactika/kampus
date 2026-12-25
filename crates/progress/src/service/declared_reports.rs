@@ -43,7 +43,9 @@ use kampus_activities::{ModuleId, Opened};
 use kampus_activity::people::{Asked, Expected, Roster};
 use kampus_common::{Error, Result, Timestamp};
 use kampus_courses::{CourseId, GroupId};
-use kampus_module::{ReportAsk, ReportCell, ReportFuture, ReportPage, TakingPartAsk, TakingPartDeclaration};
+use kampus_module::{
+    ReportAsk, ReportCell, ReportFuture, ReportPage, ServiceContext, TakingPartAsk, TakingPartDeclaration,
+};
 use uuid::Uuid;
 
 use crate::permissions::TRACKED;
@@ -85,10 +87,7 @@ impl Progress {
         if opened.course != course {
             return Err(unknown());
         }
-        let told = self
-            .activities
-            .type_declaration(&module.type_code)
-            .and_then(|declared| declared.taking_part);
+        let (told, did) = self.who_did(&module.type_code, id, ask.services).await?.unzip();
         let roster = told.map_or(
             Roster {
                 review: VISITS_VIEW,
@@ -100,7 +99,10 @@ impl Progress {
             },
         );
         let expected = roster.expected(&opened, ask.services).await?;
-        let took_part = self.who_did(told, id, &expected, &ask).await?;
+        let took_part = match did {
+            Some(did) => did.into_iter().map(|(person, at)| (person, Some(at))).collect(),
+            None => self.who_opened(id, &expected, &ask).await?,
+        };
         let did: Vec<Uuid> = took_part.keys().copied().collect();
         let asked = Asked {
             search: ask.choices.search.clone(),
@@ -163,23 +165,30 @@ impl Progress {
         })
     }
 
-    /// Who did what an activity is for, with when its type knows. Of a type that does not say, whoever opened it, looked
-    /// for in the whole course only to tell them from the others.
+    /// Who did what an activity is for, with when, as its type declares it; nothing when the type does not say, or not
+    /// in this one.
     async fn who_did(
         &self,
-        told: Option<TakingPartDeclaration>,
+        type_code: &str,
+        module: ModuleId,
+        services: &ServiceContext,
+    ) -> Result<Option<(TakingPartDeclaration, HashMap<Uuid, Timestamp>)>> {
+        let declared = self.activities.type_declaration(type_code);
+        let Some(told) = declared.and_then(|declared| declared.taking_part) else {
+            return Ok(None);
+        };
+        let module = module.as_uuid();
+        let did = (told.read)(TakingPartAsk { module, services }).await?;
+        Ok(did.map(|did| (told, did)))
+    }
+
+    /// Whoever opened an activity, looked for in the whole course only to tell them from the others.
+    async fn who_opened(
+        &self,
         module: ModuleId,
         expected: &Expected,
         ask: &ReportAsk<'_>,
     ) -> Result<HashMap<Uuid, Option<Timestamp>>> {
-        if let Some(told) = told {
-            let ask = TakingPartAsk {
-                module: module.as_uuid(),
-                services: ask.services,
-            };
-            let did = (told.read)(ask).await?;
-            return Ok(did.into_iter().map(|(person, at)| (person, Some(at))).collect());
-        }
         if ask.choices.show.is_none() {
             return Ok(HashMap::new());
         }

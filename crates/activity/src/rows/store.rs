@@ -94,7 +94,7 @@ impl KeptRows {
         &self,
         which: &TookPart,
         ask: TakingPartAsk<'_>,
-    ) -> Result<HashMap<Uuid, Timestamp>> {
+    ) -> Result<Option<HashMap<Uuid, Timestamp>>> {
         let table = self
             .table(which.table)
             .ok_or_else(|| Error::internal("activity.table_unknown"))?;
@@ -114,13 +114,16 @@ impl KeptRows {
         if let Some((_, value)) = which.only {
             query = query.bind(value);
         }
-        Ok(query
+        let found = query
             .fetch_all(ask.services.service::<Database>()?.pool())
             .await
-            .map_err(kampus_db::classify)?
-            .into_iter()
-            .map(|(account, at)| (account, Timestamp::from_offset_date_time(at)))
-            .collect())
+            .map_err(kampus_db::classify)?;
+        Ok(Some(
+            found
+                .into_iter()
+                .map(|(account, at)| (account, Timestamp::from_offset_date_time(at)))
+                .collect(),
+        ))
     }
 
     /// The rows teachers prepared in a course module.
