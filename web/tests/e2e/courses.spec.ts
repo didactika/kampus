@@ -267,7 +267,7 @@ test("a course takes the people of a group of the campus, and those who join it 
 
   await joins(later.id);
   await sync.click();
-  await expect(page.getByText(t("participants.method.synced"))).toBeVisible(SOON);
+  await expect(page.getByText(t("participants.method.synced")).last()).toBeVisible(SOON);
   await expect.poll(people, SOON).toContain(later.id);
 });
 
