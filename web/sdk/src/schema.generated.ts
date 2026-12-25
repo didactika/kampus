@@ -5400,6 +5400,74 @@ export type paths = {
         patch?: never;
         trace?: never;
     };
+    "/reports/scopes/{scope}/exports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The files the caller asked for in a campus or a course, the latest first */
+        get: operations["get_reports_scopes_scope_exports"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/scopes/{scope}/reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The reports the caller may read in a campus or a course, each with what it may be narrowed by and its columns */
+        get: operations["get_reports_scopes_scope_reports"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/scopes/{scope}/reports/{code}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A page of a report as the caller may read it (query `limit`, `after`, and what the report takes among `search`, `from`, `to`, `days`, `group`, `activity` and `show`) */
+        get: operations["get_reports_scopes_scope_reports_code"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/scopes/{scope}/reports/{code}/exports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Ask for a report in a file, written in the background with what the caller may read then */
+        post: operations["post_reports_scopes_scope_reports_code_exports"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/scopes/{scope}": {
         parameters: {
             query?: never;
@@ -8958,6 +9026,30 @@ export type components = {
             /** @description The type. */
             type: string;
         };
+        /** @description A report somebody may read in a place. */
+        OfferedReport: {
+            /** @description Its code, `<module>.<report>`. */
+            code: string;
+            /** @description Its columns. */
+            columns: components["schemas"]["ReportColumn"][];
+            /** @description What it may be narrowed by. */
+            filters: components["schemas"]["ReportFilter"][];
+            /** @description Its icon. */
+            icon: string;
+            /** @description Where it is read. */
+            place: components["schemas"]["ReportPlace"];
+            /** @description The key of its name in the texts of its module, with which those of its other texts begin. */
+            text: string;
+            /** @description Whether whoever reads it may write to the people of its rows. */
+            writes_to: boolean;
+        };
+        /** @description The reports somebody may read in a place. */
+        OfferedReports: {
+            /** @description Whether they may take them to a file. */
+            exports: boolean;
+            /** @description The reports, in the order of the modules. */
+            reports: components["schemas"]["OfferedReport"][];
+        };
         /** @description A rule the type of a course module offers. */
         OfferedRule: {
             /** @description Its code. */
@@ -10226,6 +10318,241 @@ export type components = {
              */
             total: number;
         };
+        /** @description What a cell tells. */
+        ReportCell: {
+            /** @constant */
+            kind: "empty";
+        } | {
+            /**
+             * Format: uuid
+             * @description Their account.
+             */
+            account: string;
+            /** @constant */
+            kind: "person";
+            /** @description The name they show. */
+            name: string;
+        } | {
+            /** @constant */
+            kind: "activity";
+            /**
+             * Format: uuid
+             * @description The course module.
+             */
+            module: string;
+            /** @description Its title. */
+            title: string;
+        } | {
+            /**
+             * Format: uuid
+             * @description The course.
+             */
+            course: string;
+            /** @constant */
+            kind: "course";
+            /** @description Its title. */
+            title: string;
+        } | {
+            /** @constant */
+            kind: "text";
+            /** @description The words. */
+            text: string;
+        } | {
+            /** @constant */
+            kind: "value";
+            /** @description Its key. */
+            value: string;
+        } | {
+            /** @constant */
+            kind: "number";
+            /**
+             * Format: int64
+             * @description The number.
+             */
+            number: number;
+        } | {
+            /**
+             * Format: int64
+             * @description How many.
+             */
+            done: number;
+            /** @constant */
+            kind: "share";
+            /**
+             * Format: int64
+             * @description Of how many.
+             */
+            of: number;
+        } | {
+            /**
+             * Format: int64
+             * @description How many bytes.
+             */
+            bytes: number;
+            /** @constant */
+            kind: "bytes";
+        } | {
+            /**
+             * Format: date
+             * @description The day.
+             */
+            day: string;
+            /** @constant */
+            kind: "day";
+        } | {
+            /**
+             * Format: date-time
+             * @description The instant.
+             */
+            at: string;
+            /** @constant */
+            kind: "instant";
+        } | {
+            /** @constant */
+            kind: "none_since";
+            /**
+             * Format: date-time
+             * @description The instant.
+             */
+            since: string;
+        };
+        /** @description What somebody narrowed a report by. What a report does not declare never reaches it. */
+        ReportChoices: {
+            /**
+             * Format: uuid
+             * @description An activity.
+             */
+            activity?: string | null;
+            /**
+             * Format: uint16
+             * @description How many days must have gone by.
+             */
+            days?: number | null;
+            /**
+             * Format: date
+             * @description The first day.
+             */
+            from?: string | null;
+            /**
+             * Format: uuid
+             * @description A group.
+             */
+            group?: string | null;
+            /** @description Words of a name. */
+            search?: string | null;
+            /** @description Which rows are shown. */
+            show?: string | null;
+            /**
+             * Format: date
+             * @description The last day.
+             */
+            to?: string | null;
+        };
+        /** @description A column of a report. */
+        ReportColumn: {
+            /** @description What its cells hold. */
+            holds: components["schemas"]["ReportHolds"];
+            /** @description Its key, unique in the report. */
+            key: string;
+        };
+        /** @description A report somebody took to a file. */
+        ReportExport: {
+            /** @description What it was narrowed by. */
+            choices: components["schemas"]["ReportChoices"];
+            /**
+             * Format: date-time
+             * @description When it was written.
+             */
+            completed_at: string | null;
+            /**
+             * Format: date-time
+             * @description When it was asked for.
+             */
+            created_at: string;
+            /** @description Why it could not be written. */
+            error: string | null;
+            /**
+             * Format: date-time
+             * @description Until when it stays.
+             */
+            expires_at: string | null;
+            /**
+             * Format: uuid
+             * @description The file, once it is written.
+             */
+            file: string | null;
+            /**
+             * Format: uuid
+             * @description The file that was asked for.
+             */
+            id: string;
+            /** @description The report. */
+            report: string;
+            /**
+             * Format: int32
+             * @description How many rows it has.
+             */
+            rows: number | null;
+            /** @description Where it stands. */
+            state: components["schemas"]["ReportExportState"];
+        };
+        /** @description Where a file that was asked for stands. */
+        ReportExportState: "pending" | "completed" | "failed";
+        /** @description What a report may be narrowed by. */
+        ReportFilter: {
+            /** @constant */
+            kind: "search";
+        } | {
+            /** @constant */
+            kind: "period";
+        } | {
+            /**
+             * Format: uint16
+             * @description How many when nobody says.
+             */
+            default: number;
+            /** @constant */
+            kind: "days";
+            /**
+             * Format: uint16
+             * @description The most.
+             */
+            max: number;
+            /**
+             * Format: uint16
+             * @description The fewest.
+             */
+            min: number;
+        } | {
+            /** @constant */
+            kind: "group";
+        } | {
+            /** @constant */
+            kind: "activity";
+            /** @description Whether there is nothing to read without one. */
+            required: boolean;
+        } | {
+            /** @constant */
+            kind: "show";
+            /** @description What may be chosen. */
+            values: string[];
+        };
+        /** @description What the cells of a column hold. */
+        ReportHolds: "person" | "activity" | "course" | "text" | "value" | "number" | "share" | "bytes" | "day" | "month" | "instant";
+        /** @description A page of a report. */
+        ReportPage: {
+            /** @description Where the next page starts, when there are more. */
+            next: string | null;
+            /** @description The rows, each with a cell for each column in their order. */
+            rows: components["schemas"]["ReportCell"][][];
+            /**
+             * Format: int64
+             * @description How many rows there are in all, when counting them is not costly.
+             */
+            total: number | null;
+        };
+        /** @description Where a report is read. */
+        ReportPlace: "campus" | "course";
         /** @description The grades of one person in a report. */
         ReportRow: {
             /**
@@ -29328,6 +29655,169 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_reports_scopes_scope_exports: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                scope: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportExport"][];
+                };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_reports_scopes_scope_reports: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                scope: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OfferedReports"];
+                };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_reports_scopes_scope_reports_code: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                code: string;
+                scope: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportPage"];
+                };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    post_reports_scopes_scope_reports_code_exports: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Any value; a request that changes something with a session cookie must carry it. */
+                "x-kampus": string;
+            };
+            path: {
+                code: string;
+                scope: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /**
+                     * Format: uuid
+                     * @description An activity.
+                     */
+                    activity?: string | null;
+                    /**
+                     * Format: uint16
+                     * @description How many days must have gone by.
+                     */
+                    days?: number | null;
+                    /**
+                     * Format: date
+                     * @description The first day.
+                     */
+                    from?: string | null;
+                    /**
+                     * Format: uuid
+                     * @description A group.
+                     */
+                    group?: string | null;
+                    /** @description Words of a name. */
+                    search?: string | null;
+                    /** @description Which rows are shown. */
+                    show?: string | null;
+                    /**
+                     * Format: date
+                     * @description The last day.
+                     */
+                    to?: string | null;
+                };
+            };
+        };
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportExport"];
+                };
             };
             /** @description A problem (RFC 9457) */
             default: {
