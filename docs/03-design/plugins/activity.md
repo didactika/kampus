@@ -93,6 +93,8 @@ A setting is checked by its kind, wherever it comes from, and the editor draws i
 
 `opens_at`, `due_at`, `cutoff_at` and `closes_at` are instants; `time_limit_seconds` and `attempts` are whole numbers from 0, which is without a limit. `Values::window` says whether a moment is before, inside or after them.
 
+The editor shows them in groups: what the type is about, its dates and its grade, by the names above and `max_grade`, `pass_grade` and `grade_…`. The keys in `more` are those few people change: they wait closed under *More options*, which opens when one of them is not valid.
+
 ### Grades
 
 `grades` names each grade: its number, the setting with its highest grade and the one with the grade that passes. `records` adds them with the course module and keeps them in step with its title and settings (RN-240); the type only sends grades, with `Records::submit_activity_grades_in`, many people in one statement.
