@@ -107,6 +107,16 @@ export function wrongOf(question: Question): "text" | "options" | "values" | "ra
   return null;
 }
 
+/** The first words of a formatted text, without its format; nothing for one that has none. */
+export function beginning(content: string | null | undefined): string {
+  const words = (content ?? "")
+    .replace(/<[^>]*>/g, " ")
+    .replace(/&(amp|lt|gt|quot|nbsp|#39);/g, (_, name: string) => ({ amp: "&", lt: "<", gt: ">", quot: '"', nbsp: " " })[name] ?? "'")
+    .replace(/\s+/g, " ")
+    .trim();
+  return words.length > 80 ? `${words.slice(0, 80).trimEnd()}…` : words;
+}
+
 /** `fileOf(questions)`: the file they are taken in. */
 export function fileOf(questions: readonly Question[]): string {
   return JSON.stringify({ format: FORMAT, version: 1, questions }, null, 2);

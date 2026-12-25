@@ -34,7 +34,7 @@
 
 import { describe, expect, it } from "vitest";
 
-import { before, fileOf, newQuestion, questionsOf, renewed, settled, wrongOf } from "../../../crates/activity/plugins/survey/web/src/exchange";
+import { before, beginning, fileOf, newQuestion, questionsOf, renewed, settled, wrongOf } from "../../../crates/activity/plugins/survey/web/src/exchange";
 import { answersOf, numberOf, problemOf, type Question, stepsOf, type Writing } from "../../../crates/activity/plugins/survey/web/src/survey";
 
 const option = (id: string, value: string | null = null) => ({ id, text: id, value });
@@ -59,6 +59,14 @@ describe("what somebody is asked", () => {
     const liked = { ...newQuestion("choice"), id: "liked", depends: { question: "came", option: "yes" }, options: [option("garden"), option("library")] };
     const writing = { ...chose("no"), liked: { options: ["garden"], number: "", text: "" } };
     expect(stepsOf([came, liked, follows], writing).flatMap((one) => one.questions.map(({ id }) => id))).toEqual(["came"]);
+  });
+});
+
+describe("a text between questions", () => {
+  it("is called by its first words, without its format", () => {
+    expect(beginning("<p>Before&nbsp;you <strong>go</strong> &amp; rest</p>\n<p>Thank you</p>")).toBe("Before you go & rest Thank you");
+    expect(beginning(`<p>${"word ".repeat(40)}</p>`)).toMatch(/^word .{70,76}…$/);
+    expect([beginning(null), beginning("<p></p>")]).toEqual(["", ""]);
   });
 });
 

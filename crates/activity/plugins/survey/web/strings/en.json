@@ -138,6 +138,7 @@
   "activity_survey.save": "Save",
   "activity_survey.saved": "The questions have been saved.",
   "activity_survey.search": "Search by name",
+  "activity_survey.section": "Section",
   "activity_survey.see": "See the answers",
   "activity_survey.see.of": "See the answers of {name}",
   "activity_survey.send": "Send my answers",

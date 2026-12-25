@@ -53,7 +53,7 @@ import { type ChangeEvent, useEffect, useRef, useState } from "react";
 import { Button, ChangesBar, Icon, IconTile, moved, OrderButtons, StatusBadge, useToast, VisuallyHidden } from "@kampus/ui";
 import { ApiError, browserApi, EmptyState, ItemMenu, useAction, useI18n, useLeaveGuard, versioned } from "@kampus/web/host/client";
 
-import { before, fileOf, KINDS, newQuestion, questionsOf, renewed, settled, wrongOf } from "./exchange";
+import { before, beginning, fileOf, KINDS, newQuestion, questionsOf, renewed, settled, wrongOf } from "./exchange";
 import { QuestionFields } from "./QuestionFields";
 import { asks, type Kind, type Question, type Survey } from "./survey";
 import { KeepTemplate, UseTemplate } from "./Templates";
@@ -172,7 +172,8 @@ export function Questions({ module, scope, title, survey }: QuestionsProps) {
     else if (file) toast(t("activity_survey.failed.file"), "danger");
   };
   const full = questions.length >= MOST;
-  const named = (question: Question) => question.text?.trim() || t(`activity_survey.kind.${question.kind}`);
+  const kindOf = ({ kind }: Question) => t(kind === "section" ? "activity_survey.section" : `activity_survey.kind.${kind}`);
+  const named = (question: Question) => question.text?.trim() || beginning(question.content) || kindOf(question);
 
   return (
     <Stack spacing={2}>
@@ -211,9 +212,8 @@ export function Questions({ module, scope, title, survey }: QuestionsProps) {
         {questions.map((question, index) => {
           const editing = open === question.id;
           const name = named(question);
-          const section = question.kind === "section";
           return (
-            <Card key={question.id} component="li" id={`edit-${question.id}`} sx={{ scrollMarginBlock: 96, ...(section ? { bgcolor: "action.hover" } : {}), ...(wrong[question.id] ? { borderColor: "error.main" } : {}) }}>
+            <Card key={question.id} component="li" id={`edit-${question.id}`} sx={{ scrollMarginBlock: 96, ...(wrong[question.id] ? { borderColor: "error.main" } : {}) }}>
               <Stack direction="row" spacing={1.5} sx={{ alignItems: "center", px: { xs: 1.5, sm: 2 }, py: 1.5 }}>
                 <IconTile name={KINDS.find(({ kind }) => kind === question.kind)?.icon ?? "notes"} size="small" />
                 <Box sx={{ flex: 1, minInlineSize: 0 }}>
@@ -223,7 +223,7 @@ export function Questions({ module, scope, title, survey }: QuestionsProps) {
                   </Typography>
                   <Stack direction="row" useFlexGap sx={{ flexWrap: "wrap", columnGap: 1, rowGap: 0.5, alignItems: "center" }}>
                     <Typography variant="body2" color="text.secondary">
-                      {t(`activity_survey.kind.${question.kind}`)}
+                      {kindOf(question)}
                     </Typography>
                     {question.required ? <StatusBadge tone="neutral" label={t("activity_survey.required.badge")} /> : null}
                     {question.depends ? <StatusBadge tone="info" label={t("activity_survey.depends.badge")} /> : null}
