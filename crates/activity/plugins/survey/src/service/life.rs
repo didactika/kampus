@@ -35,7 +35,9 @@
 //! What goes with the course module of a survey: its questions, and what people answered when it goes with them.
 
 use kampus_activity::rows::{Follows, Holds, Instance, KeptColumn, KeptRows, KeptTable, TookPart};
-use kampus_activity::{ActivityFuture, Identities, ModuleChange, ModuleImport, ModuleReset, TakingPartAsk, WhoTookPart};
+use kampus_activity::{
+    ActivityFuture, Identities, ModuleChange, ModuleImport, ModuleReset, TakingPartAsk, WhoTookPart,
+};
 use kampus_common::{Error, FieldError, Result};
 use kampus_db::Database;
 use serde_json::Value;

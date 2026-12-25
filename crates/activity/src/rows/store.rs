@@ -88,11 +88,7 @@ impl KeptRows {
     /// # Errors
     ///
     /// `internal` (`activity.table_unknown`) for a table the plugin does not keep, `unavailable` when the database fails.
-    pub async fn took_part(
-        &self,
-        which: &TookPart,
-        ask: TakingPartAsk<'_>,
-    ) -> Result<Option<WhoTookPart>> {
+    pub async fn took_part(&self, which: &TookPart, ask: TakingPartAsk<'_>) -> Result<Option<WhoTookPart>> {
         let table = self
             .table(which.table)
             .ok_or_else(|| Error::internal("activity.table_unknown"))?;

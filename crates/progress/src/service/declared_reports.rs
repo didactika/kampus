@@ -44,7 +44,8 @@ use kampus_activity::people::{Asked, Expected, Roster};
 use kampus_common::{Error, Result, Timestamp};
 use kampus_courses::{CourseId, GroupId};
 use kampus_module::{
-    ReportAsk, ReportCell, ReportFuture, ReportPage, ServiceContext, TakingPartAsk, TakingPartDeclaration, WhoTookPart,
+    ReportAsk, ReportCell, ReportFuture, ReportPage, ServiceContext, TakingPartAsk, TakingPartDeclaration,
+    WhoTookPart,
 };
 use uuid::Uuid;
 
