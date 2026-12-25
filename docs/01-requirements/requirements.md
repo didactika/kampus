@@ -101,6 +101,7 @@ Priorities: **Must** (tier 1, core), **Should** (tier 2, standard activities and
 | RF-082 | Teachers and managers see logs and activity reports | Should | baseline | | UC-036, UC-100 |
 | RF-083 | A report is taken to a file with what its reader may see | Should | baseline | | UC-101 |
 | RF-084 | Whoever reads a report of people writes to them, each apart | Should | baseline | | UC-102 |
+| RF-085 | A report is sent by email each week or month to those who may read it, each with their own rights | Should | baseline | | UC-103 |
 
 ### Administration
 

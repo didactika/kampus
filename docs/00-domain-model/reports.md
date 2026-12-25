@@ -7,7 +7,7 @@ sourceOfTruth: model
 
 # Reports
 
-Module `kampus-reports` (level 6, [architecture](../03-design/architecture.md#modules)). A **report** is a list of what happened, or of where people stand, in a campus or in a course. Each one is declared by the module that owns its data, with what it needs, what it may be narrowed by and its columns; this module lists them for whoever may read them, reads them a page at a time and takes them to a file. Requirements RF-082 to RF-084; decisions DEC-122 and DEC-123.
+Module `kampus-reports` (level 6, [architecture](../03-design/architecture.md#modules)). A **report** is a list of what happened, or of where people stand, in a campus or in a course. Each one is declared by the module that owns its data, with what it needs, what it may be narrowed by and its columns; this module lists them for whoever may read them, reads them a page at a time, takes them to a file and sends them each week or month. Requirements RF-082 to RF-085; decisions DEC-122 to DEC-124.
 
 ![Reports domain model](./reports.svg)
 
@@ -19,6 +19,7 @@ Module `kampus-reports` (level 6, [architecture](../03-design/architecture.md#mo
 | Report filter | 3 | Something a report may be narrowed by | kind: name, days between two, days gone by, group, activity, which rows |
 | Report column | 3 | What the cells of a report hold | key, kind: person, activity, course, words, value, number, share, size, day, month, instant |
 | Report export | 2 | A report somebody took to a file | who asked, report, choices, state, File, until when |
+| Report schedule | 2 | A report somebody has sent each week or each month | who arranged it, report, choices, how often, the people who receive it, when next |
 
 ## The reports there are
 
@@ -45,12 +46,16 @@ Module `kampus-reports` (level 6, [architecture](../03-design/architecture.md#mo
 | RN-331 | The days and the months of a report are those of the time zone of the campus (RN-325). In a report by months a month in which nothing happened is told too, and what was made and deleted since still counts. |
 | RN-332 | Whoever holds `notify.message.many` in the place writes to the people of a report of people. The server reads the report again, so the message goes to whoever is in it when it is sent and to nobody the writer may not be told of. Each receives it in their own conversation with the writer, by the rules of messages (RN-153); those it cannot reach are counted and not named. **Neither the message nor its notification says which report it comes from, nor who else received it.** |
 | RN-333 | One message goes to 500 people at most, and a person sends 1,000 messages within an hour at most when they write to many. |
+| RN-334 | Whoever may read a report and holds `reports.export` has it sent each week or each month to people who may do both **there**, themselves among them: to fifty at most, and twenty reports at most for each person. Only whoever arranged it sees it, changes it and stops it. A view as another role arranges nothing. |
+| RN-335 | A report goes on Monday, or on the first of the month, at six in the morning of the campus. It tells of **the week or the month that ended**, when it takes a period, and keeps the rest of what it was narrowed by; one by months goes whole. Each person receives a file of their own, written with their rights at that moment as any other (RN-330), and is told by email and in their notifications, with the way to the report. The email carries no rows. A campus that was stopped on the day sends it once when it is back. |
+| RN-336 | Whoever may no longer read the report when it goes receives nothing, and gets it again if they may again; the others receive theirs, and whoever arranged it is told, once each time, who was left out. When whoever arranged it may no longer read it, or nobody is left to receive it, it is sent no more, and they are told. |
 
 ## Contracts
 
 | Kind | Items |
 | --- | --- |
-| Service API | `offered`, `read`, `request_export`, `exports`, `write_to` |
+| Service API | `offered`, `read`, `request_export`, `exports`, `write_to`, `readers`, `schedules`, `arrange`, `rearrange`, `stop_sending` |
+| Notification types | `reports.sent`, `reports.not_sent`, `reports.stopped` |
 | Contributed by every module | `Module.reports`: code, place, permission, filters, columns and how a page is read ([how to write one](../03-design/module-layout.md#reports)) |
 | Contributed by a type of activity | `taking_part`: who took part in a course module ([the contract of an activity](../03-design/plugins/activity.md#who-took-part)) |
 | Permissions | `reports.export` |
