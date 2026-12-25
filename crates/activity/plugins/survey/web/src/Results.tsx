@@ -88,6 +88,7 @@ export function Results({ module, survey, served, participation, groups }: Resul
       ) : null}
       {failure ? <Failure error={failure as Error} onRetry={again} /> : null}
       {results?.shown === "too_few" ? <Alert severity="info">{t(survey.reviews ? "activity_survey.few.anonymous" : "activity_survey.few")}</Alert> : null}
+      {results?.shown === "shown" && results.waiting ? <Alert severity="info">{t("activity_survey.waiting", { n: results.waiting })}</Alert> : null}
       {results?.shown === "after_answering" ? <Alert severity="info">{t("activity_survey.after")}</Alert> : null}
       {results?.shown === "shown" && results.responses === 0 ? <EmptyState icon="bar_chart" message={t("activity_survey.none")} /> : null}
       <Stack spacing={2} aria-busy={reading}>

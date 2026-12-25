@@ -90,7 +90,7 @@ export function Questions({ module, scope, title, survey }: QuestionsProps) {
   const { busy, run } = useAction({
     refresh: true,
     stale: t("activity_survey.failed.stale"),
-    words: { "activity_survey.question_answered": t("activity_survey.failed.used"), "activity_survey.questions_invalid": t("activity_survey.failed.questions") },
+    words: { "activity_survey.question_answered": t("activity_survey.failed.used"), "activity_survey.responses_waiting": t("activity_survey.failed.waiting"), "activity_survey.questions_invalid": t("activity_survey.failed.questions") },
   });
   // What was just added is where the person goes on writing.
   useEffect(() => {

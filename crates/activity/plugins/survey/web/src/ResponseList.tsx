@@ -39,6 +39,7 @@
 import Accordion from "@mui/material/Accordion";
 import AccordionDetails from "@mui/material/AccordionDetails";
 import AccordionSummary from "@mui/material/AccordionSummary";
+import Alert from "@mui/material/Alert";
 import Box from "@mui/material/Box";
 import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
@@ -50,7 +51,7 @@ import { browserApi, EmptyState, Failure, type Served, useAction, useI18n, usePa
 import { asks, type Response, type Responses, responsesAddress, type Survey } from "./survey";
 
 /** Nothing read yet, for a list that opens in a dialog. */
-export const UNREAD: Served<Responses> = { address: "", page: { items: [], next: null, total: 0 } };
+export const UNREAD: Served<Responses> = { address: "", page: { items: [], next: null, total: 0, waiting: 0 } };
 
 /** The props of `ResponseList`. */
 export interface ResponseListProps {
@@ -82,6 +83,7 @@ export function ResponseList({ module, survey, served, account }: ResponseListPr
     <Stack spacing={2} aria-busy={reading}>
       {failure ? <Failure error={failure as Error} onRetry={again} /> : null}
       {page === UNREAD.page && reading ? <Loading label={t("activity_survey.reading")} /> : null}
+      {page.waiting ? <Alert severity="info">{t("activity_survey.waiting", { n: page.waiting })}</Alert> : null}
       {page.items.length === 0 && !reading && !failure ? <EmptyState icon="fact_check" message={t("activity_survey.none")} /> : null}
       <div>
         {page.items.map((one, index) => (
