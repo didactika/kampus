@@ -111,7 +111,7 @@ async fn referenced(site: &Site, admin: &str, objects: &[(&str, &str)]) {
 }
 
 /// A course module of each plugin with routes of its own: a link shown inside its page, a folder with a folder in it, a choice
-/// whose only option somebody chose, an assignment they handed work in to and a survey they answered.
+/// whose only option somebody chose, an assignment they handed work in to, a survey they answered and a forum with a discussion.
 async fn plugins(site: &Site, (admin, section, author): (&str, &str, &str)) -> Vec<(&'static str, String)> {
     let sites = format!(
         "/api/v1/settings/scopes/{}/activity_link.embed_sites",
@@ -174,7 +174,24 @@ async fn plugins(site: &Site, (admin, section, author): (&str, &str, &str)) -> V
         ("work", author.to_owned()),
     ];
     ids.extend(survey);
+    ids.extend(forum(site, admin, &place).await);
     ids
+}
+
+/// A forum with a discussion, whose first message is named by the paths of the forum alone.
+async fn forum(site: &Site, admin: &str, place: &str) -> [(&'static str, String); 4] {
+    let forum = json!({ "type": "activity_forum", "title": "Doubts" });
+    let forum = made(site, admin, place, forum).await;
+    let discussions = format!("/activity_forum/forums/{forum}/discussions");
+    let said = json!({ "title": "The exam", "body": "<p>Which day is it?</p>" });
+    done(site, admin, Method::POST, &discussions, Some(said)).await;
+    let message = first(site, "activity_forum", "message").await;
+    [
+        ("forums", forum),
+        ("discussions", first(site, "activity_forum", "discussion").await),
+        ("/activity_forum/messages/{id}", message.clone()),
+        ("/activity_forum/messages/{id}/versions", message),
+    ]
 }
 
 /// A survey with names and a question, which somebody answered and whose questions are kept to be used again.

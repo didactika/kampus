@@ -82,6 +82,7 @@ const QUERIES: &[(&str, &str)] = &[
     ("/customise/scopes/{scope}/fields", "kind=courses.course"),
     ("/customise/scopes/{scope}/templates", "page_kind=courses.course"),
     ("/notify/recipients", "q=lea"),
+    ("/activity_forum/forums/{id}/search", "search=exam"),
 ];
 
 /// The words the paths take that are not ids, by the part of the path before them or by their name.
