@@ -6,5 +6,6 @@
   "reports.file.account": "Account",
   "reports.file.bytes": "{title} (bytes)",
   "reports.file.none_since": "Nothing recorded since {since}",
-  "reports.file.share": "{done} of {of}"
+  "reports.file.share": "{done} of {of}",
+  "reports.name": "Reports"
 }

@@ -3315,6 +3315,7 @@ export const TEXTS: Readonly<Record<string, string>> = {
   "reports.file.bytes": "{title} (bytes)",
   "reports.file.none_since": "Sin registros desde el {since}",
   "reports.file.share": "{done} de {of}",
+  "reports.name": "Informes",
   "scheme.dark": "Oscuro",
   "scheme.label": "Apariencia",
   "scheme.light": "Claro",
