@@ -40,13 +40,13 @@ Questions to the people of a course, answered with their name or without it: how
 | --- | --- |
 | RN-259 | A survey has 200 questions at most. They are changed all together, by whoever has `activity_survey.questions.manage`, from the version they were read with: whoever comes second is told so and undoes nothing. A question keeps its text of 1,000 characters and up to 100 options. |
 | RN-260 | A question, a note or a section may depend on an option of a question with options that comes before it. It is asked when that option was chosen in a question that was asked; with a section goes all it has. What was not asked is not kept, even if it was sent, and need not be answered. |
-| RN-261 | Once somebody answered, a question may be reworded, moved or added. One with answers is not deleted and keeps its kind and the options that were chosen. |
+| RN-261 | Once somebody answered, a question may be reworded, moved or added. One with answers is not deleted and keeps its kind and the options that were chosen. While responses wait (RN-267), none is deleted nor loses an option, whether it has answers or not. |
 | RN-262 | A survey is anonymous unless its teacher says otherwise, and that does not change once somebody answered. In an anonymous one, a response has neither person nor moment, nor an identifier that tells either; who answered is kept apart, and only that. |
 | RN-263 | Whoever has `activity_survey.answer` answers between the dates that apply to them, once, or as many times as they want when its teacher allows it. With names and once, the answer changes while the survey is open, if its teacher lets it. An anonymous response is never read again by whoever gave it, nor changed. |
 | RN-264 | What somebody writes is kept as a draft of theirs, which nobody else reads, until they send it. |
 | RN-265 | To answer counts as handing in for the progress of the activity, and to have the last response taken away undoes it. |
 | RN-266 | Whoever has `activity_survey.responses.view` reads what the answers add up to: how many chose each option, the mean, the median and the ends of ratings and numbers, and the texts. With names, also by group and one response at a time, of the people whose work they may look at. |
-| RN-267 | The results of an anonymous survey are not shown to anybody until three people have answered, and are never split by group. |
+| RN-267 | The results of an anonymous survey are not shown to anybody until three people have answered, and are never split by group. After that, new responses come in together when those of three people wait, or once nobody may answer any more; until then they are only counted. Those that came in never go back to wait. |
 | RN-268 | When its teacher allows it, whoever answered sees the results, as numbers and without the texts, once three people have answered. |
 | RN-269 | Whoever has `activity_survey.responses.manage` deletes a response, and reminds those who have not answered, once a day and while the survey is open. They are told how many are reminded; each person receives it once. The person whose response with their name was deleted may answer again; that of an anonymous one is not known, so it gives nobody another turn. |
 | RN-270 | Questions are kept as a template in the course, its category or the campus, by whoever has `activity_survey.templates.manage` there, with a name that is not taken and 200 at most in each place. They are offered to the surveys below it. Using one adds its questions after those there are, as new ones; the files of its notes do not go with it. |
@@ -74,7 +74,7 @@ A survey is early, open or closed by the dates of each person, which an exceptio
 | --- | --- |
 | Service API | `Surveys`: `survey`, `keep_draft`, `respond`, `results`, `texts`, `participation`, `respondents`, `responses`, `delete_response`, `sheet`, `remind`, `questions`, `set_questions`, `templates`, `template`, `keep_template`, `delete_template` |
 | API | [survey.openapi.yaml](../03-design/api/survey.openapi.yaml); its settings are those of its course module |
-| Events | `activity_survey.answered` (with the person only when the survey has names), `activity_survey.response_deleted`, `activity_survey.questions_changed`, `activity_survey.reminded` |
+| Events | `activity_survey.answered` (who answered, never what), `activity_survey.response_deleted`, `activity_survey.questions_changed`, `activity_survey.reminded` |
 | Permissions | `activity_survey.answer`, `activity_survey.responses.view`, `activity_survey.responses.manage`, `activity_survey.questions.manage`, `activity_survey.templates.manage` |
 | Jobs | `activity_survey.remind` |
 | Notifications | `activity_survey.reminder` |

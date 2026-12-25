@@ -16,6 +16,6 @@ api -> svc : request
 svc -> db : Shows the questions that follow from what was answered (RN-260), and keeps what is written
 a -> api : Sends the answers
 api -> svc : request
-svc -> db : Checks the dates and each answer, keeps the ones that were asked (RN-260, RN-263), deletes the draft and thanks the person
+svc -> db : Checks the dates and each answer, keeps the ones that were asked (RN-260, RN-263), deletes the draft and thanks the person; without names, it waits until those of three people come in together (RN-267)
 svc --> a : result
 @enduml

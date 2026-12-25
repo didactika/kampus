@@ -60,6 +60,7 @@ The survey closes on Friday and half of the course has not answered.
 | A1 | 1 | It is anonymous and fewer than three people answered | Says so and shows only how many (RN-267) | Continues at 4 |
 | A2 | 4 | A reminder was sent that day | Offers none and says when the last one was | Without changes |
 | A3 | 3 | The teacher deletes a response | Asks, says whether its person may answer again, and deletes it (RN-269) | Continues at 3 |
+| A4 | 1, 3 | It is anonymous and new responses wait for others | Says how many, and that they come in by groups of three so that nobody is recognised (RN-267) | Continues |
 
 ## Business rules
 

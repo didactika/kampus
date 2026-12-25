@@ -29,6 +29,7 @@ entity response {
   course_module_id <<FK>>
   account_id <<FK>>
   submitted_at
+  waiting
 }
 entity answer {
   id <<PK>>
@@ -44,6 +45,7 @@ entity participation {
   account_id <<FK>>
   times
   last_at
+  waiting
 }
 entity draft {
   course_module_id <<PK, FK>>
