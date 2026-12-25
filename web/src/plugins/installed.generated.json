@@ -18,6 +18,7 @@
     "activity_assignment",
     "activity_choice",
     "activity_folder",
+    "activity_forum",
     "activity_label",
     "activity_link",
     "activity_survey"

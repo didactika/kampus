@@ -13,6 +13,7 @@
   "@kampus/activity-assignment",
   "@kampus/activity-choice",
   "@kampus/activity-folder",
+  "@kampus/activity-forum",
   "@kampus/activity-label",
   "@kampus/activity-link",
   "@kampus/activity-survey"
