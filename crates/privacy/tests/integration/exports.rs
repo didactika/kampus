@@ -190,6 +190,22 @@ async fn package_file(w: &World, request: kampus_privacy::RequestId) -> Option<u
     .unwrap()
 }
 
+/// Has the files not found by whoever deletes one, or found again.
+async fn files_answer(w: &World, answer: bool) {
+    let (from, to) = if answer {
+        ("away", "file")
+    } else {
+        ("file", "away")
+    };
+    sqlx::query(sqlx::AssertSqlSafe(format!(
+        "alter table {}.\"{from}\" rename to \"{to}\"",
+        w.db.prefix().schema("files")
+    )))
+    .execute(w.db.pool())
+    .await
+    .unwrap();
+}
+
 #[tokio::test]
 async fn the_package_is_a_file_only_the_person_who_asked_reads_and_it_goes_when_it_expires() {
     let w = world().await;
@@ -225,6 +241,14 @@ async fn the_package_is_a_file_only_the_person_who_asked_reads_and_it_goes_when_
     .execute(w.db.pool())
     .await
     .unwrap();
+    files_answer(&w, false).await;
+    w.privacy.expire().await.unwrap_err();
+    assert_eq!(
+        package_file(&w, request.id).await,
+        Some(file),
+        "a request names its package until the package goes"
+    );
+    files_answer(&w, true).await;
     assert_eq!(w.privacy.expire().await.unwrap(), 1);
     assert!(package_file(&w, request.id).await.is_none());
     let left: i64 = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(

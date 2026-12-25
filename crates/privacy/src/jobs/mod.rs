@@ -100,7 +100,8 @@ fn run_requests(run: JobRun<'_>) -> JobFuture<'_> {
 /// Forgets what expired.
 fn expire(run: JobRun<'_>) -> JobFuture<'_> {
     Box::pin(async move {
-        run.services.service::<Privacy>()?.expire().await?;
+        let privacy = run.services.service::<Privacy>()?;
+        while privacy.expire().await? > 0 {}
         Ok(())
     })
 }

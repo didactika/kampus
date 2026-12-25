@@ -38,7 +38,7 @@
 //! transaction.
 
 use kampus_access::Actor;
-use kampus_common::{Error, Result};
+use kampus_common::{Error, ErrorKind, Result};
 use kampus_module::{FileRead, ServiceContext};
 use serde_json::json;
 use sqlx::{PgConnection, Row};
@@ -156,6 +156,26 @@ impl Files {
         let payload = json!({ "file": removed.id, "area": removed.area });
         self.publish_in(conn, crate::events::DETACHED, &removed, payload)
             .await
+    }
+
+    /// As [`Files::detach_in`], for several files whose rows go in the same transaction; one that is gone already is
+    /// left out.
+    ///
+    /// # Errors
+    ///
+    /// `unavailable` when the database fails, and then the rows that name them must stay too.
+    pub async fn detach_among_in(
+        &self,
+        conn: &mut PgConnection,
+        ids: impl IntoIterator<Item = FileId>,
+    ) -> Result<()> {
+        for id in ids {
+            match self.detach_in(&mut *conn, id).await {
+                Err(error) if error.kind() != ErrorKind::NotFound => return Err(error),
+                _ => {}
+            }
+        }
+        Ok(())
     }
 }
 

@@ -41,7 +41,7 @@
  */
 
 import { useRouter } from "next/navigation";
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState, useTransition } from "react";
 
 import { useToast } from "@kampus/ui";
 
@@ -71,6 +71,11 @@ export interface Action {
   /** Whether a change is running. */
   readonly busy: boolean;
   /**
+   * Whether the page is being read again after a change. What it shows is still what there was, and a row that goes to
+   * another list is taken away and drawn there: a menu opened on it meanwhile would close under the hand of the person.
+   */
+  readonly refreshing: boolean;
+  /**
    * Runs a change and tells how it ended; answers whether it was done. What follows from it (closing a dialog, keeping
    * what the API answered) goes in the change itself, after the request.
    */
@@ -94,6 +99,7 @@ export function useAction(usual: Ending = {}): Action {
   const toast = useToast();
   const router = useRouter();
   const [running, setRunning] = useState(0);
+  const [refreshing, startRefresh] = useTransition();
   const [problems, setProblems] = useState(NONE);
   const defaults = useRef(usual);
   defaults.current = usual;
@@ -106,14 +112,14 @@ export function useAction(usual: Ending = {}): Action {
       try {
         await change();
         if (ending.done) toast(ending.done, "success");
-        if (ending.refresh) router.refresh();
+        if (ending.refresh) startRefresh(() => router.refresh());
         return true;
       } catch (failure) {
         setProblems(fieldProblems(t, failure));
         const stale = ending.stale !== undefined && failure instanceof ApiError && failure.status === 412;
         const message = stale ? ending.stale : explain(t, failure, ending.words, ending.otherwise);
         if (message) toast(message, "danger");
-        if (stale) router.refresh();
+        if (stale) startRefresh(() => router.refresh());
         return false;
       } finally {
         setRunning((n) => n - 1);
@@ -130,5 +136,5 @@ export function useAction(usual: Ending = {}): Action {
     });
   }, []);
   const busy = running > 0;
-  return useMemo(() => ({ busy, run, problems, forget }), [busy, run, problems, forget]);
+  return useMemo(() => ({ busy, refreshing, run, problems, forget }), [busy, refreshing, run, problems, forget]);
 }
