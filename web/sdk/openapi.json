@@ -2285,12 +2285,18 @@
             "description": "How many there are in all.",
             "format": "int64",
             "type": "integer"
+          },
+          "waiting": {
+            "description": "How many more there are in an anonymous survey that wait to come in with others.",
+            "format": "int64",
+            "type": "integer"
           }
         },
         "required": [
           "items",
           "next",
-          "total"
+          "total",
+          "waiting"
         ],
         "type": "object"
       },
@@ -2312,11 +2318,17 @@
           "shown": {
             "$ref": "#/components/schemas/ActivitySurveyShown",
             "description": "Whether they are here, or why not."
+          },
+          "waiting": {
+            "description": "How many more there are in an anonymous survey that wait to come in with others.",
+            "format": "int64",
+            "type": "integer"
           }
         },
         "required": [
           "shown",
           "responses",
+          "waiting",
           "questions"
         ],
         "type": "object"

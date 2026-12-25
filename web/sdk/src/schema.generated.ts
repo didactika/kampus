@@ -7173,6 +7173,11 @@ export type components = {
              * @description How many there are in all.
              */
             total: number;
+            /**
+             * Format: int64
+             * @description How many more there are in an anonymous survey that wait to come in with others.
+             */
+            waiting: number;
         };
         /** @description What a survey adds up to. */
         ActivitySurveyResults: {
@@ -7185,6 +7190,11 @@ export type components = {
             responses: number;
             /** @description Whether they are here, or why not. */
             shown: components["schemas"]["ActivitySurveyShown"];
+            /**
+             * Format: int64
+             * @description How many more there are in an anonymous survey that wait to come in with others.
+             */
+            waiting: number;
         };
         /** @description Whether the results of a survey are for whoever reads it. */
         ActivitySurveyShown: "shown" | "never" | "after_answering" | "too_few";
