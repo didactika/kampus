@@ -253,6 +253,23 @@ describe("the list toolbar", () => {
     await expect.element(screen.getByRole("dialog", { name: "Filters" })).toBeVisible();
   });
 
+  it("searches at once with Enter and on leaving the field, and only once", async () => {
+    const searched: string[] = [];
+    const screen = await render(
+      <KampusThemeProvider>
+        <ListToolbar search="" onSearch={(text) => searched.push(text)} searchLabel="Search courses" filtersLabel="Filters" resetLabel="Reset" actions={<button type="button">Open</button>} />
+      </KampusThemeProvider>,
+    );
+    const field = screen.getByRole("searchbox", { name: "Search courses" });
+    await userEvent.type(field, "phys{Enter}");
+    expect(searched).toEqual(["phys"]);
+    await userEvent.type(field, "ics");
+    await userEvent.click(screen.getByRole("button", { name: "Open" }));
+    expect(searched).toEqual(["phys", "physics"]);
+    await new Promise((done) => setTimeout(done, 500));
+    expect(searched).toEqual(["phys", "physics"]);
+  });
+
   it("turns filter values on and off", async () => {
     function Page() {
       const [on, setOn] = useState<string[]>([]);
