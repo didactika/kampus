@@ -43,7 +43,7 @@ use kampus_activities::{Activities, Opened};
 use kampus_common::{Cursor, PageRequest, Result};
 use kampus_courses::{Courses, GroupId};
 use kampus_module::ServiceContext;
-use kampus_users::Users;
+use kampus_users::{Beside, Line, Users};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
@@ -95,6 +95,18 @@ pub struct Participants {
     pub took_part: i64,
 }
 
+/// Those asked for of an activity.
+struct Found {
+    /// The people asked for.
+    lines: Vec<Line>,
+    /// Who takes part in the course now.
+    there: BTreeSet<PrincipalId>,
+    /// Who is expected to take part in the activity.
+    expected: BTreeSet<Uuid>,
+    /// Who did.
+    did: BTreeSet<Uuid>,
+}
+
 /// A number of people as it is told.
 fn count(people: usize) -> i64 {
     i64::try_from(people).unwrap_or(i64::MAX)
@@ -135,6 +147,70 @@ impl Roster {
         page: &PageRequest,
         services: &ServiceContext,
     ) -> Result<Participants> {
+        let Found {
+            lines,
+            there,
+            expected,
+            did,
+        } = self
+            .found(actor, (opened, took_part), (asked, among), services)
+            .await?;
+        let named = services
+            .service::<Users>()?
+            .page_by_name(&lines, asked.search.as_deref(), page)
+            .await?;
+        Ok(Participants {
+            people: named
+                .lines
+                .into_iter()
+                .map(|line| {
+                    let account = PrincipalId::from_uuid(line.key);
+                    Participant {
+                        account,
+                        name: line.name,
+                        active: there.contains(&account),
+                        took_part: did.contains(&line.key),
+                    }
+                })
+                .collect(),
+            next: named.next,
+            total: named.total,
+            expected: count(expected.len()),
+            took_part: count(expected.intersection(&did).count()),
+        })
+    }
+
+    /// Who comes before and after somebody among those [`Roster::page_among`] lists, for whoever goes through them one by
+    /// one: also when they are no longer among them, such as once their work was graded.
+    ///
+    /// # Errors
+    ///
+    /// Those of [`Roster::page`].
+    pub async fn beside(
+        &self,
+        actor: &Actor,
+        (opened, took_part): (&Opened, &[Uuid]),
+        (asked, among): (&Asked, Option<&[Uuid]>),
+        who: PrincipalId,
+        services: &ServiceContext,
+    ) -> Result<Beside> {
+        let found = self
+            .found(actor, (opened, took_part), (asked, among), services)
+            .await?;
+        services
+            .service::<Users>()?
+            .beside_by_name(&found.lines, asked.search.as_deref(), (who.as_uuid(), who))
+            .await
+    }
+
+    /// Those asked for, before their names are read, and who is expected and did among those the actor may look at.
+    async fn found(
+        &self,
+        actor: &Actor,
+        (opened, took_part): (&Opened, &[Uuid]),
+        (asked, among): (&Asked, Option<&[Uuid]>),
+        services: &ServiceContext,
+    ) -> Result<Found> {
         let seen = services
             .service::<Activities>()?
             .reviewed(actor, self.review, (opened.course, &opened.module), asked.group)
@@ -156,33 +232,15 @@ impl Roster {
             (None, Some(false)) => expected.difference(&did).copied().collect(),
             (None, None) => expected.union(&did).copied().collect(),
         };
-        let lines: Vec<_> = found
+        let lines = found
             .into_iter()
             .map(|person| (person, PrincipalId::from_uuid(person)))
             .collect();
-        let named = services
-            .service::<Users>()?
-            .page_by_name(&lines, asked.search.as_deref(), page)
-            .await?;
-        let there: BTreeSet<PrincipalId> = there.into_iter().collect();
-        Ok(Participants {
-            people: named
-                .lines
-                .into_iter()
-                .map(|line| {
-                    let account = PrincipalId::from_uuid(line.key);
-                    Participant {
-                        account,
-                        name: line.name,
-                        active: there.contains(&account),
-                        took_part: did.contains(&line.key),
-                    }
-                })
-                .collect(),
-            next: named.next,
-            total: named.total,
-            expected: count(expected.len()),
-            took_part: count(expected.intersection(&did).count()),
+        Ok(Found {
+            lines,
+            there: there.into_iter().collect(),
+            expected,
+            did,
         })
     }
 

@@ -830,6 +830,23 @@ export type paths = {
         patch?: never;
         trace?: never;
     };
+    "/activity_assignment/assignments/{id}/submissions/{work}/around": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What comes before and after the work of a person in the list, to go through it one by one (query `search`, `group`, `standing`) */
+        get: operations["get_activity_assignment_assignments_id_submissions_work_around"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/activity_assignment/assignments/{id}/submissions/{work}/grade": {
         parameters: {
             query?: never;
@@ -6360,6 +6377,23 @@ export type components = {
         AccountKind: "person" | "service";
         /** @description The status of an account, a state machine. */
         AccountStatus: "invited" | "pending_confirmation" | "active" | "suspended" | "deleted";
+        /** @description What comes before and after a piece of work in a list. */
+        ActivityAssignmentAround: {
+            /** @description The one after. */
+            next: components["schemas"]["ActivityAssignmentNeighbour"] | null;
+            /**
+             * Format: int64
+             * @description Which one it is, from 1; none once it is no longer in the list, such as one graded among those that wait.
+             */
+            place: number | null;
+            /** @description The one before. */
+            previous: components["schemas"]["ActivityAssignmentNeighbour"] | null;
+            /**
+             * Format: int64
+             * @description How many there are in the list.
+             */
+            total: number;
+        };
         /** @description An assignment as a person finds it. */
         ActivityAssignmentAssignment: {
             /** @description How everybody stands, for whoever looks at the work of others. */
@@ -6478,6 +6512,16 @@ export type components = {
             version: number;
             /** @description What they have; none before they keep anything. */
             work: components["schemas"]["ActivityAssignmentWork"] | null;
+        };
+        /** @description Another piece of work of the same list. */
+        ActivityAssignmentNeighbour: {
+            /**
+             * Format: uuid
+             * @description What it is asked for by.
+             */
+            key: string;
+            /** @description The name of its author. */
+            name: string;
         };
         /** @description Somebody, by the name they show. */
         ActivityAssignmentPerson: {
@@ -6603,7 +6647,7 @@ export type components = {
             active: boolean;
             /**
              * Format: int64
-             * @description How many files it has.
+             * @description How many files it has; 0 for a draft, whose content is only its author's.
              */
             files: number;
             /** @description Its grade, as it was given. */
@@ -6633,7 +6677,7 @@ export type components = {
             to_grade: boolean;
             /**
              * Format: int64
-             * @description How many words its text has.
+             * @description How many words its text has; 0 for a draft.
              */
             words: number;
         };
@@ -8195,7 +8239,7 @@ export type components = {
         Door: {
             /** @description Whether they take part in it now. */
             enrolled: boolean;
-            /** @description The way in for guests, when the course has one the caller may use; none for someone who takes part. */
+            /** @description The way in for guests, when the course has one the caller may use; none for someone who takes part or runs the course. */
             guest: components["schemas"]["GuestWay"] | null;
             /** @description The courses they must complete first. */
             missing: components["schemas"]["Missing"][];
@@ -8204,7 +8248,10 @@ export type components = {
              * @description Their request that waits for a decision, if any.
              */
             request: string | null;
-            /** @description The ways in they may take by themselves; none for someone who takes part or may not enrol themselves. */
+            /**
+             * @description The ways in they may take by themselves; none for someone who takes part, who runs the course or may not enrol
+             *     themselves.
+             */
             ways: components["schemas"]["WayIn"][];
         };
         /** @description How many sessions ended. */
@@ -12124,6 +12171,8 @@ export type components = {
             key: string;
             /** @description The kind of value it takes, with its default and bounds. */
             kind: components["schemas"]["StoredKind"];
+            /** @description Whether few people change it, so the editor offers it closed under *More options*. */
+            more: boolean;
         };
         /** @description An upload: permission to send one file into an area, for a while. */
         Upload: {
@@ -15193,6 +15242,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ActivityAssignmentReviewing"];
+                };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_activity_assignment_assignments_id_submissions_work_around: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                work: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActivityAssignmentAround"];
                 };
             };
             /** @description A problem (RFC 9457) */

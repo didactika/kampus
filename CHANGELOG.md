@@ -6,6 +6,11 @@ All notable changes to Kampus are recorded here, following [Keep a Changelog](ht
 
 ### Changed
 
+- Web client: the assignment. Whoever hands in reads first where their work stands, how much time is left and their grade, then what is asked for, and writes, adds files and hands in from one page with one main button, which says what is missing before it is pressed. Whoever teaches has *Submissions*: everybody by name, by group or by where their work stands, and the page where one is read and graded beside its files, seen in place when the browser can, with the grades that were given before; it goes to the one before and after inside the filter, and Ctrl + Enter saves and follows (Alt + Page Up and Page Down move without saving). For developers of plugins: `GET …/submissions/{work}/around` and `Roster::beside` give what is around somebody in a list; the client gives `FileInPlace`, `useDraft`, `useLeaveGuard` and `useGo`, and `UploadField` refuses a file before it is sent and says how many are on their way.
+- The settings of an activity that few people change wait under *More options*: a type names them in `more` of its declaration.
+- Whoever runs a course, or manages the campus, is no longer offered a place in it: a way in is only for who may take one.
+- Web client: what somebody writes in a calendar is called an event, in Spanish *evento* and no longer *entrada*; and the bar of a widget no longer covers the buttons above it.
+- Web client: the participants of a course, its grades, its progress and the accounts of the campus are searched and filtered with the same bar as every other list. On a narrow screen each participant has a menu with what may be done, and how they came in is under their name.
 - For developers of plugins: the code of a type of activity that works in the browser comes with `next/dynamic`, only to the pages that show it, and the checks of the repository look at it; a type hears of the settings it had before a change; and what it refuses is told with its texts `activity_<name>.refused.<code>`, under the field of the setting when it names it.
 - Web client: in the settings of an activity, what is on or off is a switch with its name beside it.
 - Assignments: work each person of a course hands in as files, as text or as both, with drafts, a declaration that it is their own, limits of files and words, a due date and a last moment. Whoever has `activity_assignment.grade` reads it, grades it, with words and files, and gives it back to go on with it; the grade is in the gradebook in the same change. Each time it is handed in, taken back, given back or graded is remembered, with who did it and the grade there was before. A file handed in is read only by its author and by whoever looks at their work.
@@ -245,6 +250,7 @@ All notable changes to Kampus are recorded here, following [Keep a Changelog](ht
 
 ### Fixed
 
+- Web client: what a person writes in a field while the page is still loading is kept; on a slow connection it was lost once the page was ready.
 - For those who work on Kampus: the tools of the tests of the client have no known faults (`vite` 7.3.8, `jsdom` 29.1.1), and the pipeline looks for advisories in the packages of npm as it did in those of Rust.
 - Web client: a section and the head of its course counted different activities, since a text shown in the content itself was counted only while editing. The ways to the activities around are alike on a narrow screen.
 - Web client: what the API answers at an address, such as a download, was asked for as soon as its button was seen.
