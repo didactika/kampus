@@ -107,7 +107,7 @@ test("a teacher writes questions, one that depends on another, and uses them aga
   await page.getByRole("button", { name: tAccount("activity_survey.save"), exact: true }).click();
   await expect(page.getByText(tAccount("activity_survey.fix.text")), "a question without its text is not saved").toBeVisible();
   await page.getByRole("textbox", { name: tAccount("activity_survey.field.text") }).fill("What for?");
-  await page.getByLabel(tAccount("activity_survey.field.depends")).click();
+  await page.getByRole("combobox", { name: tAccount("activity_survey.field.depends") }).click();
   await page.getByRole("option", { name: "Yes", exact: true }).click();
   await expectAccessible(page);
   await page.getByRole("button", { name: tAccount("activity_survey.save"), exact: true }).click();
