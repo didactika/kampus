@@ -42,7 +42,7 @@ pub fn field(text: &str) -> String {
     } else {
         text.to_owned()
     };
-    if text.contains([',', '"', '\n', '\r']) {
+    if text.contains([',', ';', '\t', '"', '\n', '\r']) {
         format!("\"{}\"", text.replace('"', "\"\""))
     } else {
         text
@@ -52,6 +52,70 @@ pub fn field(text: &str) -> String {
 /// A line of a CSV file, with its end.
 #[must_use]
 pub fn line<'f>(fields: impl IntoIterator<Item = &'f str>) -> String {
+    line_with(',', fields)
+}
+
+/// A line of a CSV file with something else between its fields: `;` where the comma is that of the decimals.
+#[must_use]
+pub fn line_with<'f>(between: char, fields: impl IntoIterator<Item = &'f str>) -> String {
     let fields: Vec<String> = fields.into_iter().map(field).collect();
-    format!("{}\n", fields.join(","))
+    format!("{}\n", fields.join(&between.to_string()))
+}
+
+/// What is between the fields of a file: whichever of a comma, a semicolon and a tab its first line has more of.
+fn separator(text: &str) -> char {
+    let mut found = [(',', 0), (';', 0), ('\t', 0)];
+    let mut quoted = false;
+    for c in text.chars() {
+        match c {
+            '"' => quoted = !quoted,
+            '\n' if !quoted => break,
+            _ if !quoted => {
+                for (separator, times) in &mut found {
+                    *times += i32::from(*separator == c);
+                }
+            }
+            _ => {}
+        }
+    }
+    let most = found.iter().map(|(_, times)| *times).max();
+    found
+        .iter()
+        .find(|(_, times)| Some(*times) == most)
+        .map_or(',', |(separator, _)| *separator)
+}
+
+/// The lines of a CSV file as a spreadsheet writes it, with a comma, a semicolon or a tab between its fields; those with
+/// nothing are left out. Each has the number of the line of the file it starts at, from 1.
+#[must_use]
+pub fn lines(text: &str) -> Vec<(usize, Vec<String>)> {
+    let text = text.trim_start_matches('\u{feff}');
+    let separator = separator(text);
+    let mut lines = Vec::new();
+    let (mut fields, mut field) = (Vec::new(), String::new());
+    let (mut at, mut starts, mut quoted) = (1, 1, false);
+    let mut chars = text.chars().chain(['\n']).peekable();
+    while let Some(c) = chars.next() {
+        at += usize::from(c == '\n');
+        match c {
+            '"' if quoted && chars.peek() == Some(&'"') => {
+                field.push('"');
+                chars.next();
+            }
+            '"' if quoted || field.is_empty() => quoted = !quoted,
+            _ if quoted => field.push(c),
+            '\r' if chars.peek() == Some(&'\n') => {}
+            '\n' => {
+                fields.push(std::mem::take(&mut field));
+                let line = std::mem::take(&mut fields);
+                if line.iter().any(|field: &String| !field.trim().is_empty()) {
+                    lines.push((starts, line));
+                }
+                starts = at;
+            }
+            _ if c == separator => fields.push(std::mem::take(&mut field)),
+            _ => field.push(c),
+        }
+    }
+    lines
 }
