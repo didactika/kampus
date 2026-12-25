@@ -39,6 +39,7 @@
  * it has and its grade: found by their name, their group or that point, and opened to be read and graded.
  */
 
+import Box from "@mui/material/Box";
 import MuiLink from "@mui/material/Link";
 import Stack from "@mui/material/Stack";
 import Table from "@mui/material/Table";
@@ -77,7 +78,7 @@ export function Submissions({ list, module, rules, people, first, groups }: Subm
   const contents = (one: Worker) => [one.words ? t("activity_assignment.words", { n: one.words }) : "", one.files ? t("activity_assignment.files.count", { n: one.files }) : ""].filter(Boolean).join(" · ");
   const wide = { display: { xs: "none", md: "table-cell" } } as const;
   return (
-    <Stack spacing={2}>
+    <Box>
       <ListToolbar
         search={asked.q}
         onSearch={(q) => ask({ q })}
@@ -102,67 +103,69 @@ export function Submissions({ list, module, rules, people, first, groups }: Subm
           ) : null
         }
       />
-      <Typography variant="body2" color="text.secondary">
-        {t("activity_assignment.counts", { done: number(counts.handed_in), total: number(counts.expected), waiting: number(counts.to_grade) })}
-      </Typography>
-      {failure ? <Failure error={failure as Error} onRetry={again} /> : null}
-      <ScrollRegion framed label={t("activity_assignment.submissions")} busy={reading}>
-        <Table size="small" aria-label={t("activity_assignment.submissions")}>
-          <TableHead>
-            <TableRow>
-              <TableCell>{t("activity_assignment.person")}</TableCell>
-              <TableCell>{t("activity_assignment.standing.column")}</TableCell>
-              <TableCell sx={wide}>{t("activity_assignment.date")}</TableCell>
-              <TableCell sx={wide}>{t("activity_assignment.contents")}</TableCell>
-              {rules.max_grade ? <TableCell align="right">{t("activity_assignment.grade")}</TableCell> : null}
-            </TableRow>
-          </TableHead>
-          <TableBody>
-            {page.items.map((one) => {
-              const standing = standingOf(one);
-              return (
-                <TableRow key={one.key} hover>
-                  <TableCell component="th" scope="row">
-                    <Stack direction="row" useFlexGap sx={{ flexWrap: "wrap", gap: 1, alignItems: "center" }}>
-                      <MuiLink component={Link} href={submissionsHref(list, asked, one.key)} sx={{ fontWeight: 600, overflowWrap: "anywhere" }}>
-                        {one.name}
-                      </MuiLink>
-                      {one.active ? null : <StatusBadge tone="neutral" label={t("activity_assignment.left.course")} />}
-                    </Stack>
-                  </TableCell>
-                  <TableCell>
-                    <Stack direction="row" useFlexGap sx={{ flexWrap: "wrap", gap: 0.5 }}>
-                      <StatusBadge tone={STANDING_TONES[standing]} label={t(`activity_assignment.standing.${standing}`)} />
-                      {one.late ? <StatusBadge tone="danger" label={t("activity_assignment.late")} /> : null}
-                    </Stack>
-                  </TableCell>
-                  <TableCell sx={wide}>
-                    <Typography variant="body2" color="text.secondary" suppressHydrationWarning>
-                      {one.handed_in_at && one.state === "submitted" ? date(one.handed_in_at) : ""}
-                    </Typography>
-                  </TableCell>
-                  <TableCell sx={wide}>
-                    <Typography variant="body2" color="text.secondary">
-                      {contents(one)}
-                    </Typography>
-                  </TableCell>
-                  {rules.max_grade ? <TableCell align="right">{one.grade ? t("activity_assignment.grade.of", { value: number(one.grade), max: number(rules.max_grade) }) : ""}</TableCell> : null}
-                </TableRow>
-              );
-            })}
-            {page.items.length === 0 ? (
+      <Stack spacing={2}>
+        <Typography variant="body2" color="text.secondary">
+          {t("activity_assignment.counts", { done: number(counts.handed_in), total: number(counts.expected), waiting: number(counts.to_grade) })}
+        </Typography>
+        {failure ? <Failure error={failure as Error} onRetry={again} /> : null}
+        <ScrollRegion framed label={t("activity_assignment.submissions")} busy={reading}>
+          <Table size="small" aria-label={t("activity_assignment.submissions")}>
+            <TableHead>
               <TableRow>
-                <TableCell colSpan={5}>
-                  <Typography color="text.secondary" sx={{ py: 3, textAlign: "center" }}>
-                    {t(asked.show === "to_grade" && !asked.q ? "activity_assignment.none.to_grade" : counts.expected || counts.handed_in ? "activity_assignment.none.found" : "activity_assignment.none")}
-                  </Typography>
-                </TableCell>
+                <TableCell>{t("activity_assignment.person")}</TableCell>
+                <TableCell>{t("activity_assignment.standing.column")}</TableCell>
+                <TableCell sx={wide}>{t("activity_assignment.date")}</TableCell>
+                <TableCell sx={wide}>{t("activity_assignment.contents")}</TableCell>
+                {rules.max_grade ? <TableCell align="right">{t("activity_assignment.grade")}</TableCell> : null}
               </TableRow>
-            ) : null}
-          </TableBody>
-        </Table>
-      </ScrollRegion>
-      {pager}
-    </Stack>
+            </TableHead>
+            <TableBody>
+              {page.items.map((one) => {
+                const standing = standingOf(one);
+                return (
+                  <TableRow key={one.key} hover>
+                    <TableCell component="th" scope="row">
+                      <Stack direction="row" useFlexGap sx={{ flexWrap: "wrap", gap: 1, alignItems: "center" }}>
+                        <MuiLink component={Link} href={submissionsHref(list, asked, one.key)} sx={{ fontWeight: 600, overflowWrap: "anywhere" }}>
+                          {one.name}
+                        </MuiLink>
+                        {one.active ? null : <StatusBadge tone="neutral" label={t("activity_assignment.left.course")} />}
+                      </Stack>
+                    </TableCell>
+                    <TableCell>
+                      <Stack direction="row" useFlexGap sx={{ flexWrap: "wrap", gap: 0.5 }}>
+                        <StatusBadge tone={STANDING_TONES[standing]} label={t(`activity_assignment.standing.${standing}`)} />
+                        {one.late ? <StatusBadge tone="danger" label={t("activity_assignment.late")} /> : null}
+                      </Stack>
+                    </TableCell>
+                    <TableCell sx={wide}>
+                      <Typography variant="body2" color="text.secondary" suppressHydrationWarning>
+                        {one.handed_in_at && one.state === "submitted" ? date(one.handed_in_at) : ""}
+                      </Typography>
+                    </TableCell>
+                    <TableCell sx={wide}>
+                      <Typography variant="body2" color="text.secondary">
+                        {contents(one)}
+                      </Typography>
+                    </TableCell>
+                    {rules.max_grade ? <TableCell align="right">{one.grade ? t("activity_assignment.grade.of", { value: number(one.grade), max: number(rules.max_grade) }) : ""}</TableCell> : null}
+                  </TableRow>
+                );
+              })}
+              {page.items.length === 0 ? (
+                <TableRow>
+                  <TableCell colSpan={5}>
+                    <Typography color="text.secondary" sx={{ py: 3, textAlign: "center" }}>
+                      {t(asked.show === "to_grade" && !asked.q ? "activity_assignment.none.to_grade" : counts.expected || counts.handed_in ? "activity_assignment.none.found" : "activity_assignment.none")}
+                    </Typography>
+                  </TableCell>
+                </TableRow>
+              ) : null}
+            </TableBody>
+          </Table>
+        </ScrollRegion>
+        {pager}
+      </Stack>
+    </Box>
   );
 }
