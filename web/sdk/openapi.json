@@ -1125,6 +1125,356 @@
         ],
         "type": "object"
       },
+      "ActivityChoiceAnswerer": {
+        "description": "A person of a choice and what they chose, for whoever looks at it.",
+        "properties": {
+          "account": {
+            "description": "The person.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "active": {
+            "description": "Whether they take part in the course now.",
+            "type": "boolean"
+          },
+          "answered_at": {
+            "description": "When they chose it.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "by_other": {
+            "description": "Whether somebody chose it for them.",
+            "type": "boolean"
+          },
+          "name": {
+            "description": "The name they show.",
+            "type": "string"
+          },
+          "options": {
+            "description": "What they chose; nothing when they did not.",
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "account",
+          "name",
+          "active",
+          "options",
+          "answered_at",
+          "by_other"
+        ],
+        "type": "object"
+      },
+      "ActivityChoiceAnswerers": {
+        "description": "A page of the people of a choice, by name.",
+        "properties": {
+          "answered": {
+            "description": "Of those, how many did.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "expected": {
+            "description": "How many people are expected to choose.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "items": {
+            "description": "The people of the page.",
+            "items": {
+              "$ref": "#/components/schemas/ActivityChoiceAnswerer"
+            },
+            "type": "array"
+          },
+          "next": {
+            "description": "Where the next page starts, when there are more.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "total": {
+            "description": "How many people the search finds in all.",
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "next",
+          "total",
+          "expected",
+          "answered"
+        ],
+        "type": "object"
+      },
+      "ActivityChoiceChoice": {
+        "description": "A choice as a person finds it.",
+        "properties": {
+          "answered_at": {
+            "description": "When they chose it.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "by_other": {
+            "description": "Whether somebody chose it for them.",
+            "type": "boolean"
+          },
+          "manages": {
+            "description": "Whether they choose for others.",
+            "type": "boolean"
+          },
+          "may_answer": {
+            "description": "Whether the person may choose now, or change what they chose.",
+            "type": "boolean"
+          },
+          "may_withdraw": {
+            "description": "Whether they may take back what they chose.",
+            "type": "boolean"
+          },
+          "mine": {
+            "description": "What the person chose.",
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "options": {
+            "description": "Its options, in their order.",
+            "items": {
+              "$ref": "#/components/schemas/ActivityChoiceChoiceOption"
+            },
+            "type": "array"
+          },
+          "results": {
+            "$ref": "#/components/schemas/ActivityChoiceResults",
+            "description": "The results."
+          },
+          "reviews": {
+            "description": "Whether the person looks at who chose what.",
+            "type": "boolean"
+          },
+          "several": {
+            "description": "Whether several may be chosen.",
+            "type": "boolean"
+          },
+          "window": {
+            "$ref": "#/components/schemas/ActivityChoiceWindow",
+            "description": "Where this moment falls between the dates that apply to the person."
+          }
+        },
+        "required": [
+          "window",
+          "options",
+          "several",
+          "mine",
+          "answered_at",
+          "by_other",
+          "may_answer",
+          "may_withdraw",
+          "results",
+          "reviews",
+          "manages"
+        ],
+        "type": "object"
+      },
+      "ActivityChoiceChoiceOption": {
+        "description": "An option.",
+        "properties": {
+          "answers": {
+            "description": "How many people chose it; none when the results are not shown.",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "full": {
+            "description": "Whether it has no places left.",
+            "type": "boolean"
+          },
+          "id": {
+            "description": "The option.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "left": {
+            "description": "How many places are left; none without a limit, or when that is not told.",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "places": {
+            "description": "How many people may choose it; none without a limit.",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "text": {
+            "description": "What it says.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "text",
+          "places",
+          "left",
+          "full",
+          "answers"
+        ],
+        "type": "object"
+      },
+      "ActivityChoiceChooser": {
+        "description": "Somebody who chose an option.",
+        "properties": {
+          "account": {
+            "description": "The person.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "name": {
+            "description": "The name they show.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "account",
+          "name"
+        ],
+        "type": "object"
+      },
+      "ActivityChoiceChoosers": {
+        "description": "A page of those who chose an option, by name.",
+        "properties": {
+          "items": {
+            "description": "The people of the page.",
+            "items": {
+              "$ref": "#/components/schemas/ActivityChoiceChooser"
+            },
+            "type": "array"
+          },
+          "next": {
+            "description": "Where the next page starts, when there are more.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "total": {
+            "description": "How many there are in all.",
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "next",
+          "total"
+        ],
+        "type": "object"
+      },
+      "ActivityChoiceResults": {
+        "description": "The results of a choice.",
+        "properties": {
+          "named": {
+            "description": "Whether who chose each option may be read.",
+            "type": "boolean"
+          },
+          "people": {
+            "description": "How many people chose, among those the caller may count; none when they are not shown.",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "shown": {
+            "$ref": "#/components/schemas/ActivityChoiceShown",
+            "description": "Whether they are here, or why not."
+          },
+          "tell_names": {
+            "description": "Whether whoever sees the results also sees who chose what, now or when they are shown.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "shown",
+          "named",
+          "people",
+          "tell_names"
+        ],
+        "type": "object"
+      },
+      "ActivityChoiceShown": {
+        "description": "What the results of a choice are for whoever reads it.",
+        "oneOf": [
+          {
+            "const": "shown",
+            "description": "They are here.",
+            "type": "string"
+          },
+          {
+            "const": "never",
+            "description": "Learners never see them.",
+            "type": "string"
+          },
+          {
+            "const": "after_answering",
+            "description": "They come once the person has chosen.",
+            "type": "string"
+          },
+          {
+            "const": "after_closing",
+            "description": "They come once it closes.",
+            "type": "string"
+          },
+          {
+            "const": "too_few",
+            "description": "Too few people chose to show them without telling what each one did.",
+            "type": "string"
+          }
+        ]
+      },
+      "ActivityChoiceWindow": {
+        "description": "Where a moment falls between the dates that apply to a person.",
+        "oneOf": [
+          {
+            "const": "early",
+            "description": "Before it opens.",
+            "type": "string"
+          },
+          {
+            "const": "open",
+            "description": "Open.",
+            "type": "string"
+          },
+          {
+            "const": "late",
+            "description": "Past the due date, and still accepted.",
+            "type": "string"
+          },
+          {
+            "const": "closed",
+            "description": "Closed, or past the last moment a late one is accepted.",
+            "type": "string"
+          }
+        ]
+      },
       "ActivityFolderArchive": {
         "description": "Whether a folder is sent whole in one file.",
         "oneOf": [
@@ -19061,6 +19411,383 @@
         "summary": "Take back what the caller handed in, while it is open and nobody graded it",
         "tags": [
           "activity_assignment"
+        ]
+      }
+    },
+    "/activity_choice/choices/{id}": {
+      "get": {
+        "operationId": "get_activity_choice_choices_id",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActivityChoiceChoice"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "A choice as the caller finds it, by its course module: its options, what they chose and the results they may see",
+        "tags": [
+          "activity_choice"
+        ]
+      }
+    },
+    "/activity_choice/choices/{id}/answer": {
+      "put": {
+        "operationId": "put_activity_choice_choices_id_answer",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Any value; a request that changes something with a session cookie must carry it.",
+            "in": "header",
+            "name": "x-kampus",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "description": "What somebody chooses.",
+                "properties": {
+                  "options": {
+                    "description": "The options; none takes back what was chosen.",
+                    "items": {
+                      "format": "uuid",
+                      "type": "string"
+                    },
+                    "maxItems": 100,
+                    "type": "array"
+                  }
+                },
+                "required": [
+                  "options"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActivityChoiceChoice"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "Choose: the options given take the place of those chosen before, and none takes them back",
+        "tags": [
+          "activity_choice"
+        ]
+      }
+    },
+    "/activity_choice/choices/{id}/export": {
+      "get": {
+        "operationId": "get_activity_choice_choices_id_export",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "text/csv": {
+                "schema": {
+                  "contentMediaType": "text/csv",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "Who chose what, in a CSV file",
+        "tags": [
+          "activity_choice"
+        ]
+      }
+    },
+    "/activity_choice/choices/{id}/options/{option}/people": {
+      "get": {
+        "operationId": "get_activity_choice_choices_id_options_option_people",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "option",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActivityChoiceChoosers"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "Those who chose an option, by name, for whoever may read who they are (query `search`, `limit`, `after`)",
+        "tags": [
+          "activity_choice"
+        ]
+      }
+    },
+    "/activity_choice/choices/{id}/people": {
+      "get": {
+        "operationId": "get_activity_choice_choices_id_people",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActivityChoiceAnswerers"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "The people of a choice with what each chose, by name (query `search`, `group`, `answered`, `option`, `limit`, `after`)",
+        "tags": [
+          "activity_choice"
+        ]
+      }
+    },
+    "/activity_choice/choices/{id}/people/answers": {
+      "put": {
+        "operationId": "put_activity_choice_choices_id_people_answers",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Any value; a request that changes something with a session cookie must carry it.",
+            "in": "header",
+            "name": "x-kampus",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "description": "What somebody chooses for others.",
+                "properties": {
+                  "accounts": {
+                    "description": "The people.",
+                    "items": {
+                      "format": "uuid",
+                      "type": "string"
+                    },
+                    "maxItems": 200,
+                    "minItems": 1,
+                    "type": "array"
+                  },
+                  "options": {
+                    "description": "The options; none takes away what they chose.",
+                    "items": {
+                      "format": "uuid",
+                      "type": "string"
+                    },
+                    "maxItems": 100,
+                    "type": "array"
+                  }
+                },
+                "required": [
+                  "accounts",
+                  "options"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Done, with nothing to answer"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "Choose for up to 200 people, or take away what they chose with no options",
+        "tags": [
+          "activity_choice"
         ]
       }
     },
@@ -48160,6 +48887,10 @@
     {
       "description": "Work people hand in, to be read and graded",
       "name": "activity_assignment"
+    },
+    {
+      "description": "A question with options to choose from",
+      "name": "activity_choice"
     },
     {
       "description": "Files kept together in folders",
