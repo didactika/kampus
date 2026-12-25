@@ -29,6 +29,8 @@
 // @license   https://www.gnu.org/licenses/agpl-3.0.html AGPL-3.0-or-later
 // @since     0.1.0
 //
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// ------------------------------------------------------------------------------
 
 //! What waits in an anonymous survey. A response comes in with those of other people and never alone: whoever read the
 //! survey before and after one more, and knows who has just answered, would know whose it is.
