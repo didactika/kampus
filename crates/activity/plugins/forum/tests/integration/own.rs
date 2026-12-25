@@ -35,6 +35,7 @@
 //! What a person wrote is theirs: it is given to them, and it goes without breaking what others said; and who took part is
 //! told to the progress and to the list of activities.
 
+use kampus_activity::TakingPartAsk;
 use kampus_module::PrivacyRun;
 use serde_json::json;
 
@@ -89,6 +90,17 @@ async fn stands(site: &Site, course: &Course, session: &str) -> serde_json::Valu
     site.get(session, &path).await.ok().body
 }
 
+/// Who the reports say took part in a forum.
+async fn took_part(site: &Site, module: &str) -> Vec<String> {
+    let declared = kampus_activity_forum::MODULE.activity_types[0].taking_part.unwrap();
+    let ask = TakingPartAsk {
+        module: module.parse().unwrap(),
+        services: &site.context,
+    };
+    let found = (declared.read)(ask).await.unwrap();
+    found.keys().map(ToString::to_string).collect()
+}
+
 #[tokio::test]
 async fn who_took_part_is_told_until_nothing_of_theirs_is_left() {
     let site = site().await;
@@ -108,6 +120,7 @@ async fn who_took_part_is_told_until_nothing_of_theirs_is_left() {
             .to_string()
             .contains("\"handed_in\"")
     );
+    assert_eq!(took_part(&site, &module).await, [lea.id.to_string()]);
     let message = first(&site, &discussion, &lea.session).await["id"]
         .as_str()
         .unwrap()
@@ -119,5 +132,6 @@ async fn who_took_part_is_told_until_nothing_of_theirs_is_left() {
             .to_string()
             .contains("\"nothing\"")
     );
+    assert!(took_part(&site, &module).await.is_empty());
     site.drop().await;
 }

@@ -36,11 +36,11 @@
 
 use kampus_activity::{
     ActivityKind, ActivitySetting, ActivityTypeDeclaration, CourseModuleHooks, PeopleHooks,
-    SummaryDeclaration, ValueKind, feature,
+    SummaryDeclaration, TakingPartDeclaration, ValueKind, feature,
 };
 
 use super::files::MAX_MEGABYTES;
-use crate::permissions::LEAD;
+use crate::permissions::{ANSWER, LEAD};
 use crate::service::life::{self, KEPT};
 
 /// Who starts discussions and who reads what.
@@ -142,6 +142,11 @@ pub const ACTIVITY_TYPES: &[ActivityTypeDeclaration] = &[ActivityTypeDeclaration
     summarise: Some(SummaryDeclaration {
         review: LEAD,
         read: crate::service::summary::read,
+    }),
+    taking_part: Some(TakingPartDeclaration {
+        review: LEAD,
+        take_part: ANSWER,
+        read: crate::service::summary::took_part,
     }),
     ..ActivityTypeDeclaration::EMPTY
 }];

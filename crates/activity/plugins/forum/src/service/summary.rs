@@ -37,7 +37,7 @@
 
 use std::collections::HashMap;
 
-use kampus_activity::{ActivityFuture, ActivitySummary, OwnWork, SummaryAsk};
+use kampus_activity::{ActivityFuture, ActivitySummary, OwnWork, SummaryAsk, TakingPartAsk};
 use kampus_common::{Result, Timestamp};
 use serde_json::{Value, json};
 use sqlx::Row;
@@ -51,7 +51,28 @@ pub(crate) fn read(ask: SummaryAsk<'_>) -> ActivityFuture<'_, HashMap<Uuid, Acti
     Box::pin(async move { ask.services.service::<Forums>()?.summaries(ask).await })
 }
 
+/// Everybody with something written in a forum, with when they last wrote.
+pub(crate) fn took_part(ask: TakingPartAsk<'_>) -> ActivityFuture<'_, HashMap<Uuid, Timestamp>> {
+    Box::pin(async move { ask.services.service::<Forums>()?.took_part(ask.module).await })
+}
+
 impl Forums {
+    /// Who has something written in a forum, with when they last wrote.
+    async fn took_part(&self, module: Uuid) -> Result<HashMap<Uuid, Timestamp>> {
+        let rows = sqlx::query(sql(format!(
+            "select account_id, last_at from {} where course_module_id = $1 and discussions + answers > 0",
+            self.table("participant")
+        )))
+        .bind(module)
+        .fetch_all(self.db.pool())
+        .await
+        .map_err(kampus_db::classify)?;
+        Ok(rows
+            .iter()
+            .map(|r| (r.get("account_id"), Timestamp::from_offset_date_time(r.get("last_at"))))
+            .collect())
+    }
+
     /// The summaries of some forums.
     async fn summaries(&self, ask: SummaryAsk<'_>) -> Result<HashMap<Uuid, ActivitySummary>> {
         let mut told: HashMap<Uuid, ActivitySummary> = HashMap::new();
