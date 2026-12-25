@@ -37,7 +37,7 @@
 
 /**
  * The toolbar of a list, as Didactika's lists have it: a search that applies while the person types (after a short
- * pause) and keeps the cursor where it is; right after it, the Filters button with the number of filters on, which
+ * pause, or at once with Enter or on leaving the field) and keeps the cursor where it is; right after it, the Filters button with the number of filters on, which
  * opens the filters with a title and a reset; then the controls of the view; and the actions of the page at the end.
  */
 
@@ -98,13 +98,22 @@ export function ListToolbar(props: ListToolbarProps) {
   }, [search]);
   useEffect(() => () => clearTimeout(timer.current), []);
 
+  function apply(value: string) {
+    clearTimeout(timer.current);
+    timer.current = undefined;
+    applied.current = value.trim();
+    onSearch(applied.current);
+  }
+
   function typed(value: string) {
     setText(value);
     clearTimeout(timer.current);
-    timer.current = setTimeout(() => {
-      applied.current = value.trim();
-      onSearch(applied.current);
-    }, PAUSE);
+    timer.current = setTimeout(() => apply(value), PAUSE);
+  }
+
+  /** Applies what waits, so a search never arrives after what the person did next, such as opening a link. */
+  function settle() {
+    if (timer.current !== undefined) apply(text);
   }
 
   const field = useRef<HTMLInputElement>(null);
@@ -117,6 +126,8 @@ export function ListToolbar(props: ListToolbarProps) {
           inputRef={field}
           value={text}
           onChange={(event) => typed(event.target.value)}
+          onBlur={settle}
+          onKeyDown={(event) => event.key === "Enter" && settle()}
           placeholder={searchLabel}
           inputProps={{ "aria-label": searchLabel, type: "search" }}
           startAdornment={
