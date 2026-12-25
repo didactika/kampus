@@ -8,7 +8,7 @@ Result: **no open finding of high or medium severity**. Every finding below is f
 
 | Part | How |
 | --- | --- |
-| Dependencies | `cargo audit` (RustSec) and `cargo deny` (advisories, licences, bans, sources) on the workspace; `npm audit --omit=dev` on the web client: no advisory |
+| Dependencies | `cargo audit` (RustSec) and `cargo deny` (advisories, licences, bans, sources) on the workspace; `npm audit` on the web client and the tools it is built and tested with, from high up, on every change: no advisory |
 | Code | Review of authentication, sessions, access control, input handling, files, the API, configuration and the deployment, chapter by chapter of ASVS; a static rule for connections held across service calls (`tools/repo-check`) |
 | Running system | The production Compose deployment behind Caddy: headers of pages and API answers, cookies, the content security policy in a browser (no violation on any page), sign-in throttling behind proxies |
 | Load | The load test of RNF-004, which found the starvation of the connection pool (S-02); see [performance](./performance.md) |
