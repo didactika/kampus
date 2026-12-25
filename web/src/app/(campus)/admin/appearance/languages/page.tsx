@@ -32,7 +32,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // ------------------------------------------------------------------------------
 
-/** The languages of the site: which are installed, and the default one, at the campus or for the whole platform. */
+/** The languages of the site and its time zone: which are installed, and the default one, at the campus or for the whole platform. */
 
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
@@ -64,9 +64,10 @@ export default async function LanguagesPage({ searchParams }: LanguagesProps) {
   ]);
   const installed = found?.settings.find((s) => s.key === "customise.languages") ?? null;
   const fallback = found?.settings.find((s) => s.key === "customise.default_language") ?? null;
+  const zone = found?.settings.find((s) => s.key === "customise.time_zone") ?? null;
   if (!found || (!installed && !fallback)) notFound();
   const spoken = spokenOf(typeof installed?.value === "string" ? installed.value.split(",").map((l) => l.trim().toLowerCase()) : site.installed);
   const chosen = typeof fallback?.value === "string" ? fallback.value.toLowerCase() : site.default;
   const current = spoken.includes(chosen) ? chosen : spoken[0]!;
-  return <LanguagesEditor key={found.level.kind} level={found.level} levels={found.levels} available={AVAILABLE.map((code) => ({ code, complete: completenessOf(code) }))} installed={installed} spoken={spoken} fallback={fallback} current={current} />;
+  return <LanguagesEditor key={found.level.kind} level={found.level} levels={found.levels} available={AVAILABLE.map((code) => ({ code, complete: completenessOf(code) }))} installed={installed} spoken={spoken} fallback={fallback} current={current} zone={zone} />;
 }

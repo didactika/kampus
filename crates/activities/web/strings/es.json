@@ -1,4 +1,5 @@
 {
+  "activities.about": "Cuánto tiempo se conserva quién abrió cada {courses.course} y cada {activities.activity}.",
   "activities.activity.term": "Actividad",
   "activities.activity.term.gender": "feminine",
   "activities.activity.term.many": "actividades",
@@ -12,6 +13,7 @@
   "activities.exception_changed.event": "Se concedió, cambió o retiró una excepción de {activities.activity:un}",
   "activities.exceptions.data": "Fechas, tiempo e intentos acordados para algun{activities.activity:o:many} {activities.activity:many}, y el motivo",
   "activities.file.type": "Archivo",
+  "activities.group.visits": "Visitas",
   "activities.material.term": "Material",
   "activities.material.term.gender": "masculine",
   "activities.material.term.many": "materiales",
@@ -27,7 +29,12 @@
   "activities.name": "{Activities.activity:many}",
   "activities.page.type": "Página",
   "activities.purge.job": "Vaciar de la papelera lo que ha cumplido su plazo",
+  "activities.purge_visits.job": "Eliminar las visitas que han cumplido su plazo",
   "activities.setting.file.display": "Cómo se ofrece",
   "activities.setting.file.display.hint": "Las imágenes, los sonidos, los vídeos y los documentos PDF se pueden mostrar en la página. Los demás siempre se descargan.",
-  "activities.setting.page.content": "Contenido"
+  "activities.setting.page.content": "Contenido",
+  "activities.setting.visit_retention_days": "Conservar las visitas durante",
+  "activities.setting.visit_retention_days.hint": "Quién abrió cada {courses.course} y cada {activities.activity}, y cuándo. Pasado este tiempo se elimina; solo queda la última visita de quien sigue participando en {courses.course:el}. Con 0, las visitas se conservan hasta que se elimina la cuenta.",
+  "activities.visits.data": "Cuándo se abrió cada {courses.course} y cada {activities.activity}",
+  "activities.visits.view.permission": "Ver cuándo visitan otras personas {courses.course:un} y sus {activities.activity:many}"
 }

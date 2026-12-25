@@ -377,7 +377,78 @@ pub const STEPS: &[Step] = &[
             ..Table::EMPTY
         })],
     },
+    VISITS,
 ];
+
+/// The step that brings the visits, whose moment is since when they are counted.
+const VISITS: Step = Step {
+    sequence: 7,
+    name: "who opened a course and its activities, by day",
+    revert: &[],
+    action: None,
+    changes: &[
+        Change::CreateTable(Table {
+            name: "visit",
+            columns: &[
+                Column::new("id", Type::Uuid),
+                Column::new("course_id", Type::Uuid),
+                Column::new("course_module_id", Type::Uuid).nullable(),
+                Column::new("account_id", Type::Uuid),
+                Column::new("day", Type::Date),
+                Column::new("first_at", Type::Timestamptz),
+                Column::new("last_at", Type::Timestamptz),
+                Column::new("times", Type::Integer),
+            ],
+            primary_key: &["id"],
+            foreign_keys: &[
+                other(&["course_id"], "courses", "course", OnDelete::Cascade),
+                own(&["course_module_id"], "course_module", OnDelete::Cascade),
+                other(&["account_id"], "identity", "account", OnDelete::Cascade),
+            ],
+            indexes: &[
+                Index {
+                    columns: &["course_id", "last_at", "id"],
+                    unique: false,
+                },
+                Index {
+                    columns: &["course_module_id"],
+                    unique: false,
+                },
+                Index {
+                    columns: &["account_id"],
+                    unique: false,
+                },
+            ],
+            without_natural_key: Some(
+                "a person, a place and a day are unique, the place empty for the course itself",
+            ),
+            ..Table::EMPTY
+        }),
+        Change::Postgres {
+            sql: "create unique index \"visit_course_account_day_module_key\" on {schema}.\"visit\" (\"course_id\", \"account_id\", \"day\", \"course_module_id\") nulls not distinct;",
+            reason: "the neutral schema cannot make a unique key treat empty places as equal",
+        },
+        Change::CreateTable(Table {
+            name: "last_visit",
+            columns: &[
+                Column::new("course_id", Type::Uuid),
+                Column::new("account_id", Type::Uuid),
+                Column::new("at", Type::Timestamptz),
+            ],
+            primary_key: &["course_id", "account_id"],
+            foreign_keys: &[
+                other(&["course_id"], "courses", "course", OnDelete::Cascade),
+                other(&["account_id"], "identity", "account", OnDelete::Cascade),
+            ],
+            indexes: &[Index {
+                columns: &["account_id"],
+                unique: false,
+            }],
+            without_natural_key: Some("one row for each person and course they were in"),
+            ..Table::EMPTY
+        }),
+    ],
+};
 
 /// How the nodes of a tree of conditions combine: every child, any child, the opposite of its only child, or
 /// a leaf of a kind.

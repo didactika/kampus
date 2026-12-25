@@ -1,8 +1,8 @@
 # Tests by use case
 
-Date: 2026-12-24. Scope: the 71 use cases, against the end-to-end tests of the web client (`web/tests/e2e`) and the tests of the server (`crates/*/tests`).
+Date: 2026-12-25. Scope: the 73 use cases, against the end-to-end tests of the web client (`web/tests/e2e`) and the tests of the server (`crates/*/tests`).
 
-Result: **63 use cases are done in a browser**, against a running Kampus, by at least one end-to-end test; 6 are covered by the tests of the server alone, and 2 are not built in this version. The reason stands beside each one that has no end-to-end test.
+Result: **63 use cases are done in a browser**, against a running Kampus, by at least one end-to-end test; 8 are covered by the tests of the server alone, and 2 are not built in this version. The reason stands beside each one that has no end-to-end test.
 
 ## How to read it
 
@@ -70,6 +70,8 @@ An end-to-end test does what a person does, from the page where it starts to wha
 | [UC-069 answerSurvey](../01-requirements/use-cases/answerSurvey/README.md) | [survey](../../web/tests/e2e/survey.spec.ts): a learner answers by steps, finds what they wrote and sends it without their name<br>[survey](../../crates/activity/plugins/survey/tests/integration/answering.rs): `an_anonymous_response_has_no_person_and_no_moment_and_cannot_be_changed` |  |
 | [UC-070 writeSurvey](../01-requirements/use-cases/writeSurvey/README.md) | [survey](../../web/tests/e2e/survey.spec.ts): a teacher writes questions, one that depends on another, and uses them again from a template<br>[survey](../../crates/activity/plugins/survey/tests/integration/questions.rs): `what_somebody_answered_to_stays_and_the_rest_may_change` |  |
 | [UC-071 reviewSurvey](../01-requirements/use-cases/reviewSurvey/README.md) | [survey](../../web/tests/e2e/survey.spec.ts): a teacher reads the results, reminds those who are missing and takes the answers away<br>[survey](../../crates/activity/plugins/survey/tests/integration/results.rs): `an_anonymous_survey_shows_nothing_until_enough_people_answer` |  |
+| [UC-080 handInAssignment](../01-requirements/use-cases/handInAssignment/README.md) | [handing](../../crates/activity/plugins/assignment/tests/integration/handing.rs): `a_learner_keeps_a_draft_hands_it_in_and_takes_it_back`, `what_an_assignment_does_not_take_is_refused`<br>[dates](../../crates/activity/plugins/assignment/tests/integration/dates.rs): `work_past_the_due_date_is_late_unless_its_author_has_more_time`<br>[files](../../crates/activity/plugins/assignment/tests/integration/files.rs): `a_file_is_read_by_its_author_and_whoever_looks_at_their_work_and_by_nobody_else` | The page where it is handed in comes next |
+| [UC-081 gradeAssignment](../01-requirements/use-cases/gradeAssignment/README.md) | [grading](../../crates/activity/plugins/assignment/tests/integration/grading.rs): `a_grade_reaches_the_gradebook_and_its_author_and_every_change_is_remembered`, `a_hidden_grade_is_not_told_here_either_and_a_locked_one_does_not_change`<br>[people](../../crates/activity/plugins/assignment/tests/integration/people.rs): `the_people_of_an_assignment_are_found_by_where_their_work_stands` | The page where it is graded comes next |
 
 ### Records and progress
 

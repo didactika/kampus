@@ -23,6 +23,8 @@
   "customise.setting.name.hint": "Cómo se llama el campus en la cabecera de su correo y allí donde se nombra a sí mismo.",
   "customise.setting.page_sizes": "Elementos por página",
   "customise.setting.page_sizes.hint": "Los tamaños de página que ofrecen las listas que no fijan los suyos, separados por comas, por ejemplo 12, 24, 48, 96. Solo se ofrecen los menores que la lista, y Todos en las listas de hasta 500 elementos.",
+  "customise.setting.time_zone": "Zona horaria",
+  "customise.setting.time_zone.hint": "Quien no ha elegido una en su perfil lee en ella las fechas y las horas, y lo que se cuenta por días usa sus días.",
   "customise.term.manage.permission": "Renombrar términos",
   "customise.theme.manage.permission": "Cambiar el tema"
 }

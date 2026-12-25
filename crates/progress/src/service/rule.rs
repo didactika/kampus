@@ -277,7 +277,12 @@ impl Progress {
                 version: 0,
             });
         }
-        self.record(module, person, Signal::View).await
+        let state = self.record(module, person, Signal::View).await?;
+        // Whether the visit is counted changes nothing of what the person did, so a failure of it is not theirs.
+        if let Err(failure) = self.activities.visited(&found, person).await {
+            tracing::warn!(error = %failure, "a visit to an activity could not be noted");
+        }
+        Ok(state)
     }
 
     /// The actor marks a course module done, or takes the mark back; needs `progress.mark_own` in it, and

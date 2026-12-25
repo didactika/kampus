@@ -44,6 +44,7 @@ import type { ReactNode } from "react";
 import { CourseFrame } from "../../../../features/course/frame/CourseFrame";
 import { INDEX_COOKIE } from "../../../../features/course/frame/index-cookie";
 import { IndexProvider } from "../../../../features/course/frame/IndexState";
+import { NoteVisit } from "../../../../features/course/frame/NoteVisit";
 import { openCourse } from "../../../../features/course/frame/open-course";
 import { coursePlaces } from "../../../../features/course/frame/tabs";
 import { SpokenIn } from "../../../../features/course/SpokenIn";
@@ -63,6 +64,7 @@ export default async function CourseLayout({ params, children }: CourseLayoutPro
   return (
     <I18nProvider language={language} languages={languages} timeZone={timeZone} words={words} more={plugins.texts}>
       <SpokenIn language={language} direction={direction}>
+        {open.course.enters ? <NoteVisit course={open.course.id} /> : null}
         <IndexProvider open={jar.get(INDEX_COOKIE)?.value !== "closed"}>
           <CourseFrame course={open.course} trail={open.trail} places={coursePlaces(open.can)} viewsAs={open.can.has("access.view_as")}>
             {children}

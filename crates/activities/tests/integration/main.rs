@@ -47,3 +47,4 @@ mod opened;
 mod queries;
 mod rules;
 mod transfer;
+mod visits;

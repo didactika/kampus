@@ -32,9 +32,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // ------------------------------------------------------------------------------
 
-//! What activities offers to other modules: the types it provides itself, its words and its file area.
+//! What activities offers to other modules: the types it provides itself, its words, its settings and its file area.
 
 pub mod conditions;
 pub mod customise;
 pub mod files;
 pub mod types;
+pub mod visits;
+
+pub use visits::{SETTINGS, VISIT_RETENTION};

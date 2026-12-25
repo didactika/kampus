@@ -74,7 +74,7 @@ function settingsOf(plugin, code) {
     .flatMap((file) => {
       const source = fs.readFileSync(file, 'utf8');
       const above = [];
-      return [...source.matchAll(/^( *)(?:.*\b)?(?:SettingDeclaration|WidgetSetting|ActivitySetting) \{[\s\S]*?\bkey: (?:"([a-z0-9_.]+)"|([A-Z_]+))/gm)].flatMap(([, { length: depth }, written, constant]) => {
+      return [...source.matchAll(/^( *)(?:.*\b)?(?:SettingDeclaration|WidgetSetting|ActivitySetting) \{(?:(?!Setting(?:Declaration)? \{)[\s\S])*?\bkey: (?:"([a-z0-9_.]+)"|([A-Z_]+))/gm)].flatMap(([, { length: depth }, written, constant]) => {
         const key = written ?? new RegExp(`const ${constant}: &str = "([a-z0-9_.]+)"`).exec(source)?.[1];
         while (above.length && above.at(-1).depth >= depth) above.pop();
         above.push({ depth, key });

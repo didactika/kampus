@@ -1,0 +1,21 @@
+@startuml
+!theme plain
+skinparam linetype polyline
+skinparam responseMessageBelowArrow true
+
+actor "Teacher" as a
+participant "kampus-api" as api
+participant "Assignment service" as svc
+database "assignment schema + outbox" as db
+
+a -> api : Opens the submissions
+api -> svc : request
+svc -> db : Lists the people by name with where the work of each stands, and how many wait for a grade (RN-286)
+a -> api : Opens the work of somebody
+api -> svc : request
+svc -> db : Shows the text and the files, the grade there is and what happened to the work (RN-285, RN-290)
+a -> api : Writes the grade and what they say of it
+api -> svc : request
+svc -> db : Checks the range, keeps it and takes it to the gradebook in the same change (RN-287, RN-290)
+svc --> a : result
+@enduml

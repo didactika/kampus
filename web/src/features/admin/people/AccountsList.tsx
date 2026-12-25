@@ -305,7 +305,7 @@ export function AccountsList({ campus, address: served, first }: AccountsListPro
                 </TableCell>
                 <TableCell sx={{ display: { xs: "none", sm: "table-cell" } }}>
                   <Typography variant="body2" color="text.secondary" suppressHydrationWarning>
-                    {account.last_sign_in_at ? relative(account.last_sign_in_at) : t("admin.people.never")}
+                    {account.last_seen_at ? relative(account.last_seen_at) : t("admin.people.never")}
                   </Typography>
                 </TableCell>
               </TableRow>

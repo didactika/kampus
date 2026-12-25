@@ -15,6 +15,7 @@
     "outline_sections"
   ],
   "activity": [
+    "activity_assignment",
     "activity_choice",
     "activity_folder",
     "activity_label",

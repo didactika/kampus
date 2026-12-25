@@ -1,0 +1,31 @@
+@startuml
+!theme plain
+skinparam linetype polyline
+hide empty description
+
+state "Grade an assignment" as uc {
+  state "Lists the people by name with where the work of each stands, and how many wait for a gra" as S1
+  state "Shows the text and the files, the grade there is and what happened to the work" as S2
+  state "Checks the range, keeps it and takes it to the gradebook in the same change" as S3
+  [*] --> S1 : Opens the submissions
+  S1 --> S2 : Opens the work of somebody
+  S2 --> S3 : Writes the grade and what they say of it
+  S3 --> [*]
+  state "Refuses it and shows the work and the grade there are" as A1
+  S3 --> A1 : Somebody else graded it, or its author handed in another version, meanwhile
+  A1 --> S2
+  state "Refuses it; neither place changes" as A2
+  S3 --> A2 : The gradebook is locked
+  A2 --> S2
+  state "The teacher gives it back with a note, and it is open again for its author" as A3
+  S2 --> A3 : The work is not finished
+  A3 --> S1
+  state "They may be graded all the same" as A4
+  S2 --> A4 : The person handed nothing in
+  A4 --> S3
+  state "Says that there is a draft, without showing it" as A5
+  S2 --> A5 : It is a draft its author may still change
+  A5 --> S1
+}
+
+@enduml
