@@ -107,11 +107,13 @@ pub(crate) async fn ask(
         .await
 }
 
-/// The same questions or answers with identifiers of a course module, for a second survey of a site.
+/// The same questions or answers with identifiers of a course module, for a second survey of a site: from the end of its
+/// own, since those made at the same moment begin the same.
 pub(crate) fn of_module(module: &str, written: &Value) -> Value {
+    let (first, second) = module[24..].split_at(8);
     let own = written
         .to_string()
-        .replace("018f0000-0000-7000-8000-", &module[..24]);
+        .replace("018f0000-0000-", &format!("{first}-{second}-"));
     serde_json::from_str(&own).unwrap()
 }
 
