@@ -86,15 +86,15 @@ export function Submissions({ list, module, rules, people, first, groups }: Subm
           <PillSelect label={t("activity_assignment.group")} icon="group" value={asked.group} onChange={(group) => ask({ group })} options={[{ value: "", label: t("activity_assignment.group.all") }, ...groups.map((group) => ({ value: group.id, label: group.name }))]} />
         ) : null}
         <Box sx={{ flex: 1 }} />
-        <Typography variant="body2" color="text.secondary" sx={{ pb: { sm: 1 } }}>
-          {t("activity_assignment.counts", { done: number(counts.handed_in), total: number(counts.expected), waiting: number(counts.to_grade) })}
-        </Typography>
         {first ? (
           <Button component={Link} href={submissionsHref(list, { show: "to_grade" }, first)} variant="filled" icon="grading">
             {t("activity_assignment.grade.go")}
           </Button>
         ) : null}
       </Stack>
+      <Typography variant="body2" color="text.secondary">
+        {t("activity_assignment.counts", { done: number(counts.handed_in), total: number(counts.expected), waiting: number(counts.to_grade) })}
+      </Typography>
       {failure ? <Failure error={failure as Error} onRetry={again} /> : null}
       <ScrollRegion framed label={t("activity_assignment.submissions")} busy={reading}>
         <Table size="small" aria-label={t("activity_assignment.submissions")}>

@@ -133,7 +133,7 @@ pub const ACTIVITY_TYPES: &[ActivityTypeDeclaration] = &[ActivityTypeDeclaration
         ActivitySetting {
             key: FILE_KINDS,
             kind: ValueKind::Text {
-                max: 300,
+                max: 200,
                 default: "",
             },
         },

@@ -126,7 +126,7 @@ export function Review({ list, module, scope, rules, grades, own, reviewing, aro
           {way(around.next, "next")}
         </Stack>
       </Stack>
-      <Box sx={{ display: "grid", gridTemplateColumns: { xs: "minmax(0, 1fr)", lg: "minmax(0, 1fr) minmax(20rem, 26rem)" }, gap: 3, alignItems: "start" }}>
+      <Box sx={{ display: "grid", gridTemplateColumns: { xs: "minmax(0, 1fr)", lg: "minmax(0, 1fr) minmax(18rem, 22rem)" }, gap: 3, alignItems: "start" }}>
         <SectionCard
           title={person.name}
           icon="person"

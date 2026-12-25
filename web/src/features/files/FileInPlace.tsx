@@ -46,11 +46,12 @@ import { signedUrl } from "./signed-url";
 import type { FileView } from "./upload";
 
 /** What a browser shows in place. */
-export type Shown = "image" | "video" | "audio" | "document";
+export type Shown = "image" | "video" | "audio" | "document" | "text";
 
 /** `shownAs(file.media_type)`: how a file is shown in place; nothing for one a browser only saves. */
 export function shownAs(type: string): Shown | undefined {
-  if (type === "application/pdf" || type === "text/plain") return "document";
+  if (type === "application/pdf") return "document";
+  if (type === "text/plain") return "text";
   if (type === "image/svg+xml") return undefined;
   return (["image", "video", "audio"] as const).find((kind) => type.startsWith(`${kind}/`));
 }
@@ -65,6 +66,10 @@ export function FileInPlace({ file, as }: { readonly file: Pick<FileView, "id" |
   if (failure) return null;
   if (!url) return <Loading label={t("loading")} />;
   if (as === "image") return <Box component="img" src={url} alt={file.name} sx={{ display: "block", maxInlineSize: "100%", maxBlockSize: "70vh", borderRadius: "var(--k-shape-borderRadius)" }} />;
-  if (as === "document") return ofStore(url) ? <Box component="iframe" src={url} title={file.name} sx={{ display: "block", border: 0, inlineSize: "100%", blockSize: { xs: "60vh", md: "75vh" }, borderRadius: "var(--k-shape-borderRadius)" }} /> : null;
+  if (as === "document" || as === "text") {
+    const height = as === "text" ? "16rem" : { xs: "60vh", md: "75vh" };
+    // A browser draws the text of a document black, whatever the scheme of the page.
+    return ofStore(url) ? <Box component="iframe" src={url} title={file.name} sx={{ display: "block", border: 0, inlineSize: "100%", blockSize: height, colorScheme: "light", bgcolor: "common.white", borderRadius: "var(--k-shape-borderRadius)" }} /> : null;
+  }
   return <Box component={as} controls preload="metadata" src={url} aria-label={file.name} sx={{ display: "block", inlineSize: "100%", maxBlockSize: "70vh", borderRadius: "var(--k-shape-borderRadius)" }} />;
 }
