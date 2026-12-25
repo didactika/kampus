@@ -36,6 +36,7 @@ pub const MODULE: Module = Module {
     rule_actions: &[],
     file_areas: &[],
     activity_types: &[],
+    reports: &[],
     events: crate::events::EVENTS,
     listeners: crate::observers::LISTENERS,
     jobs: crate::jobs::JOBS,
@@ -54,6 +55,7 @@ pub const MODULE: Module = Module {
 | `terms`, `flags`, `field_kinds`, `page_kinds`, `widgets`, `menu_kinds`, `rule_actions` | `src/settings/customise.rs` | Records the words, features, kinds of entity, pages, widgets, menus and rule actions a campus customises (see [customisation](#customisation)) |
 | `file_areas` | `src/settings/files.rs` | Records the places the module keeps files, with their limits and who reads them (see [file areas](#file-areas)) |
 | `activity_types` | `src/settings/` | Registers the types of activity and material the module provides (see [activity types](#activity-types)) |
+| `reports` | `src/settings/reports.rs` | Offers them to whoever may read them, takes them to a file and draws them (see [reports](#reports)) |
 | `preferences` | `src/settings/preferences.rs` | Kept by users per person: only declared keys, each checked against its type, with its default when unset |
 | `plugin_types` | `src/module.rs` | Accepts plugins named `<type>_<name>` in `crates/<module>/<type>/<name>` |
 | `steps` | `src/db/steps.rs` | Applies the pending upgrade steps (DEC-082) |
@@ -282,6 +284,46 @@ pub const TYPES: &[ActivityTypeDeclaration] = &[ActivityTypeDeclaration {
 ```
 
 A course module is created, updated, copied and moved in one transaction with the settings its type declares, each checked against its kind with the defaults filled in and its rich text sanitised. What the type keeps in tables of its own takes part in each of those moments through `hooks`, in the same transaction, and so does a module that keeps something about any course module, such as its grades, through `course_modules` in its descriptor ([activity plugins](plugins/activity.md#the-moments-of-a-course-module)). A type that keeps data of its own references `activities.course_module` with a foreign key and `CASCADE`, in its own table, and an activity that owns files declares a file area whose `readable` asks `Activities::visible_to` with the actor of `Actor::reading`.
+
+## Reports
+
+A module that people ask questions about declares its **reports** in `src/settings/reports.rs` and exposes them through `reports` in its descriptor (DEC-122). It says what a report is made of and reads one page; who may read it, the people it may tell of, its page in the client and its files are not its business:
+
+```rust
+pub const REPORTS: &[ReportDeclaration] = &[ReportDeclaration {
+    code: "library.late",
+    summary: "The books that were not brought back in time",
+    icon: "menu_book",
+    place: ReportPlace::Course,
+    permission: LOANS_VIEW,
+    filters: &[ReportFilter::Days { min: 1, max: 365, default: 7 }, ReportFilter::Search, ReportFilter::Group],
+    columns: &[
+        ReportColumn::new("person", ReportHolds::Person),
+        ReportColumn::new("book", ReportHolds::Text),
+        ReportColumn::new("since", ReportHolds::Instant),
+    ],
+    writes_to: true,
+    read: late::report,
+}];
+```
+
+| Field | Meaning |
+| --- | --- |
+| `place` | A campus, in its administration, or a course |
+| `permission` | What its reader holds there; one of a course may be given in a course |
+| `filters` | What it is narrowed by. What a report does not declare is refused, so its function reads only what it declared, already checked |
+| `columns` | What each cell holds. A cell says that it is a person, a share or an instant, never how it looks |
+| `writes_to` | Whether each row is of a person one may want to write to |
+| `read` | Reads one page from a `ReportAsk` |
+
+The function of a report keeps four promises, and its tests check them:
+
+- it tells of nobody outside `ask.people`, when there are some (RN-327): they are bound in the query, not taken out after it;
+- it names no activity its reader does not see;
+- its pages follow one order that does not change between two of them, from the `Cursor` it gave;
+- the number of its queries does not grow with the rows. Its first page takes less than 200 milliseconds in a course of 20,000 people.
+
+Its days begin when `ask.time_zone` says. What nobody recorded is `ReportCell::NoneSince`, never an empty cell. Its texts are `<module>.report.<name>` in `web/strings`, with `.about` for what it tells, `.<column>` for each title, `.<column>.<value>` for the values of a column and `.show.<value>` for the choices of `ReportFilter::Show`; the build fails when one is missing in a language. An installable plugin declares no report.
 
 ## File areas
 

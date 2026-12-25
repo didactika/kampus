@@ -233,6 +233,11 @@ package "records" as records_pkg {
     grade_condition
   }
 }
+package "reports" as reports_pkg {
+  class "reports" as reports {
+    export
+  }
+}
 package "settings" as settings_pkg {
   class "settings" as settings {
     definition
@@ -303,6 +308,9 @@ records --> access : 1
 records --> activities : 2
 records --> courses : 1
 records --> identity : 1
+reports --> access : 1
+reports --> files : 1
+reports --> identity : 1
 settings --> access : 2
 users --> access : 1
 users --> customise : 1

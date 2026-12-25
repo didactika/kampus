@@ -172,6 +172,27 @@ A notification of a type carries `about` (the title of the activity), `course_na
 
 `summarise` tells, for all the course modules of the type at once, where the person stands and, where they hold the permission `review`, how many people handed something in and how many wait to be graded (RN-242). `GET /api/v1/activities/courses/{course}/overview` gives it with the dates that apply to the person.
 
+## Who took part
+
+A type says who took part in a course module with `taking_part`, and the reports of the course tell it (RN-329). Without it they say who opened it, by that name, since opening is not taking part. A type whose work is one of its tables says which one:
+
+```rust
+const HANDED_IN: TookPart = TookPart {
+    table: "submission",
+    account: "account_id",
+    at: "handed_in_at",
+    only: Some(("state", "submitted")),
+};
+
+taking_part: Some(TakingPartDeclaration {
+    review: SUBMISSIONS_VIEW,
+    take_part: SUBMIT,
+    read: |ask| Box::pin(KEPT.took_part(&HANDED_IN, ask)),
+}),
+```
+
+`review` and `take_part` are the two permissions of the list of its people (`Roster`): who looks at them, and who is expected. The report lists them by name with that same list, so it says of each person what the page of the activity says.
+
 ## The page of an activity
 
 `/courses/{course}/activities/{module}` is the same for every type. The content of the course links to it, and so may anything that knows the course module. Around it are the head, the tabs and the index of the course. It shows, in order: the title with the icon and the name of the type, the tabs of the activity, the state of the person and the dates and limits **as they apply to them** (with their exceptions), the view of the type, and the activities before and after in the order of the content.

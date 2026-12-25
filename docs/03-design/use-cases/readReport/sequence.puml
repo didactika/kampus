@@ -1,0 +1,25 @@
+@startuml
+!theme plain
+skinparam linetype polyline
+skinparam responseMessageBelowArrow true
+
+actor "Teacher" as a
+participant "kampus-api" as api
+participant "Reports" as svc
+participant "Access" as access
+participant "Module of the report" as mod
+database "Its tables" as db
+
+a -> api : GET /reports/scopes/{scope}/reports
+api -> svc : offered(actor, scope)
+svc -> access : check each permission in the scope
+svc --> a : the reports they may read
+a -> api : GET /reports/scopes/{scope}/reports/{code}?days=7
+api -> svc : read(actor, code, choices, page)
+svc -> svc : check the choices against what the report takes
+svc -> access : require its permission; the people of the groups they may look at
+svc -> mod : read(ask) with those people, the time zone and the page
+mod -> db : one page, in one order
+mod --> svc : rows and where the next page starts
+svc --> a : result
+@enduml

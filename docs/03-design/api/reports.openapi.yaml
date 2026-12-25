@@ -1,0 +1,32 @@
+openapi: 3.1.0
+info:
+  title: Kampus reports API (design fragment)
+  version: 0.1.0
+  description: >-
+    The reports somebody may read in a campus or a course (RN-326 to RN-329, RN-331) and those they took to a file
+    (RN-330). A scope is that of the campus or that of the course. Conventions of DEC-025 and DEC-026.
+paths:
+  /api/v1/reports/scopes/{scope}/reports:
+    get: { summary: 'The reports the caller may read there, each with its texts, what it may be narrowed by and its columns, and whether they may take them to a file', responses: { '200': { description: Reports }, '404': { description: 'Neither a campus nor a course (reports.place_unknown), or a course the caller does not enter' } } }
+  /api/v1/reports/scopes/{scope}/reports/{code}:
+    get:
+      summary: A page of a report as the caller may read it now
+      parameters:
+        - { $ref: '#/components/parameters/Limit' }
+        - { $ref: '#/components/parameters/After' }
+        - { name: search, in: query, description: Words of a name, schema: { type: string, maxLength: 100 } }
+        - { name: from, in: query, description: The first day, schema: { type: string, format: date } }
+        - { name: to, in: query, description: The last day, schema: { type: string, format: date } }
+        - { name: days, in: query, description: How many days must have gone by, schema: { type: integer } }
+        - { name: group, in: query, schema: { type: string, format: uuid } }
+        - { name: activity, in: query, schema: { type: string, format: uuid } }
+        - { name: show, in: query, description: 'Which rows, one of those the report offers', schema: { type: string } }
+      responses: { '200': { description: 'Rows, each with a cell for each column that says of what kind it is, where the next page starts and how many there are when that is cheap to know' }, '403': { description: Without the permission of the report there }, '404': { description: 'No such report there (reports.report_unknown)' }, '422': { description: 'Something the report does not take (reports.choice_invalid), with which' } }
+  /api/v1/reports/scopes/{scope}/reports/{code}/exports:
+    post: { summary: 'Ask for the report in a file (reports.export), with the same choices in the body', responses: { '202': { description: 'Noted; a job writes it' }, '409': { description: 'Five of theirs are waiting (reports.exports_waiting)' } } }
+  /api/v1/reports/scopes/{scope}/exports:
+    get: { summary: 'The files the caller asked for there, the latest first, with their state and until when they stay', responses: { '200': { description: Files } } }
+components:
+  parameters:
+    Limit: { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 200, default: 50 } }
+    After: { name: after, in: query, schema: { type: string } }

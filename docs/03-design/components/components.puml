@@ -15,6 +15,7 @@ package "7 Edge" {
 package "6 Services" {
   component "kampus-notify" as notify
   component "kampus-calendar" as calendar
+  component "kampus-reports" as reports
   component "kampus-privacy" as privacy
 }
 
@@ -57,6 +58,7 @@ package "0 Foundation" {
 web --> api : HTTPS (OpenAPI)
 api --> notify
 api --> calendar
+api --> reports
 api --> privacy
 api --> progress
 api --> records
@@ -64,6 +66,9 @@ plugins --> activities : SDK host interfaces
 notify --> users
 notify --> tasks
 calendar --> activities
+reports --> activities
+reports --> files
+reports --> tasks
 privacy --> identity
 privacy --> tasks
 progress --> records

@@ -53,6 +53,10 @@ rectangle "Kampus" {
   package "assignment" {
     usecase "Grade an assignment" as UC_gradeAssignment
   }
+  package "reports" {
+    usecase "Read a report" as UC_readReport
+    usecase "Take a report to a file" as UC_exportReport
+  }
 }
 
 A_Teacher --> UC_grantRole
@@ -80,5 +84,7 @@ A_Teacher --> UC_createRule
 A_Teacher --> UC_resetActivity
 A_Teacher --> UC_manageFolder
 A_Teacher --> UC_gradeAssignment
+A_Teacher --> UC_readReport
+A_Teacher --> UC_exportReport
 
 @enduml
