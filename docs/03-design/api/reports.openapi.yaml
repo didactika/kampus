@@ -24,6 +24,8 @@ paths:
       responses: { '200': { description: 'Rows, each with a cell for each column that says of what kind it is, where the next page starts and how many there are when that is cheap to know' }, '403': { description: Without the permission of the report there }, '404': { description: 'No such report there (reports.report_unknown)' }, '422': { description: 'Something the report does not take (reports.choice_invalid), with which' } }
   /api/v1/reports/scopes/{scope}/reports/{code}/exports:
     post: { summary: 'Ask for the report in a file (reports.export), with the same choices in the body', responses: { '202': { description: 'Noted; a job writes it' }, '409': { description: 'Five of theirs are waiting (reports.exports_waiting)' } } }
+  /api/v1/reports/scopes/{scope}/reports/{code}/messages:
+    post: { summary: 'Write the same to everybody the report tells of now, each apart (notify.message.many), with the choices and the text in the body', responses: { '200': { description: 'To how many it was sent, and how many were left out' }, '422': { description: 'More than 500 people (reports.too_many_people)' }, '429': { description: 'Too many within the hour (notify.too_many_messages)' } } }
   /api/v1/reports/scopes/{scope}/exports:
     get: { summary: 'The files the caller asked for there, the latest first, with their state and until when they stay', responses: { '200': { description: Files } } }
 components:
