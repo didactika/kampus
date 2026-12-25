@@ -37,6 +37,7 @@
 //! catalogue lays out and pages its courses.
 
 pub mod customise;
+pub mod reports;
 
 use std::collections::BTreeMap;
 
