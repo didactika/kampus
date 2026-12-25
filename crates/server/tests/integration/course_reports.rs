@@ -233,6 +233,44 @@ async fn who_opened_what_is_told_to_whoever_teaches_without_what_they_do_not_see
     let absent = t.read(&t.admin, "activities.absent", "days=4").await;
     assert_eq!(told(&absent, 1), [("Zoë Ana", "none_since")]);
 
+    // Whoever teaches writes to those it tells of, who learn nothing of where it comes from.
+    let messages = format!("/reports/scopes/{}/reports/activities.absent/messages", t.scope);
+    let message = json!({ "choices": { "days": 4 }, "body": "<p>How are you?</p>" });
+    let sent = t
+        .site
+        .done(&t.admin, Method::POST, &messages, Some(message.clone()))
+        .await;
+    assert_eq!(sent, json!({ "sent": 1, "left_out": 0 }));
+    let read = async |session: &str| {
+        let path = "/notify/conversations";
+        t.site.done(session, Method::GET, path, None).await["items"].clone()
+    };
+    let (_, zoe) = &t.people[2];
+    let mine = read(zoe).await;
+    let path = format!(
+        "/notify/conversations/{}/messages",
+        mine[0]["id"].as_str().unwrap()
+    );
+    let mine = t.site.done(zoe, Method::GET, &path, None).await;
+    assert_eq!(mine["items"][0]["body"], "<p>How are you?</p>");
+    assert!(!mine.to_string().contains("absent"), "{mine}");
+    assert_eq!(read(oscar).await, json!([]));
+    for (session, path, status) in [
+        (ana, &messages, StatusCode::FORBIDDEN),
+        (
+            &t.admin,
+            &messages.replace("absent", "visits"),
+            StatusCode::NOT_FOUND,
+        ),
+    ] {
+        let path = format!("/api/v1{path}");
+        let refused = t
+            .site
+            .call(Method::POST, &path, Some(session), &[], Some(message.clone()))
+            .await;
+        assert_eq!(refused.status, status, "{}", refused.body);
+    }
+
     // Somebody who reads the visits and does not see what is hidden.
     let role = t.site.roles["non_editing_teacher"];
     let (helper, by_helper) = t.site.learner(&t.admin, "helper@example.org").await;
