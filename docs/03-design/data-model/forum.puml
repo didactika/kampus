@@ -1,0 +1,92 @@
+@startuml
+!theme plain
+hide empty members
+hide circle
+skinparam linetype ortho
+title Schema activity_forum (PostgreSQL)
+
+entity discussion {
+  id <<PK>>
+  course_module_id <<FK>>
+  main
+  of_group
+  group_id <<FK>>
+  title
+  account_id <<FK>>
+  created_at
+  last_number
+  messages
+  private_messages
+  last_at
+  last_by <<FK>>
+  pinned
+  closed_at
+}
+entity message {
+  id <<PK>>
+  discussion_id <<FK>>
+  number
+  thread
+  parent_id <<FK>>
+  account_id <<FK>>
+  body
+  words
+  created_at
+  edited_at
+  edited_by <<FK>>
+  deleted_at
+  private
+  to_account_id <<FK>>
+  sent_key
+  version
+}
+entity message_version {
+  id <<PK>>
+  message_id <<FK>>
+  version
+  title
+  body
+  files
+  account_id <<FK>>
+  written_at
+}
+entity message_file {
+  id <<PK>>
+  message_id <<FK>>
+  file_id <<FK>>
+  position
+}
+entity reading {
+  id <<PK>>
+  discussion_id <<FK>>
+  account_id <<FK>>
+  number
+}
+entity participant {
+  id <<PK>>
+  course_module_id <<FK>>
+  account_id <<FK>>
+  discussions
+  answers
+  last_at
+}
+entity "activities.course_module" as course_module
+entity "identity.account" as account
+entity "courses.group" as group
+entity "files.file" as file
+
+discussion }o--|| course_module
+discussion }o--o| group
+discussion }o--o| account
+message }o--|| discussion
+message }o--o| message
+message }o--o| account
+message_version }o--|| message
+message_version }o--o| account
+message_file }o--|| message
+message_file ||--|| file
+reading }o--|| discussion
+reading }o--|| account
+participant }o--|| course_module
+participant }o--|| account
+@enduml

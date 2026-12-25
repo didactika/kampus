@@ -69,3 +69,7 @@ RF-052,UC-067,answerChoice,docs/02-analysis/use-cases/answerChoice,docs/03-desig
 RF-052,UC-068,reviewChoice,docs/02-analysis/use-cases/reviewChoice,docs/03-design/use-cases/reviewChoice,crates/activity/plugins/choice/src/service/people.rs,crates/activity/plugins/choice/tests
 RF-052,UC-080,handInAssignment,docs/02-analysis/use-cases/handInAssignment,docs/03-design/use-cases/handInAssignment,crates/activity/plugins/assignment/src/service/work.rs,crates/activity/plugins/assignment/tests
 RF-052,UC-081,gradeAssignment,docs/02-analysis/use-cases/gradeAssignment,docs/03-design/use-cases/gradeAssignment,crates/activity/plugins/assignment/src/service/grade.rs,crates/activity/plugins/assignment/tests
+RF-052,UC-072,readForum,docs/02-analysis/use-cases/readForum,docs/03-design/use-cases/readForum,crates/activity/plugins/forum/src/service/list.rs,crates/activity/plugins/forum/tests
+RF-052,UC-073,startDiscussion,docs/02-analysis/use-cases/startDiscussion,docs/03-design/use-cases/startDiscussion,crates/activity/plugins/forum/src/service/write.rs,crates/activity/plugins/forum/tests
+RF-052,UC-074,answerDiscussion,docs/02-analysis/use-cases/answerDiscussion,docs/03-design/use-cases/answerDiscussion,crates/activity/plugins/forum/src/service/write.rs,crates/activity/plugins/forum/tests
+RF-052,UC-075,keepForumInOrder,docs/02-analysis/use-cases/keepForumInOrder,docs/03-design/use-cases/keepForumInOrder,crates/activity/plugins/forum/src/service/manage.rs,crates/activity/plugins/forum/tests

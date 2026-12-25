@@ -1,0 +1,21 @@
+@startsalt
+{+
+  {* Kampus | forum | Search | Help | Account }
+  ==
+  Home > forum > Pages of the forum and of a discussion
+  --
+  <b>Keep a forum in order
+  Have what matters first, and nothing that should not be there
+  --
+  {
+    1. Chooses a discussion or a message | ^a discussion or a message^
+    2. Puts it before the others, or closes it | [ Put ]
+  }
+  --
+  <&warning> They delete a message: Asks, and takes it away; one with answe…
+  <&warning> They delete the message that star…: Asks, saying that all of it goes, and d…
+  <&warning> They open a closed discussion: Lets people write in it again
+  --
+  [ Continue ] | [ Cancel ] | [ ? Help ]
+}
+@endsalt

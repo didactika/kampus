@@ -1,0 +1,22 @@
+@startsalt
+{+
+  {* Kampus | forum | Search | Help | Account }
+  ==
+  Home > forum > Pages of the forum and of a discussion
+  --
+  <b>Read a forum
+  Find what is new and what was said about something
+  --
+  {
+    1. Opens the forum | [ Open ]
+    2. Opens a discussion | [ Open ]
+    3. Goes on reading | [ Goe ]
+  }
+  --
+  <&warning> The person searches for some words: Shows the latest messages that have the…
+  <&warning> The person has nothing to do with…: Notes that everything was read
+  <&warning> It is a question and they have no…: Shows the question, and says how many a…
+  --
+  [ Continue ] | [ Cancel ] | [ ? Help ]
+}
+@endsalt

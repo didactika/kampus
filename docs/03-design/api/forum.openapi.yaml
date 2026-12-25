@@ -1,0 +1,42 @@
+openapi: 3.1.0
+info:
+  title: Kampus forum API (design fragment)
+  version: 0.1.0
+  description: >-
+    What a person finds in a forum, what they write in it and how it is kept in order (RN-340 to RN-351). A forum is asked
+    by its course module; whoever does not see it, signed in or not, reads that it is not there, and whoever may not open
+    it yet is refused. Conventions of DEC-025 and DEC-026.
+paths:
+  /api/v1/activity_forum/forums/{id}:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    get: { summary: 'A forum as the caller finds it: whether they may start a discussion and for whom, their limit, and in how many discussions there is something they have not read', responses: { '200': { description: Forum }, '403': { description: Not open to them yet }, '404': { description: No such forum } } }
+  /api/v1/activity_forum/forums/{id}/discussions:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    get: { summary: 'The discussions, those that go first and then by their last message, in pages (query `group`, `unread`, `limit`, `after`)', responses: { '200': { description: 'Discussions with a cursor and how many there are' }, '403': { description: Not open to them yet }, '404': { description: No such forum }, '422': { description: The cursor is not of this list } } }
+    post: { summary: 'Start a discussion for everybody, or one for each of some groups (RN-341, RN-351)', requestBody: { required: true, content: { application/json: { schema: { type: object, required: [title, body], properties: { title: { type: string, maxLength: 255 }, body: { type: string, maxLength: 100000 }, files: { type: array, items: { type: string, format: uuid } }, groups: { type: array, items: { type: string, format: uuid } }, key: { type: [string, 'null'], format: uuid } } } } } }, responses: { '201': { description: The discussions }, '403': { description: 'Not theirs to start (not_yours_to_start), in no group (no_group) or for one that is not theirs (other_group)' }, '404': { description: No such forum }, '409': { description: 'It is one discussion (one_discussion), closed (closed), they started theirs (already_started) or wrote as much as they may (limit_reached)' }, '422': { description: 'What is wrong, by field (message_invalid), or a file that is too large (file_too_large)' } } }
+  /api/v1/activity_forum/forums/{id}/reading:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    post: { summary: Note that the caller has read everything (RN-344), responses: { '204': { description: Noted }, '403': { description: Not open to them yet }, '404': { description: No such forum } } }
+  /api/v1/activity_forum/forums/{id}/search:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    get: { summary: 'The latest messages with every word of a search, up to fifty (query `search`, RN-349)', responses: { '200': { description: Messages with the words around }, '403': { description: Not open to them yet }, '404': { description: No such forum }, '422': { description: Without a word of two letters (search_invalid) } } }
+  /api/v1/activity_forum/discussions/{id}:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    patch: { summary: 'Put a discussion before the others or back, and close it or open it again (RN-347, RN-348)', requestBody: { required: true, content: { application/json: { schema: { type: object, properties: { pinned: { type: [boolean, 'null'] }, closed: { type: [boolean, 'null'] } } } } } }, responses: { '200': { description: The discussion }, '403': { description: Not allowed }, '404': { description: No such discussion (discussion_not_found) }, '409': { description: The only one of a forum goes before no other (one_discussion) } } }
+  /api/v1/activity_forum/discussions/{id}/messages:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    get: { summary: 'The first message and a page of the answers, each followed by those that hang from it (query `limit` and one of `after`, `before`, `message` or `unread`)', responses: { '200': { description: 'The discussion and its messages, with how many go before them and the cursors of the pages around' }, '403': { description: Not open to them yet }, '404': { description: No such discussion (discussion_not_found) }, '422': { description: The cursor is not of this list } } }
+    post: { summary: 'Answer the discussion or a message in it, to everybody or to its author alone (RN-343, RN-346, RN-351)', requestBody: { required: true, content: { application/json: { schema: { type: object, required: [body], properties: { body: { type: string, maxLength: 100000 }, parent: { type: [string, 'null'], format: uuid }, files: { type: array, items: { type: string, format: uuid } }, private: { type: boolean }, key: { type: [string, 'null'], format: uuid } } } } } }, responses: { '201': { description: The message }, '403': { description: 'Not theirs to answer (not_yours_to_answer) or of another group (other_group)' }, '404': { description: 'No such discussion or message (discussion_not_found, message_not_found)' }, '409': { description: 'Closed (closed, discussion_closed), not answered (not_answered), a message nobody answers (not_to_answer) or as much as they may (limit_reached)' }, '422': { description: 'What is wrong, by field (message_invalid), or a file that is too large (file_too_large)' } } }
+  /api/v1/activity_forum/discussions/{id}/reading:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    post: { summary: 'Note what of a discussion was shown to the caller, from one message to another (RN-344)', requestBody: { required: true, content: { application/json: { schema: { type: object, properties: { from: { type: [string, 'null'], format: uuid }, through: { type: [string, 'null'], format: uuid } } } } } }, responses: { '204': { description: Noted }, '403': { description: Not open to them yet }, '404': { description: No such discussion (discussion_not_found) } } }
+  /api/v1/activity_forum/messages/{id}:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    put: { summary: 'Change a message, and the title of the discussion with the one that starts it (RN-345)', parameters: [{ name: If-Match, in: header, required: true, description: The version it was read with, schema: { type: string } }], requestBody: { required: true, content: { application/json: { schema: { type: object, required: [body], properties: { title: { type: [string, 'null'], maxLength: 255 }, body: { type: string, maxLength: 100000 }, files: { type: array, items: { type: string, format: uuid } } } } } } }, responses: { '200': { description: The message }, '403': { description: Not theirs }, '404': { description: No such message (message_not_found) }, '409': { description: Its time to be changed passed (too_late) }, '412': { description: It changed meanwhile (changed) }, '422': { description: 'What is wrong, by field (message_invalid)' } } }
+    delete: { summary: 'Delete a message, or the discussion with the one that starts it (RN-345)', responses: { '204': { description: Deleted }, '403': { description: Not theirs }, '404': { description: No such message (message_not_found) }, '409': { description: 'Its time passed (too_late) or somebody answered it (answered)' } } }
+  /api/v1/activity_forum/messages/{id}/versions:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    get: { summary: 'What a message was before each change, the latest first, for whoever keeps the forum in order (query `limit`, `after`, RN-345)', responses: { '200': { description: Versions with a cursor }, '403': { description: Not allowed }, '404': { description: No such message (message_not_found) }, '422': { description: The cursor is not of this list } } }
+components:
+  parameters:
+    Id: { name: id, in: path, required: true, description: The course module, the discussion or the message, schema: { type: string, format: uuid } }

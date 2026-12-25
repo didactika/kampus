@@ -53,6 +53,9 @@ rectangle "Kampus" {
   package "choice" {
     usecase "See who chose what" as UC_reviewChoice
   }
+  package "forum" {
+    usecase "Keep a forum in order" as UC_keepForumInOrder
+  }
   package "assignment" {
     usecase "Grade an assignment" as UC_gradeAssignment
   }
@@ -84,5 +87,6 @@ A_Teacher --> UC_resetActivity
 A_Teacher --> UC_manageFolder
 A_Teacher --> UC_reviewChoice
 A_Teacher --> UC_gradeAssignment
+A_Teacher --> UC_keepForumInOrder
 
 @enduml

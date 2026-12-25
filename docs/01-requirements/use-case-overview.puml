@@ -127,6 +127,12 @@ rectangle "Kampus" {
     usecase "Answer a choice" as UC_answerChoice
     usecase "See who chose what" as UC_reviewChoice
   }
+  package "forum" {
+    usecase "Read a forum" as UC_readForum
+    usecase "Start a discussion" as UC_startDiscussion
+    usecase "Answer in a discussion" as UC_answerDiscussion
+    usecase "Keep a forum in order" as UC_keepForumInOrder
+  }
   package "assignment" {
     usecase "Hand in an assignment" as UC_handInAssignment
     usecase "Grade an assignment" as UC_gradeAssignment
@@ -220,5 +226,9 @@ A_Student --> UC_answerChoice
 A_Teacher --> UC_reviewChoice
 A_Student --> UC_handInAssignment
 A_Teacher --> UC_gradeAssignment
+A_Student --> UC_readForum
+A_Student --> UC_startDiscussion
+A_Student --> UC_answerDiscussion
+A_Teacher --> UC_keepForumInOrder
 
 @enduml

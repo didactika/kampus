@@ -1,0 +1,65 @@
+@startuml
+!theme plain
+hide empty members
+skinparam linetype ortho
+title Kampus forum
+
+class CourseModule <<activities>> {
+  title
+  about
+  closes_at
+}
+class Forum {
+  kind : discussions | announcements | single | questions
+  one_each
+  idle_days
+  limit_messages
+}
+class Discussion {
+  title
+  pinned
+  closed_at
+  messages
+  last_at
+}
+class Message {
+  number
+  thread
+  text
+  files
+  private
+  edited_at
+  deleted_at
+}
+class Version {
+  title
+  text
+  written_at
+}
+class Reading {
+  number
+}
+class Participation {
+  discussions
+  answers
+  last_at
+}
+class Account <<identity>>
+class Group <<courses>>
+
+Forum "0..1" --> "1" CourseModule
+Forum "1" *-- "*" Discussion
+Discussion "*" --> "0..1" Group : of
+Discussion "1" *-- "*" Message
+Message "*" --> "0..1" Message : answers
+Message "*" --> "0..1" Account : wrote it
+Message "1" *-- "*" Version
+Discussion "1" *-- "*" Reading
+Reading "*" --> "1" Account
+Forum "1" *-- "*" Participation
+Participation "*" --> "1" Account
+note right of Reading
+  One number for each person
+  and discussion they opened.
+end note
+@enduml

@@ -1,0 +1,18 @@
+@startuml
+!theme plain
+skinparam linetype polyline
+skinparam responseMessageBelowArrow true
+
+actor "Student" as a
+participant "kampus-api" as api
+participant "Forum service" as svc
+database "forum schema + outbox" as db
+
+a -> api : Asks to start a discussion
+api -> svc : request
+svc -> db : Offers a title, a text and files and, where groups count, for which of them it is (RN-341)
+a -> api : Writes it and sends it
+api -> svc : request
+svc -> db : Checks it, keeps it once however many times it was sent (RN-351), counts that they took part (RN-350) and shows it
+svc --> a : result
+@enduml

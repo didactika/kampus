@@ -1,0 +1,23 @@
+@startuml
+!theme plain
+skinparam linetype polyline
+hide empty description
+
+state "Keep a forum in order" as uc {
+  state "Offers what may be done with it" as S1
+  state "Shows it first, or says that nobody writes in it any more" as S2
+  [*] --> S1 : Chooses a discussion or a message
+  S1 --> S2 : Puts it before the others, or closes it
+  S2 --> [*]
+  state "Asks, and takes it away; one with answers leaves its place without its text" as A1
+  S2 --> A1 : They delete a message
+  A1 --> [*]
+  state "Asks, saying that all of it goes, and deletes it" as A2
+  S2 --> A2 : They delete the message that starts a discussion
+  A2 --> [*]
+  state "Lets people write in it again" as A3
+  S2 --> A3 : They open a closed discussion
+  A3 --> [*]
+}
+
+@enduml
