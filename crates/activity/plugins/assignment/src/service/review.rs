@@ -208,6 +208,7 @@ impl Assignments {
             let key = person.account.as_uuid();
             let row = rows.get(&key);
             let state = row.map(|row| state(row));
+            let shown = row.filter(|_| state != Some(State::Draft));
             let handed_in_at = row.and_then(|row| instant(row, "handed_in_at"));
             let values = values.remove(&person.account).unwrap_or_default();
             Worker {
@@ -218,8 +219,8 @@ impl Assignments {
                 state,
                 handed_in_at,
                 late: state == Some(State::Submitted) && late(&values, handed_in_at),
-                files: row.map_or(0, |row| row.get("files")),
-                words: row.map_or(0, |row| i64::from(row.get::<i32, _>("words"))),
+                files: shown.map_or(0, |row| row.get("files")),
+                words: shown.map_or(0, |row| i64::from(row.get::<i32, _>("words"))),
                 to_grade: waiting.contains(&key),
                 grade: row.and_then(|row| number(row, "value")),
                 graded_at: row.and_then(|row| instant(row, "graded_at")),

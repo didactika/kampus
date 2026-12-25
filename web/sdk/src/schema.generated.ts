@@ -6281,7 +6281,7 @@ export type components = {
             active: boolean;
             /**
              * Format: int64
-             * @description How many files it has.
+             * @description How many files it has; 0 for a draft, whose content is only its author's.
              */
             files: number;
             /** @description Its grade, as it was given. */
@@ -6311,7 +6311,7 @@ export type components = {
             to_grade: boolean;
             /**
              * Format: int64
-             * @description How many words its text has.
+             * @description How many words its text has; 0 for a draft.
              */
             words: number;
         };

@@ -1078,7 +1078,7 @@
             "type": "boolean"
           },
           "files": {
-            "description": "How many files it has.",
+            "description": "How many files it has; 0 for a draft, whose content is only its author's.",
             "format": "int64",
             "type": "integer"
           },
@@ -1135,7 +1135,7 @@
             "type": "boolean"
           },
           "words": {
-            "description": "How many words its text has.",
+            "description": "How many words its text has; 0 for a draft.",
             "format": "int64",
             "type": "integer"
           }

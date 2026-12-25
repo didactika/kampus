@@ -258,9 +258,9 @@ pub struct Worker {
     pub handed_in_at: Option<Timestamp>,
     /// Whether that was past their due date.
     pub late: bool,
-    /// How many files it has.
+    /// How many files it has; 0 for a draft, whose content is only its author's.
     pub files: i64,
-    /// How many words its text has.
+    /// How many words its text has; 0 for a draft.
     pub words: i64,
     /// Whether it waits for a grade.
     pub to_grade: bool,

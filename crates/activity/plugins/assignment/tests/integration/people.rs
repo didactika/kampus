@@ -119,6 +119,11 @@ async fn the_people_of_an_assignment_are_found_by_where_their_work_stands() {
         (&all["items"][1]["grade"], &all["items"][0]["words"]),
         (&json!("80"), &json!(2))
     );
+    assert_eq!(
+        all["items"][3]["words"],
+        json!(0),
+        "a draft is told, not what it has"
+    );
     for (query, expected) in [
         ("?standing=handed_in", &["ana", "bea"][..]),
         ("?standing=to_grade", &["ana"]),
