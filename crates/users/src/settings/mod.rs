@@ -35,3 +35,4 @@
 //! What users offers to other modules: the places where it keeps files.
 
 pub mod files;
+pub mod reports;
