@@ -50,3 +50,4 @@ mod installs;
 mod checklist;
 mod installed;
 mod loans;
+mod traps;

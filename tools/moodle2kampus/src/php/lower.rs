@@ -39,7 +39,7 @@ use tree_sitter::{Node, Parser};
 use super::text::{double_quoted, integer, single_quoted};
 use super::{
     Argument, ArrayItem, Block, ClassDecl, ClassKind, Closure, Constant, DocBlock, Expr, ExprKind, Function,
-    If, Import, Parameter, Part, PhpFile, Property, Span, Stmt, StmtKind, Visibility,
+    If, Import, Parameter, Part, PhpFile, Property, SHARES, Span, Stmt, StmtKind, Visibility,
 };
 
 /// How deep the code of a file may nest before the rest is left unread.
@@ -364,6 +364,11 @@ impl Lower<'_> {
             "unset_statement" => {
                 StmtKind::Unset(children(node).into_iter().map(|n| self.expression(n)).collect())
             }
+            "break_statement" | "continue_statement"
+                if children(node).first().is_some_and(|level| self.of(*level) != "1") =>
+            {
+                StmtKind::Unknown(node.kind().to_owned())
+            }
             "break_statement" => StmtKind::Break,
             "continue_statement" => StmtKind::Continue,
             "const_declaration" => StmtKind::Const(
@@ -513,6 +518,7 @@ impl Lower<'_> {
             visibility,
             is_static,
             is_abstract,
+            is_final: child_of(node, &["final_modifier"]).is_some(),
             span: span(node),
         }
     }
@@ -709,7 +715,7 @@ impl Lower<'_> {
         let mut node = node;
         while matches!(
             node.kind(),
-            "parenthesized_expression" | "error_suppression_expression" | "by_ref"
+            "parenthesized_expression" | "error_suppression_expression"
         ) {
             let Some(inner) = children(node).into_iter().next() else {
                 break;
@@ -827,7 +833,8 @@ impl Lower<'_> {
             "assignment_expression" | "reference_assignment_expression" => {
                 let left = self.field(node, "left");
                 let right = self.field(node, "right");
-                ExprKind::Assign(Box::new(left), None, Box::new(right))
+                let shares = node.kind() == "reference_assignment_expression";
+                ExprKind::Assign(Box::new(left), shares.then(|| SHARES.to_owned()), Box::new(right))
             }
             "augmented_assignment_expression" => {
                 let left = self.field(node, "left");

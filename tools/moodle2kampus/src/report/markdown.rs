@@ -36,7 +36,7 @@
 
 use std::fmt::Write as _;
 
-use super::{Progress, Report};
+use super::{Progress, Report, WRITTEN};
 use crate::model::{LogicState, Note};
 
 /// How many places of each thing the text says.
@@ -203,7 +203,7 @@ fn functions(out: &mut String, report: &Report) -> std::fmt::Result {
     if report.functions.is_empty() {
         return Ok(());
     }
-    writeln!(out, "## Functions\n")?;
+    writeln!(out, "## Functions\n\n{WRITTEN}\n")?;
     writeln!(out, "| It was | It is | State |\n| --- | --- | --- |")?;
     for function in &report.functions {
         writeln!(

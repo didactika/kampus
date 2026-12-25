@@ -34,9 +34,15 @@
 
 //! What a plugin declares: permissions, work in the background, notifications, caches, settings and its API.
 
-use moodle2kampus::model::{NoteState, SettingKind, Shape, Verb};
+use std::fs;
+use std::path::Path;
 
-use crate::support::{model, says};
+use moodle2kampus::analysis::Parsed;
+use moodle2kampus::model::{NoteState, SettingKind, Shape, Verb};
+use moodle2kampus::source::Source;
+use moodle2kampus::translate;
+
+use crate::support::{file, model, model_of, says};
 
 #[test]
 fn a_capability_is_a_permission_with_the_roles_of_a_new_campus() {
@@ -274,4 +280,38 @@ fn a_plugin_of_a_type_without_equal_is_local_and_keeps_its_type_in_its_name() {
         ("local", "local_tool_sweep")
     );
     assert_eq!(model.identity.service, "ToolSweep");
+}
+
+#[test]
+fn a_plugin_called_as_one_kampus_brings_is_told() {
+    let named = |component: &str| {
+        let version = format!("<?php $plugin->component = '{component}'; $plugin->version = 2026010100;");
+        let source = Source::from_files("sample", vec![file("version.php", &version)]).unwrap();
+        model_of(&Parsed::new(source), &translate::Options::default())
+    };
+    let told = "Kampus brings a plugin called widget_text";
+    assert!(says(&named("block_text"), NoteState::Do, told));
+    assert!(!says(&named("block_sundial"), NoteState::Do, "Kampus brings"));
+}
+
+#[test]
+fn the_plugins_kampus_brings_are_those_of_its_modules() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let mut found = Vec::new();
+    for module in fs::read_dir(root.join("crates")).unwrap() {
+        let module = module.unwrap();
+        let Ok(plugins) = fs::read_dir(module.path().join("plugins")) else {
+            continue;
+        };
+        for plugin in plugins {
+            found.push(format!(
+                "{}_{}",
+                module.file_name().display(),
+                plugin.unwrap().file_name().display()
+            ));
+        }
+    }
+    found.sort();
+    let kept: Vec<&str> = include_str!("../../data/kampus-plugins.txt").lines().collect();
+    assert_eq!(kept, found, "data/kampus-plugins.txt has another list");
 }

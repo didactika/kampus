@@ -48,12 +48,15 @@ static CHECKLIST: Module = kampus_activity_checklist::MODULE;
 /// The notice.
 static NOTICE: Module = kampus_widget_notice::MODULE;
 
+/// The traps.
+static TRAPS: Module = kampus_local_traps::MODULE;
+
 /// The cabinet of keys, finished.
 static KEYS: Module = kampus_local_keys::MODULE;
 
 #[tokio::test]
 async fn each_plugin_installs_and_leaves_nothing_behind() {
-    for plugin in [&LOANS, &CHECKLIST, &NOTICE, &KEYS] {
+    for plugin in [&LOANS, &CHECKLIST, &NOTICE, &TRAPS, &KEYS] {
         installs(plugin).await;
     }
 }
