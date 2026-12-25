@@ -83,6 +83,13 @@ describe("the map of the administration", () => {
     expect(new Set(all).size).toBe(all.length);
   });
 
+  it("has a page for each report the person may read, in the tab of the reports, and no group of them without any", () => {
+    const map = adminMap([], ["events.audit.view"], [{ code: "users.absent", text: "users.report.absent", icon: "person" }]);
+    expect(map.map((tab) => [tab.id, tab.groups.map((group) => group.id)])).toEqual([["reports", ["reports", "activity"]]]);
+    expect(pageOf(map, "/admin/reports/users.absent")?.page).toMatchObject({ label: "users.report.absent", about: "users.report.absent.about" });
+    expect(adminMap([], ["events.audit.view"])[0]?.groups.map((group) => group.id)).toEqual(["activity"]);
+  });
+
   it("names every tab, group and page, and says a line about each group and page", () => {
     const whole = adminMap([], EVERYTHING);
     const keys = whole.flatMap((tab) => [tab.label, ...tab.groups.flatMap((group) => [group.label, `${group.label}.lead`, ...group.pages.flatMap((page) => [page.label, `${page.label}.short`])])]);
