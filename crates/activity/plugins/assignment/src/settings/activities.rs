@@ -34,13 +34,14 @@
 
 //! The assignment as a type of activity.
 
+use kampus_activity::rows::TookPart;
 use kampus_activity::{
     ActivityKind, ActivitySetting, ActivityTypeDeclaration, CourseModuleHooks, GradeItemDeclaration,
-    PeopleHooks, SummaryDeclaration, ValueKind, feature,
+    PeopleHooks, SummaryDeclaration, TakingPartDeclaration, ValueKind, feature,
 };
 
 use super::files::MAX_MEGABYTES;
-use crate::permissions::SUBMISSIONS_VIEW;
+use crate::permissions::{SUBMISSIONS_VIEW, SUBMIT};
 use crate::service::life::{self, KEPT};
 
 /// What people hand in: files, a text or both.
@@ -99,6 +100,14 @@ const fn date(key: &'static str) -> ActivitySetting {
         kind: ValueKind::Instant,
     }
 }
+
+/// The work that was handed in, and not the one that is still a draft or was given back.
+const HANDED_IN: TookPart = TookPart {
+    table: "submission",
+    account: "account_id",
+    at: "handed_in_at",
+    only: Some(("state", "submitted")),
+};
 
 /// The type this plugin adds.
 pub const ACTIVITY_TYPES: &[ActivityTypeDeclaration] = &[ActivityTypeDeclaration {
@@ -185,6 +194,11 @@ pub const ACTIVITY_TYPES: &[ActivityTypeDeclaration] = &[ActivityTypeDeclaration
     summarise: Some(SummaryDeclaration {
         review: SUBMISSIONS_VIEW,
         read: crate::service::summary::read,
+    }),
+    taking_part: Some(TakingPartDeclaration {
+        review: SUBMISSIONS_VIEW,
+        take_part: SUBMIT,
+        read: |ask| Box::pin(KEPT.took_part(&HANDED_IN, ask)),
     }),
     ..ActivityTypeDeclaration::EMPTY
 }];
