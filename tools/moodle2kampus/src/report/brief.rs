@@ -222,6 +222,11 @@ fn developer(analysis: &Analysis, model: &Model, written: &Written, estimate: &E
             "pieces of what the plugin does, to write",
         ),
         count(
+            estimate.functions_written.min(estimate.functions),
+            "piece already written, to read against what the plugin did",
+            "pieces already written, to read against what the plugin did",
+        ),
+        count(
             part(super::estimate::PAGES),
             "page or script, to make again as a screen of Kampus",
             "pages and scripts, to make again as screens of Kampus",

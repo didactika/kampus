@@ -666,6 +666,7 @@
         "fails": true,
         "errors": [
           "`not_found` for an unknown course",
+          "`permission_denied` for who is not let into the course",
           "`permission_denied` without the permission `view`"
         ]
       }
@@ -698,6 +699,7 @@
           "`conflict` (`local_loans.notenrolled`) when the plugin refuses it",
           "`not_found` (`local_loans.item_missing`) when it is not there",
           "`not_found` for an unknown course",
+          "`permission_denied` for who is not let into the course",
           "`permission_denied` without the permission `manage`",
           "`unauthenticated` for somebody who is not signed in"
         ]

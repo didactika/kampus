@@ -56,7 +56,7 @@ class lend extends external_api {
         $context = \context_course::instance($item->courseid);
         self::validate_context($context);
         require_capability('local/loans:manage', $context);
-        if (!is_enrolled($context, $params['userid'])) {
+        if (!is_enrolled($context, $params['userid'], '', true)) {
             throw new \moodle_exception('notenrolled', 'local_loans');
         }
         $id = $DB->insert_record('local_loans_loan', (object) [

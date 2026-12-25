@@ -25,6 +25,7 @@ Converted on 2026-12-24 from `local_loans` 1.2.0 (2026050102) as a native plugin
 ### What a developer has to do
 
 - 8 pieces of what the plugin does, to write
+- 14 pieces already written, to read against what the plugin did
 - 2 pages and scripts, to make again as screens of Kampus
 - 1 file of tests, to write again
 - 4 things to do, listed below
@@ -65,6 +66,8 @@ Converted on 2026-12-24 from `local_loans` 1.2.0 (2026050102) as a native plugin
 | `callback:extend_navigation_course` | `a menu or a tab of the client` | manual | `lib.php:23` |  |
 
 ## Functions
+
+A written function is a draft: the converter had a rule for each step, and nobody checked it. Read each one against the one of the plugin before people use it; its documentation says where that is.
 
 | It was | It is | State |
 | --- | --- | --- |

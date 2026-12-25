@@ -48,18 +48,20 @@ pub(super) fn broken(output: &str) -> BTreeSet<String> {
         .collect()
 }
 
-/// How many places the linter tells of in each plugin.
-pub(super) fn findings(output: &str) -> BTreeMap<String, usize> {
-    let mut places: BTreeSet<&str> = BTreeSet::new();
-    let mut found = BTreeMap::new();
+/// What the compiler or the linter tells of each plugin: each place once.
+pub(super) fn places(output: &str) -> BTreeMap<String, Vec<String>> {
+    let mut found: BTreeMap<String, Vec<String>> = BTreeMap::new();
     for line in output.lines() {
         let line = line.trim_start_matches("./");
         let Some(rest) = line.strip_prefix(PLUGINS).and_then(|rest| rest.strip_prefix('/')) else {
             continue;
         };
         let tells = [": warning", ": error"].iter().any(|level| rest.contains(level));
-        if let (true, Some((plugin, _)), true) = (tells, rest.split_once('/'), places.insert(line)) {
-            *found.entry(plugin.to_owned()).or_default() += 1;
+        if let (true, Some((plugin, place))) = (tells, rest.split_once('/')) {
+            let told = found.entry(plugin.to_owned()).or_default();
+            if !told.iter().any(|t| t == place) {
+                told.push(place.to_owned());
+            }
         }
     }
     found
@@ -72,4 +74,22 @@ pub(super) fn tests(output: &str) -> BTreeMap<String, bool> {
         .filter_map(|line| line.strip_prefix("test ")?.split_once(" ... "))
         .map(|(name, end)| (name.to_owned(), end.starts_with("ok")))
         .collect()
+}
+
+/// What the tests of each plugin say when they do not pass.
+pub(super) fn failures(output: &str) -> BTreeMap<String, Vec<String>> {
+    let mut found: BTreeMap<String, Vec<String>> = BTreeMap::new();
+    let mut of = None;
+    for line in output.lines() {
+        if let Some(rest) = line.strip_prefix("---- ") {
+            of = rest.split_once("::").map(|(plugin, _)| plugin);
+        } else if line == "failures:" {
+            of = None;
+        } else if let Some(plugin) = of
+            && !line.is_empty()
+        {
+            found.entry(plugin.to_owned()).or_default().push(line.to_owned());
+        }
+    }
+    found
 }

@@ -67,6 +67,10 @@ fn stage(folder: &Path) -> Task {
     let support = kampus.join("tools/moodle2kampus/tests/converted/tests/support");
     fs::create_dir_all(&support).unwrap();
     fs::write(support.join("installs.rs"), "").unwrap();
+    let needs = "[package]\nname = \"tests\"\n\n[dev-dependencies]\nkampus-db.workspace = true\n\
+                 kampus-files = { path = \"../../../../crates/files\" }\n\
+                 kampus-one = { path = \"../expected/native/one\" }\n\n[lints]\nworkspace = true\n";
+    fs::write(support.join("../../Cargo.toml"), needs).unwrap();
     fs::write(kampus.join("Cargo.lock"), "").unwrap();
     let manifest = "[workspace]\nmembers = [\"crates/*\"]\n[workspace.dependencies]\nkampus-db = { path = \"crates/db\" }\n";
     fs::write(kampus.join("Cargo.toml"), manifest).unwrap();
@@ -77,14 +81,22 @@ fn stage(folder: &Path) -> Task {
         size: 10,
         limit: Duration::from_secs(20),
         commands: Commands {
-            build: "echo 'error: could not compile `kampus-local-two` (lib) due to 1 previous error'; exit 1"
+            build: "echo 'error: could not compile `kampus-local-two` (lib) due to 1 previous error'; \
+                    echo 'plugins/local_two/src/lib.rs:4:1: error: something is missing'; exit 1"
                 .to_owned(),
             lint: "echo 'plugins/local_one/src/lib.rs:1:1: warning: something'".to_owned(),
-            install: "cp Cargo.toml campus/tests/suite/main.rs ../..; cat <<'E'
+            install: "cp Cargo.toml campus/tests/suite/main.rs ../..; cp campus/Cargo.toml ../../campus.toml; cat <<'E'
 test local_one::keeps_the_rules_of_its_type ... ok
 test local_one::installs_and_leaves_nothing_behind ... ok
 test local_three::keeps_the_rules_of_its_type ... ok
 test local_three::installs_and_leaves_nothing_behind ... FAILED
+failures:
+
+---- local_three::installs_and_leaves_nothing_behind stdout ----
+its tables are still there
+
+failures:
+    local_three::installs_and_leaves_nothing_behind
 E"
             .to_owned(),
         },
@@ -109,13 +121,27 @@ fn it_is_known_of_each_plugin_how_far_it_goes() {
     let one = of("local/one");
     assert!(one.builds && one.keeps && one.installs, "{one:?}");
     assert_eq!((one.findings, one.written), (1, 1));
+    assert_eq!(one.said, ["src/lib.rs:1:1: warning: something"]);
     let three = of("local/one/part/three");
     assert!(three.builds && three.keeps && !three.installs, "{three:?}");
-    assert!(!of("two").builds && !of("two").installs);
+    assert_eq!(three.said, ["its tables are still there"]);
+    let two = of("two");
+    assert!(!two.builds && !two.installs);
+    assert_eq!(two.said, ["src/lib.rs:4:1: error: something is missing"]);
     let read = |name: &str| fs::read_to_string(folder.path().join(name)).unwrap();
     let manifest = read("Cargo.toml");
     assert!(manifest.contains(r#"members = ["plugins/local_one", "plugins/local_three", "campus"]"#));
     assert!(manifest.contains("/kampus/crates/db\""), "{manifest}");
+    let campus = read("campus.toml");
+    for needed in [
+        "kampus-db.workspace = true\n",
+        "/kampus/crates/files\" }\n",
+        "/kampus/crates/widget\" }\n",
+        "kampus-local-one = { path = \"../plugins/local_one\" }\n",
+    ] {
+        assert!(campus.contains(needed), "{needed} in {campus}");
+    }
+    assert!(!campus.contains("/expected/") && !campus.contains("[lints]"));
     assert!(read("main.rs").contains("mod local_one;\nmod local_three;\n"));
     task.commands = Commands {
         build: "exit 1".to_owned(),
