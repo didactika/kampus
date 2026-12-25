@@ -57,6 +57,7 @@ pub const MODULES: &[&kampus_module::Module] = &[
     &kampus_activity_assignment::MODULE,
     &kampus_activity_choice::MODULE,
     &kampus_activity_folder::MODULE,
+    &kampus_activity_forum::MODULE,
     &kampus_activity_label::MODULE,
     &kampus_activity_link::MODULE,
     &kampus_outline_sections::MODULE,
