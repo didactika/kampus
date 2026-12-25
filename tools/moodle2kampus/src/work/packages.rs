@@ -36,7 +36,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use super::around::{self, Inside};
+use super::around::{self, Code, Inside};
 use super::offered::{Offered, words};
 use super::{
     Declared, Equivalent, FORMAT, Field, Helper, Line, Named, Original, Package, Testing, Touched, Wanted,
@@ -96,6 +96,8 @@ const SITE: &str = "tests/integration/main.rs";
 struct Material<'m> {
     /// The plugin as it was.
     parsed: &'m Parsed,
+    /// Its code.
+    code: Code<'m>,
     /// What it used.
     analysis: &'m Analysis,
     /// What it is.
@@ -104,7 +106,11 @@ struct Material<'m> {
     plugin: &'m Files,
     /// The views that go beside it.
     beside: &'m Files,
-    /// Its functions with their text, by file and line.
+    /// The functions of its service with their text of now.
+    service: Vec<(&'m Piece, &'m str)>,
+    /// What it asks Kampus for.
+    asks: Vec<Helper>,
+    /// The functions it had with their text, by file and line.
     functions: BTreeMap<(&'m str, usize), Original>,
     /// What Kampus offers.
     offered: Offered,
@@ -124,13 +130,22 @@ pub(crate) fn packages(
     written: &Written,
     kampus: &str,
 ) -> Result<Files> {
+    let code = Code::read(parsed);
+    let functions = functions(parsed, &code);
+    let service = model.pieces.iter().filter_map(|piece| {
+        let text = written.plugin.get(&format!("src/service/{}.rs", piece.module))?;
+        Some((piece, &text[place::of(text, &piece.name)?]))
+    });
     let material = Material {
         parsed,
+        code,
+        service: service.collect(),
+        asks: asks(&written.plugin),
         analysis,
         model,
         plugin: &written.plugin,
         beside: &written.beside,
-        functions: functions(parsed),
+        functions,
         offered: Offered::load()?,
         kampus,
     };
@@ -149,10 +164,10 @@ pub(crate) fn packages(
 }
 
 /// The functions and the methods of a plugin with their text, by file and line.
-fn functions(parsed: &Parsed) -> BTreeMap<(&str, usize), Original> {
+fn functions<'p>(parsed: &'p Parsed, code: &Code<'_>) -> BTreeMap<(&'p str, usize), Original> {
     let mut found = BTreeMap::new();
     for (path, file) in &parsed.php {
-        let text = parsed.source.text(path).unwrap_or_default();
+        let text = code.text(path);
         let mut keep = |function: &Function, name: String| {
             let original = Original {
                 name,
@@ -181,6 +196,7 @@ fn functions(parsed: &Parsed) -> BTreeMap<(&str, usize), Original> {
 fn package(material: &Material<'_>, piece: &Piece) -> Option<Package> {
     let Material {
         parsed,
+        code,
         analysis,
         model,
         plugin,
@@ -194,17 +210,16 @@ fn package(material: &Material<'_>, piece: &Piece) -> Option<Package> {
     let source = functions.get(&(piece.file.as_str(), piece.line))?.clone();
     let logic = &piece.logic;
     let inside = Inside::find(parsed, &piece.file, piece.line)?;
-    let text = parsed.source.text(&piece.file).unwrap_or_default();
-    let tables = tables(model, &source.text, &text);
+    let tables = tables(model, &source.text, code.text(&piece.file));
     let equivalences = equivalences(analysis, &source, offered);
-    let helpers = helpers(model, plugin, piece, &source.text, offered);
+    let helpers = helpers(material, piece, &source.text);
     let named = signatures(&signature, &helpers, &equivalences);
     let mut declarations = declarations(material, &tables, named);
     declarations.extend(callers_now(material, piece));
     let is_converted =
         |file: &str, line: usize| model.pieces.iter().any(|p| p.file == file && p.line == line);
-    let mut relies_on = around::relied_on(parsed, inside);
-    relies_on.extend(around::left_out(parsed, inside, is_converted));
+    let mut relies_on = around::relied_on(code, inside);
+    relies_on.extend(around::left_out(code, inside, is_converted));
     let mut renamed = around::renamed(model, inside, &source.text, &relies_on);
     for view in renamed.iter_mut().filter(|n| n.kind == "view") {
         declarations.extend(drawn(material, view));
@@ -231,7 +246,7 @@ fn package(material: &Material<'_>, piece: &Piece) -> Option<Package> {
             stops: logic.why.clone(),
             left: logic.left.clone(),
         },
-        called_from: around::callers(parsed, inside),
+        called_from: around::callers(code, inside),
         checks: checks(piece, functions),
         names: renamed,
         relies_on,
@@ -505,9 +520,8 @@ fn equivalences(analysis: &Analysis, source: &Original, offered: &Offered) -> Ve
         .collect()
 }
 
-/// What there is to be called: what the plugin asks Kampus for, the functions of its service that the piece called, and what
-/// makes an error.
-fn helpers(model: &Model, plugin: &Files, piece: &Piece, source: &str, offered: &Offered) -> Vec<Helper> {
+/// What the plugin asks Kampus for, which all its functions may call.
+fn asks(plugin: &Files) -> Vec<Helper> {
     let mut found = Vec::new();
     for path in ["src/lib.rs", "src/support/mod.rs"] {
         for (name, about) in described(plugin.get(path).unwrap_or_default()) {
@@ -516,6 +530,19 @@ fn helpers(model: &Model, plugin: &Files, piece: &Piece, source: &str, offered: 
             }
         }
     }
+    found
+}
+
+/// What there is to be called: what the plugin asks Kampus for, the functions of its service that the piece called, and what
+/// makes an error.
+fn helpers(material: &Material<'_>, piece: &Piece, source: &str) -> Vec<Helper> {
+    let Material {
+        model,
+        plugin,
+        offered,
+        ..
+    } = material;
+    let mut found = material.asks.clone();
     for other in called(model, piece, source) {
         let file = format!("src/service/{}.rs", other.module);
         found.extend(helper(plugin, &file, &other.name, other.summary.clone()));
@@ -537,21 +564,15 @@ fn called<'m>(model: &'m Model, piece: &'m Piece, source: &'m str) -> impl Itera
 /// The functions of the service that call a piece now, whole: they change with its signature, and go with it.
 fn callers_now(material: &Material<'_>, piece: &Piece) -> Vec<Declared> {
     let mut found = Vec::new();
-    for other in &material.model.pieces {
-        let from = format!("src/service/{}.rs", other.module);
-        let text = material.plugin.get(&from).unwrap_or_default();
-        let Some(place) = place::of(text, &other.name) else {
-            continue;
-        };
-        let text = &text[place];
+    for (other, text) in &material.service {
         let calls = [".", "::"]
             .iter()
             .any(|by| text.contains(&format!("{by}{}(", piece.name)));
         if calls && (&other.module, &other.name) != (&piece.module, &piece.name) {
             found.push(Declared {
                 name: format!("{}::{}", other.module, other.name),
-                from,
-                text: text.to_owned(),
+                from: format!("src/service/{}.rs", other.module),
+                text: (*text).to_owned(),
             });
         }
     }

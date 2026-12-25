@@ -35,7 +35,7 @@
 //! What is around a function of the plugin, which whoever writes it would have to look for: the constants and the
 //! properties it uses, who calls it, and the names of now of the texts, permissions, settings, events and views it names.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use super::offered::words;
 use super::{Named, Original};
@@ -81,6 +81,91 @@ impl<'p> Inside<'p> {
                 .find_map(|class| of(Some(class), &class.methods))
         })
     }
+}
+
+/// A call of some code of the plugin.
+#[derive(Debug)]
+struct Asked<'p> {
+    /// Its file.
+    path: &'p str,
+    /// Its line.
+    line: usize,
+    /// The function it is in, or the file.
+    from: String,
+}
+
+/// The code of a plugin, read once for all its packages.
+#[derive(Debug)]
+pub(super) struct Code<'p> {
+    /// Its files as they were read.
+    parsed: &'p Parsed,
+    /// The text of each file.
+    texts: BTreeMap<&'p str, String>,
+    /// The calls of what is not a test, by the name in lower case and whether it is a method.
+    calls: BTreeMap<(String, bool), Vec<Asked<'p>>>,
+    /// The files that give a value to each constant outside a class.
+    constants: BTreeMap<String, Vec<&'p str>>,
+}
+
+impl<'p> Code<'p> {
+    /// Reads the code of a plugin.
+    pub(super) fn read(parsed: &'p Parsed) -> Self {
+        let text = |path: &'p String| (path.as_str(), parsed.source.text(path).unwrap_or_default());
+        let texts: BTreeMap<&str, String> = parsed.php.keys().map(text).collect();
+        let mut constants: BTreeMap<String, Vec<&str>> = BTreeMap::new();
+        for (path, text) in &texts {
+            for name in text.lines().filter_map(|line| given(line.trim_start())) {
+                let files = constants.entry(name.to_owned()).or_default();
+                if files.last() != Some(path) {
+                    files.push(path);
+                }
+            }
+        }
+        Self {
+            parsed,
+            texts,
+            calls: every_call(parsed),
+            constants,
+        }
+    }
+
+    /// The text of a file; empty when it is not one.
+    pub(super) fn text(&self, path: &str) -> &str {
+        self.texts.get(path).map_or("", String::as_str)
+    }
+}
+
+/// The calls of the code of a plugin, without its tests.
+fn every_call(parsed: &Parsed) -> BTreeMap<(String, bool), Vec<Asked<'_>>> {
+    let mut found: BTreeMap<(String, bool), Vec<Asked<'_>>> = BTreeMap::new();
+    for (path, file) in &parsed.php {
+        if path.starts_with("tests/") || path.contains("/tests/") {
+            continue;
+        }
+        let mut look = |block: &Block, from: &str| {
+            expressions(block, &mut |e| {
+                if let Some((name, is_method)) = call(e) {
+                    let calls = found.entry((name.to_ascii_lowercase(), is_method)).or_default();
+                    calls.push(Asked {
+                        path,
+                        line: e.span.line,
+                        from: from.to_owned(),
+                    });
+                }
+            });
+        };
+        look(&file.statements, path);
+        for function in &file.functions {
+            look(function.body.as_ref().unwrap_or(&Block::new()), &function.name);
+        }
+        for class in &file.classes {
+            for method in &class.methods {
+                let name = format!("{}::{}", class.full_name, method.name);
+                look(method.body.as_ref().unwrap_or(&Block::new()), &name);
+            }
+        }
+    }
+    found
 }
 
 /// The last part of the name of a class.
@@ -130,7 +215,7 @@ fn names(line: &str, name: &str) -> bool {
 }
 
 /// What a constant or a property is, in the class that declares it.
-fn member(parsed: &Parsed, places: &[(&str, &ClassDecl)], name: &str, is_constant: bool) -> Option<Original> {
+fn member(code: &Code<'_>, places: &[(&str, &ClassDecl)], name: &str, is_constant: bool) -> Option<Original> {
     let (path, class) = places.iter().find(|(_, class)| {
         if is_constant {
             class.constants.iter().any(|c| c.name == name)
@@ -143,8 +228,7 @@ fn member(parsed: &Parsed, places: &[(&str, &ClassDecl)], name: &str, is_constan
     } else {
         format!("${name}")
     };
-    let text = parsed.source.text(path)?;
-    let (line, text) = declared(&text, class.span.line.saturating_sub(1), |line| {
+    let (line, text) = declared(code.text(path), class.span.line.saturating_sub(1), |line| {
         names(line, &written) && line.contains("const ") == is_constant
     })?;
     Some(Original {
@@ -155,20 +239,22 @@ fn member(parsed: &Parsed, places: &[(&str, &ClassDecl)], name: &str, is_constan
     })
 }
 
+/// The constant a line gives a value to.
+fn given(line: &str) -> Option<&str> {
+    if let Some(rest) = line.strip_prefix("define(") {
+        return words(rest).next();
+    }
+    let before = line.strip_prefix("const ")?.split(['=', ';']).next()?;
+    before.split_whitespace().next_back()
+}
+
 /// The constant a file of the plugin gives a value to outside a class.
-fn defined(parsed: &Parsed, name: &str) -> Option<Original> {
-    parsed.php.iter().find_map(|(path, _)| {
-        let text = parsed.source.text(path)?;
-        let (line, text) = declared(&text, 0, |line| {
-            let given = line
-                .strip_prefix("define(")
-                .map(|rest| rest.trim_start_matches(['\'', '"']));
-            given.is_some_and(|rest| words(rest).next() == Some(name))
-                || line.starts_with("const ") && names(line, name)
-        })?;
+fn defined(code: &Code<'_>, name: &str) -> Option<Original> {
+    code.constants.get(name)?.iter().find_map(|path| {
+        let (line, text) = declared(code.text(path), 0, |line| given(line) == Some(name))?;
         Some(Original {
             name: name.to_owned(),
-            file: path.clone(),
+            file: (*path).to_owned(),
             line,
             text,
         })
@@ -176,30 +262,31 @@ fn defined(parsed: &Parsed, name: &str) -> Option<Original> {
 }
 
 /// The constants, the properties and the constructor a function relies on.
-pub(super) fn relied_on(parsed: &Parsed, inside: Inside<'_>) -> Vec<Original> {
+pub(super) fn relied_on(code: &Code<'_>, inside: Inside<'_>) -> Vec<Original> {
+    let parsed = code.parsed;
     let own = above(parsed, inside.class);
     let mut found: Vec<Original> = Vec::new();
     let block = inside.function.body.as_ref();
     expressions(block.unwrap_or(&Block::new()), &mut |e| {
         let one = match &e.kind {
             ExprKind::ClassConst(of, name) => match of.to_ascii_lowercase().as_str() {
-                "self" | "static" | "parent" => member(parsed, &own, name, true),
+                "self" | "static" | "parent" => member(code, &own, name, true),
                 _ => {
                     let class = classes(parsed).find(|(_, c)| c.full_name == *of || c.name == *of);
-                    member(parsed, &above(parsed, class.map(|(_, c)| c)), name, true)
+                    member(code, &above(parsed, class.map(|(_, c)| c)), name, true)
                 }
             },
-            ExprKind::Const(name) => defined(parsed, short(name)),
+            ExprKind::Const(name) => defined(code, short(name)),
             ExprKind::Property(object, name) if matches!(&object.kind, ExprKind::Var(this) if this == "this") => {
-                member(parsed, &own, name, false)
+                member(code, &own, name, false)
             }
-            ExprKind::StaticProperty(_, name) => member(parsed, &own, name, false),
+            ExprKind::StaticProperty(_, name) => member(code, &own, name, false),
             _ => None,
         };
         found.extend(one);
     });
     if let (true, Some((path, class, made))) = (keeps(inside.function), constructor(&own)) {
-        let text = parsed.source.text(path).unwrap_or_default();
+        let text = code.text(path);
         let text = text.get(made.span.start..made.span.end).unwrap_or_default();
         if made.span != inside.function.span && text.lines().count() <= LONGEST {
             found.push(Original {
@@ -215,67 +302,42 @@ pub(super) fn relied_on(parsed: &Parsed, inside: Inside<'_>) -> Vec<Original> {
     found
 }
 
-/// Whether an expression calls a function, by its name: which object it is asked of is not known.
-fn calls(e: &Expr, name: &str, is_method: bool) -> bool {
+/// The name of what an expression calls, and whether it is a method: which object it is asked of is not known.
+fn call(e: &Expr) -> Option<(&str, bool)> {
     match &e.kind {
-        ExprKind::Call(called, _) => !is_method && short(called).eq_ignore_ascii_case(name),
-        ExprKind::MethodCall(_, called, _) | ExprKind::StaticCall(_, called, _) => {
-            is_method && called.eq_ignore_ascii_case(name)
-        }
-        _ => false,
+        ExprKind::Call(name, _) => Some((short(name), false)),
+        ExprKind::MethodCall(_, name, _) | ExprKind::StaticCall(_, name, _) => Some((name, true)),
+        _ => None,
     }
 }
 
 /// The places of the plugin that call a function, with the statement around each call; its tests are not among them.
-pub(super) fn callers(parsed: &Parsed, inside: Inside<'_>) -> Vec<Original> {
-    let mut found = Vec::new();
-    for (path, file) in &parsed.php {
-        if path.starts_with("tests/") || path.contains("/tests/") {
-            continue;
-        }
-        let text = parsed.source.text(path).unwrap_or_default();
-        let lines: Vec<&str> = text.lines().collect();
-        let mut look = |block: &Block, name: String| {
-            expressions(block, &mut |e| {
-                if !calls(e, &inside.function.name, inside.class.is_some()) {
-                    return;
-                }
-                let line = e.span.line;
-                let around = line.saturating_sub(3)..(line + 3).min(lines.len());
-                found.push(Original {
-                    name: name.clone(),
-                    file: path.clone(),
-                    line,
-                    text: lines.get(around).unwrap_or_default().join("\n"),
-                });
-            });
-        };
-        look(&file.statements, path.clone());
-        for function in &file.functions {
-            look(
-                function.body.as_ref().unwrap_or(&Block::new()),
-                function.name.clone(),
-            );
-        }
-        for class in &file.classes {
-            for method in &class.methods {
-                let name = format!("{}::{}", class.full_name, method.name);
-                look(method.body.as_ref().unwrap_or(&Block::new()), name);
-            }
-        }
-    }
-    found.sort_by(|a: &Original, b| (&a.file, a.line).cmp(&(&b.file, b.line)));
-    found.dedup_by(|a, b| (&a.file, a.line) == (&b.file, b.line));
-    found.truncate(PLACES);
-    found
+pub(super) fn callers(code: &Code<'_>, inside: Inside<'_>) -> Vec<Original> {
+    let named = (inside.function.name.to_ascii_lowercase(), inside.class.is_some());
+    let mut places: Vec<&Asked<'_>> = code.calls.get(&named).into_iter().flatten().collect();
+    places.sort_by_key(|one| (one.path, one.line));
+    places.dedup_by_key(|one| (one.path, one.line));
+    let around = |one: &Asked<'_>| {
+        let from = one.line.saturating_sub(3);
+        let lines = code.text(one.path).lines().skip(from);
+        lines.take(one.line + 3 - from).collect::<Vec<_>>().join("\n")
+    };
+    let found = places.into_iter().take(PLACES).map(|one| Original {
+        name: one.from.clone(),
+        file: one.path.to_owned(),
+        line: one.line,
+        text: around(one),
+    });
+    found.collect()
 }
 
 /// The functions of the plugin a function calls that were not converted, by what tells whether one was.
 pub(super) fn left_out(
-    parsed: &Parsed,
+    code: &Code<'_>,
     inside: Inside<'_>,
     is_converted: impl Fn(&str, usize) -> bool,
 ) -> Vec<Original> {
+    let parsed = code.parsed;
     let mut found: Vec<Original> = Vec::new();
     let mut named = asked(inside.function);
     if keeps(inside.function) {
@@ -288,15 +350,15 @@ pub(super) fn left_out(
             let is_named = named.iter().any(|(name, method)| {
                 *method == class.is_some() && name.eq_ignore_ascii_case(&function.name)
             });
-            let code = parsed.source.text(path).unwrap_or_default();
-            let code = code
+            let text = code.text(path);
+            let text = text
                 .get(function.span.start..function.span.end)
                 .unwrap_or_default();
             let is_there = |one: &Original| one.file == *path && one.line == function.span.line;
             if !is_named
                 || path.starts_with("tests/")
                 || std::ptr::eq(function, inside.function)
-                || code.lines().count() > LONGEST
+                || text.lines().count() > LONGEST
                 || is_converted(path, function.span.line)
                 || found.iter().any(is_there)
             {
@@ -310,7 +372,7 @@ pub(super) fn left_out(
                 ),
                 file: path.to_owned(),
                 line: function.span.line,
-                text: code.to_owned(),
+                text: text.to_owned(),
             });
         }
         named = next;
@@ -357,13 +419,7 @@ fn asked(function: &Function) -> Vec<(&str, bool)> {
     let Some(body) = &function.body else {
         return named;
     };
-    expressions(body, &mut |e| match &e.kind {
-        ExprKind::Call(name, _) => named.push((short(name), false)),
-        ExprKind::MethodCall(_, name, _) | ExprKind::StaticCall(_, name, _) => {
-            named.push((name.as_str(), true));
-        }
-        _ => {}
-    });
+    expressions(body, &mut |e| named.extend(call(e)));
     named
 }
 

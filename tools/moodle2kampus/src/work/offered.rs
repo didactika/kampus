@@ -107,6 +107,11 @@ pub(super) fn words(text: &str) -> impl Iterator<Item = &str> {
         .filter(|word| !word.is_empty())
 }
 
+/// Whether a word may be the name of a type.
+fn is_type(word: &str) -> bool {
+    word.starts_with(|c: char| c.is_ascii_uppercase())
+}
+
 /// A function, as a package tells it.
 fn told(call: &Call) -> Helper {
     let place = if call.kind.is_empty() {
@@ -207,14 +212,17 @@ impl Offered {
     pub(super) fn types(&self, code: &[(String, String)]) -> Vec<Declared> {
         let mut found: Vec<Declared> = Vec::new();
         let mut seen = BTreeSet::new();
+        let mut asked = BTreeSet::new();
         let mut wanted: VecDeque<(String, String, bool)> = code
             .iter()
             .flat_map(|(of, text)| text.lines().map(move |line| (of, line)))
             .filter(|(_, line)| !line.trim_start().starts_with("//"))
-            .flat_map(|(of, line)| words(line).map(|word| (of.clone(), word.to_owned(), true)))
+            .flat_map(|(of, line)| words(line).map(move |word| (of, word)))
+            .filter(|&(of, word)| is_type(word) && asked.insert((of, word)))
+            .map(|(of, word)| (of.clone(), word.to_owned(), true))
             .collect();
         while let Some((of, word, is_named)) = wanted.pop_front() {
-            if found.len() == TYPES || !word.starts_with(|c: char| c.is_ascii_uppercase()) {
+            if found.len() == TYPES {
                 continue;
             }
             let Some(one) = self.named(&word, &of) else {
@@ -227,6 +235,7 @@ impl Offered {
             wanted.extend(
                 fields
                     .flat_map(words)
+                    .filter(|word| is_type(word))
                     .map(|word| (one.of.clone(), word.to_owned(), false)),
             );
             let is_told = |c: &Call| code.iter().any(|(_, text)| text.ends_with(&c.signature));
