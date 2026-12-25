@@ -58,7 +58,7 @@ Modules call **down** the ranking through service APIs, and learn about things *
 | 5 Learning | `kampus-progress` | Activity and course progress | activities, records, users, enrol |
 | 6 Services | `kampus-notify` | Notifications and messaging through channels | users, settings, courses, enrol, customise, tasks, mail, push |
 | 6 Services | `kampus-calendar` | Calendar of campus, course, group and user events | courses, activities |
-| 6 Services | `kampus-reports` | Reports: those the modules declare, listed for whoever may read them, and the files they are taken to (DEC-122) | access, settings, identity, files, customise, users, courses, activities, tasks |
+| 6 Services | `kampus-reports` | Reports: those the modules declare, listed for whoever may read them, and the files they are taken to (DEC-122) | access, settings, identity, files, customise, users, courses, activities, notify, tasks |
 | 6 Services | `kampus-privacy` | Data export, deletion and retention requests; every module contributes its own data handler through `Module`, so privacy never depends on the modules it serves | identity, tasks |
 | 7 Edge | `kampus-api` | HTTP API: REST routes, OpenAPI document, tokens and scopes, webhooks, problem details | the service APIs of every module |
 | 7 Edge | `kampus-plugins` | Installable plugins in a campus: packages, signatures, grants, their life and what the interfaces of the host answer (DEC-067, DEC-096) | plugin-host, the service APIs it exposes to plugins |

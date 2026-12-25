@@ -40,6 +40,7 @@ rectangle "Kampus" {
   package "reports" {
     usecase "Read a report" as UC_readReport
     usecase "Take a report to a file" as UC_exportReport
+    usecase "Write to the people of a report" as UC_writeToReport
   }
 }
 
@@ -60,5 +61,6 @@ A_Manager --> UC_defineCustomField
 A_Manager --> UC_switchFeature
 A_Manager --> UC_readReport
 A_Manager --> UC_exportReport
+A_Manager --> UC_writeToReport
 
 @enduml

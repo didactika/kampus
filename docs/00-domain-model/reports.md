@@ -7,7 +7,7 @@ sourceOfTruth: model
 
 # Reports
 
-Module `kampus-reports` (level 6, [architecture](../03-design/architecture.md#modules)). A **report** is a list of what happened, or of where people stand, in a campus or in a course. Each one is declared by the module that owns its data, with what it needs, what it may be narrowed by and its columns; this module lists them for whoever may read them, reads them a page at a time and takes them to a file. Requirements RF-082 and RF-083; decision DEC-122.
+Module `kampus-reports` (level 6, [architecture](../03-design/architecture.md#modules)). A **report** is a list of what happened, or of where people stand, in a campus or in a course. Each one is declared by the module that owns its data, with what it needs, what it may be narrowed by and its columns; this module lists them for whoever may read them, reads them a page at a time and takes them to a file. Requirements RF-082 to RF-084; decisions DEC-122 and DEC-123.
 
 ![Reports domain model](./reports.svg)
 
@@ -43,12 +43,14 @@ Module `kampus-reports` (level 6, [architecture](../03-design/architecture.md#mo
 | RN-329 | Each type of activity says who **took part** in it: in an assignment, whoever handed it in. Of a type that does not say, a report tells who opened it, and names it so: opening an activity is never told as taking part. Who opened it is told only to whoever holds `activities.visits.view`. |
 | RN-330 | Taking a report to a file needs `reports.export` besides the permission of the report. The file is written in the background with what the person may read **when it is written**, in their language and with the hours of the campus; one that cannot be written says why and stops no other. Only whoever asked reads it, while they may still read the report, and it goes after a week. A person has five files waiting at most, and a file 500,000 rows. |
 | RN-331 | The days and the months of a report are those of the time zone of the campus (RN-325). In a report by months a month in which nothing happened is told too, and what was made and deleted since still counts. |
+| RN-332 | Whoever holds `notify.message.many` in the place writes to the people of a report of people. The server reads the report again, so the message goes to whoever is in it when it is sent and to nobody the writer may not be told of. Each receives it in their own conversation with the writer, by the rules of messages (RN-153); those it cannot reach are counted and not named. **Neither the message nor its notification says which report it comes from, nor who else received it.** |
+| RN-333 | One message goes to 500 people at most, and a person sends 1,000 messages within an hour at most when they write to many. |
 
 ## Contracts
 
 | Kind | Items |
 | --- | --- |
-| Service API | `offered`, `read`, `request_export`, `exports` |
+| Service API | `offered`, `read`, `request_export`, `exports`, `write_to` |
 | Contributed by every module | `Module.reports`: code, place, permission, filters, columns and how a page is read ([how to write one](../03-design/module-layout.md#reports)) |
 | Contributed by a type of activity | `taking_part`: who took part in a course module ([the contract of an activity](../03-design/plugins/activity.md#who-took-part)) |
 | Permissions | `reports.export` |
