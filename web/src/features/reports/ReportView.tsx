@@ -86,8 +86,8 @@ export function ReportView({ scope, course, accounts, back, report, exports, wri
 
   const dates = filterOf(report, "period") ? (
     <>
-      <TextField label={t("reports.from")} type="date" value={asked.from} onChange={(event) => ask({ from: event.target.value })} />
-      <TextField label={t("reports.to")} type="date" value={asked.to} onChange={(event) => ask({ to: event.target.value })} />
+      <TextField label={t("reports.from")} type="date" width="short" value={asked.from} onChange={(event) => ask({ from: event.target.value })} />
+      <TextField label={t("reports.to")} type="date" width="short" value={asked.to} onChange={(event) => ask({ to: event.target.value })} />
     </>
   ) : undefined;
   const view = (
