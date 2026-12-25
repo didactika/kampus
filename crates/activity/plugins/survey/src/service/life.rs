@@ -34,11 +34,9 @@
 
 //! What goes with the course module of a survey: its questions, and what people answered when it goes with them.
 
-use std::collections::HashMap;
-
 use kampus_activity::rows::{Follows, Holds, Instance, KeptColumn, KeptRows, KeptTable, TookPart};
-use kampus_activity::{ActivityFuture, Identities, ModuleChange, ModuleImport, ModuleReset, TakingPartAsk};
-use kampus_common::{Error, FieldError, Result, Timestamp};
+use kampus_activity::{ActivityFuture, Identities, ModuleChange, ModuleImport, ModuleReset, TakingPartAsk, WhoTookPart};
+use kampus_common::{Error, FieldError, Result};
 use kampus_db::Database;
 use serde_json::Value;
 use uuid::Uuid;
@@ -130,7 +128,7 @@ const ANSWERED: TookPart = TookPart {
 };
 
 /// Who answered a survey with names, and when; nothing of an anonymous one, which only says how many they are.
-pub(crate) fn took_part(ask: TakingPartAsk<'_>) -> ActivityFuture<'_, Option<HashMap<Uuid, Timestamp>>> {
+pub(crate) fn took_part(ask: TakingPartAsk<'_>) -> ActivityFuture<'_, Option<WhoTookPart>> {
     Box::pin(async move {
         let db = ask.services.service::<Database>()?;
         let named: Option<bool> = sqlx::query_scalar(sql(format!(

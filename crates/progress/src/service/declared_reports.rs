@@ -44,7 +44,7 @@ use kampus_activity::people::{Asked, Expected, Roster};
 use kampus_common::{Error, Result, Timestamp};
 use kampus_courses::{CourseId, GroupId};
 use kampus_module::{
-    ReportAsk, ReportCell, ReportFuture, ReportPage, ServiceContext, TakingPartAsk, TakingPartDeclaration,
+    ReportAsk, ReportCell, ReportFuture, ReportPage, ServiceContext, TakingPartAsk, TakingPartDeclaration, WhoTookPart,
 };
 use uuid::Uuid;
 
@@ -172,7 +172,7 @@ impl Progress {
         type_code: &str,
         module: ModuleId,
         services: &ServiceContext,
-    ) -> Result<Option<(TakingPartDeclaration, HashMap<Uuid, Timestamp>)>> {
+    ) -> Result<Option<(TakingPartDeclaration, WhoTookPart)>> {
         let declared = self.activities.type_declaration(type_code);
         let Some(told) = declared.and_then(|declared| declared.taking_part) else {
             return Ok(None);

@@ -34,11 +34,9 @@
 
 //! The rows a plugin keeps, read, written and taken away in the transaction of whoever changes a course module.
 
-use std::collections::HashMap;
-
 use kampus_common::{Error, Result, Timestamp};
 use kampus_db::Database;
-use kampus_module::{ServiceContext, TakingPartAsk};
+use kampus_module::{ServiceContext, TakingPartAsk, WhoTookPart};
 use serde_json::{Map, Value};
 use sqlx::PgConnection;
 use uuid::Uuid;
@@ -94,7 +92,7 @@ impl KeptRows {
         &self,
         which: &TookPart,
         ask: TakingPartAsk<'_>,
-    ) -> Result<Option<HashMap<Uuid, Timestamp>>> {
+    ) -> Result<Option<WhoTookPart>> {
         let table = self
             .table(which.table)
             .ok_or_else(|| Error::internal("activity.table_unknown"))?;
