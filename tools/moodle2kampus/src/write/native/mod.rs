@@ -43,6 +43,8 @@ mod schema;
 mod service;
 mod work;
 
+pub(crate) use root::{depends, requires};
+
 use super::text::doc;
 use super::{Files, Options, Written, notice, web};
 use crate::model::{Model, Note};

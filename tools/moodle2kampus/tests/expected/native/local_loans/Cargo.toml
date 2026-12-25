@@ -46,7 +46,14 @@ time.workspace = true
 uuid.workspace = true
 
 [dev-dependencies]
+http-body-util.workspace = true
+kampus-activities = { path = "../../../../../../crates/activities" }
+kampus-files = { path = "../../../../../../crates/files" }
 kampus-local.workspace = true
+kampus-server = { path = "../../../../../../crates/server" }
+tempfile.workspace = true
+tokio.workspace = true
+tower.workspace = true
 
 [lints]
 workspace = true

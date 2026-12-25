@@ -33,7 +33,19 @@ sqlx.workspace = true
 uuid.workspace = true
 
 [dev-dependencies]
+axum.workspace = true
+http-body-util.workspace = true
+kampus-activities = { path = "../../../../../../crates/activities" }
+kampus-courses = { path = "../../../../../../crates/courses" }
+kampus-events = { path = "../../../../../../crates/events" }
+kampus-files = { path = "../../../../../../crates/files" }
+kampus-identity = { path = "../../../../../../crates/identity" }
 kampus-local.workspace = true
+kampus-server = { path = "../../../../../../crates/server" }
+serde_json.workspace = true
+tempfile.workspace = true
+tokio.workspace = true
+tower.workspace = true
 
 [lints]
 workspace = true
