@@ -37,32 +37,14 @@
 use kampus_access::Access;
 use kampus_common::PLATFORM_VERSION;
 use kampus_db::{ComponentRecord, Upgrader};
-use kampus_events::Events;
 use kampus_module::Module;
-use kampus_notify::Notify;
 use kampus_server::wiring::{components, registry::MODULES};
-use kampus_settings::Settings;
 
 use crate::support::site::site;
 
 /// Installs a plugin with all it declares, and checks that nothing of it stays when it is taken out.
 pub(crate) async fn installs(plugin: &'static Module) {
     let site = site().await.with_plugin(plugin).await;
-    let modules: Vec<&Module> = MODULES.iter().copied().chain([plugin]).collect();
-    let access: Access = site.context.service().unwrap();
-    access.sync_modules(&modules).await.unwrap();
-    Events::new(site.db.clone())
-        .sync_declarations(&modules)
-        .await
-        .unwrap();
-    Settings::new(site.db.clone(), access.clone())
-        .sync_declarations(&modules)
-        .await
-        .unwrap();
-    Notify::new(site.db.clone())
-        .sync_declarations(&modules)
-        .await
-        .unwrap();
     let mut with: Vec<_> = MODULES.iter().map(|m| m.schema()).collect();
     let without = with.clone();
     with.push(plugin.schema());
@@ -91,6 +73,7 @@ pub(crate) async fn installs(plugin: &'static Module) {
         .await
         .unwrap();
     assert!(!left, "its tables are still there");
+    let access: Access = site.context.service().unwrap();
     access.sync_modules(MODULES).await.unwrap();
     site.drop().await;
 }
