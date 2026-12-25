@@ -43,7 +43,6 @@ import Avatar from "@mui/material/Avatar";
 import Box from "@mui/material/Box";
 import Checkbox from "@mui/material/Checkbox";
 import IconButton from "@mui/material/IconButton";
-import InputAdornment from "@mui/material/InputAdornment";
 import ListItemIcon from "@mui/material/ListItemIcon";
 import Menu from "@mui/material/Menu";
 import MenuItem from "@mui/material/MenuItem";
@@ -59,7 +58,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 
-import { Button, ConfirmDialog, Icon, PillSelect, ScrollRegion, SelectionBar, StatusBadge, TextField, useToast } from "@kampus/ui";
+import { Button, ConfirmDialog, Icon, ListToolbar, PillSelect, ScrollRegion, SelectionBar, StatusBadge, TextField, useToast } from "@kampus/ui";
 
 import { browserApi, versioned } from "../../../api/browser";
 import type { Person } from "../../../api/types";
@@ -69,7 +68,7 @@ import { Failure } from "../../shell/Failure";
 import { FormDialog } from "../../shell/FormDialog";
 import { PageHeader } from "../../shell/PageHeader";
 import { useAction } from "../../shell/useAction";
-import { useRead, useSettled } from "../../shell/useRead";
+import { useRead } from "../../shell/useRead";
 import { BulkGrantDialog, type BulkGrant } from "./BulkGrantDialog";
 import { InviteManyDialog } from "./InviteManyDialog";
 import { accountsAddress, EVERYONE, type AccountsAsked } from "./query";
@@ -113,8 +112,7 @@ export function AccountsList({ campus, address: served, first }: AccountsListPro
   /** The pages after the first one, which they follow. */
   const [further, setFurther] = useState<{ readonly of: AccountPage; readonly items: readonly Person[]; readonly next: string | null } | null>(null);
 
-  const q = useSettled(asked.q);
-  const address = accountsAddress(campus, { ...asked, q });
+  const address = accountsAddress(campus, asked);
   const { data, reading, failure, again } = useRead<AccountPage>(address === served && !changed ? null : address);
   const last = useRef(first);
   const answer = address === served && !changed ? first : data;
@@ -128,7 +126,7 @@ export function AccountsList({ campus, address: served, first }: AccountsListPro
 
   const readMore = () =>
     run(async () => {
-      const page = await browserApi<AccountPage>(accountsAddress(campus, { ...asked, q }, next ?? undefined));
+      const page = await browserApi<AccountPage>(accountsAddress(campus, asked, next ?? undefined));
       setFurther({ of: head, items: [...(more?.items ?? []), ...page.items], next: page.next });
     });
 
@@ -206,38 +204,35 @@ export function AccountsList({ campus, address: served, first }: AccountsListPro
           </Stack>
         }
       />
-      <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5} sx={{ alignItems: { sm: "flex-end" }, flexWrap: "wrap" }}>
-        <TextField
-          label={t("admin.people.search")}
-          type="search"
-          width="medium"
-          value={asked.q}
-          onChange={(event) => ask({ q: event.target.value })}
-          startAdornment={
-            <InputAdornment position="start">
-              <Icon name="search" size="small" />
-            </InputAdornment>
-          }
-        />
-        <PillSelect
-          label={t("admin.people.status")}
-          icon="filter_list"
-          value={asked.status}
-          onChange={(status) => ask({ status })}
-          options={[{ value: "all", label: t("admin.people.status.all") }, ...STATUSES.map((s) => ({ value: s, label: statusName(t, s) }))]}
-        />
-        <PillSelect
-          label={t("admin.people.kind")}
-          icon="person"
-          value={asked.kind}
-          onChange={(kind) => ask({ kind })}
-          options={[
-            { value: "all", label: t("admin.people.kind.all") },
-            { value: "person", label: t("admin.people.kind.person") },
-            { value: "service", label: t("admin.people.kind.service") },
-          ]}
-        />
-      </Stack>
+      <ListToolbar
+        search={asked.q}
+        onSearch={(q) => q !== asked.q && ask({ q })}
+        searchLabel={t("admin.people.search")}
+        filtersLabel={t("catalogue.filters")}
+        resetLabel={t("catalogue.reset")}
+        view={
+          <>
+            <PillSelect
+              label={t("admin.people.status")}
+              icon="filter_list"
+              value={asked.status}
+              onChange={(status) => ask({ status })}
+              options={[{ value: "all", label: t("admin.people.status.all") }, ...STATUSES.map((s) => ({ value: s, label: statusName(t, s) }))]}
+            />
+            <PillSelect
+              label={t("admin.people.kind")}
+              icon="person"
+              value={asked.kind}
+              onChange={(kind) => ask({ kind })}
+              options={[
+                { value: "all", label: t("admin.people.kind.all") },
+                { value: "person", label: t("admin.people.kind.person") },
+                { value: "service", label: t("admin.people.kind.service") },
+              ]}
+            />
+          </>
+        }
+      />
       <SelectionBar count={here.length} label={t("admin.people.bulk")} message={t("admin.people.chosen", { n: here.length })} clearLabel={t("admin.people.unchoose")} onClear={() => setChosen(new Set())}>
         <Button variant="tonal" icon="block" busy={busy} onClick={() => void apply("suspended")}>
           {t("admin.people.to.suspended")}

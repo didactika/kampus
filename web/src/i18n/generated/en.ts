@@ -2941,6 +2941,7 @@ export const TEXTS: Readonly<Record<string, string>> = {
   "pager.range": "{from}–{to} of {total}",
   "pager.range.more": "{from}–{to} of more than {total}",
   "participants.actions": "Actions",
+  "participants.actions.of": "Actions of {name}",
   "participants.activate": "Activate",
   "participants.activated.one": "One participant active again.",
   "participants.activated.other": "{n} participants active again.",
