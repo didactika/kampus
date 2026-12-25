@@ -89,34 +89,31 @@ impl Progress {
             .activities
             .type_declaration(&module.type_code)
             .and_then(|declared| declared.taking_part);
-        let (roster, took_part): (Roster, HashMap<Uuid, Timestamp>) = match told {
-            Some(told) => {
-                let roster = Roster {
-                    review: told.review,
-                    take_part: told.take_part,
-                };
-                let ask = TakingPartAsk {
-                    module: id.as_uuid(),
-                    services: ask.services,
-                };
-                (roster, (told.read)(ask).await?)
-            }
-            None => {
-                let roster = Roster {
-                    review: VISITS_VIEW,
-                    take_part: TRACKED,
-                };
-                let openers = self.activities.openers(id, None).await?;
-                let people: Vec<PrincipalId> = openers.keys().copied().map(PrincipalId::from_uuid).collect();
-                let followed = self
-                    .access
-                    .holding_among(&people, TRACKED, opened.module.scope)
-                    .await?;
-                let openers = openers
-                    .into_iter()
-                    .filter(|(person, _)| followed.contains(&PrincipalId::from_uuid(*person)));
-                (roster, openers.collect())
-            }
+        let (roster, took_part): (Roster, HashMap<Uuid, Timestamp>) = if let Some(told) = told {
+            let roster = Roster {
+                review: told.review,
+                take_part: told.take_part,
+            };
+            let ask = TakingPartAsk {
+                module: id.as_uuid(),
+                services: ask.services,
+            };
+            (roster, (told.read)(ask).await?)
+        } else {
+            let roster = Roster {
+                review: VISITS_VIEW,
+                take_part: TRACKED,
+            };
+            let openers = self.activities.openers(id, None).await?;
+            let people: Vec<PrincipalId> = openers.keys().copied().map(PrincipalId::from_uuid).collect();
+            let followed = self
+                .access
+                .holding_among(&people, TRACKED, opened.module.scope)
+                .await?;
+            let openers = openers
+                .into_iter()
+                .filter(|(person, _)| followed.contains(&PrincipalId::from_uuid(*person)));
+            (roster, openers.collect())
         };
         let did: Vec<Uuid> = took_part.keys().copied().collect();
         let asked = Asked {
@@ -127,8 +124,18 @@ impl Progress {
         let found = roster
             .page(&actor, (&opened, &did), &asked, ask.page, ask.services)
             .await?;
+        // Who opened it is only for whoever may see the visits of others.
+        let visits = self
+            .access
+            .check(&actor, VISITS_VIEW, opened.module.scope)
+            .await?
+            .allowed;
         let listed: Vec<Uuid> = found.people.iter().map(|p| p.account.as_uuid()).collect();
-        let openers = self.activities.openers(id, Some(&listed)).await?;
+        let openers = if visits {
+            self.activities.openers(id, Some(&listed)).await?
+        } else {
+            HashMap::new()
+        };
         let since = self
             .activities
             .visits_kept_since(ScopeId::from_uuid(ask.campus))
@@ -148,7 +155,11 @@ impl Progress {
                     ReportCell::person(account, Some(&person.name)),
                     ReportCell::value(state),
                     ReportCell::instant(took_part.get(&account).copied().filter(|_| told.is_some())),
-                    seen.map_or(ReportCell::NoneSince { since }, |at| ReportCell::Instant { at }),
+                    match seen {
+                        _ if !visits => ReportCell::Empty,
+                        Some(at) => ReportCell::Instant { at },
+                        None => ReportCell::NoneSince { since },
+                    },
                 ]
             })
             .collect();
