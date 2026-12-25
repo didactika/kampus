@@ -250,6 +250,7 @@ All notable changes to Kampus are recorded here, following [Keep a Changelog](ht
 
 ### Fixed
 
+- The settings of a scope, which every page of the client asks for, are listed with one query of permissions, and no longer with one for each module that has settings.
 - The file of an exported gradebook, or of the personal data somebody asked for, goes in the same step as what names it. If the database failed just then, the export said that its file was gone while it stayed until the daily cleaning of files.
 - The menu of a file of a folder, or of an activity of the course, opened right after moving it no longer closes by itself: it waits until the page shows where the item is now.
 - What a person may do in a place is found from the place up, and no longer from everything below the roles they hold. With 20,000 accounts it takes an administrator 3 ms where it took 55, and somebody who learns reads 25 places in 1.4 ms where it took 17.
