@@ -41,7 +41,6 @@
  */
 
 import Stack from "@mui/material/Stack";
-import Typography from "@mui/material/Typography";
 import { useMemo, useState } from "react";
 
 import { Button, ListToolbar, PillSelect, SelectField, TextField } from "@kampus/ui";
@@ -53,6 +52,7 @@ import { EmptyState } from "../shell/EmptyState";
 import { PageHeader, type PageHeaderProps } from "../shell/PageHeader";
 import { useAction } from "../shell/useAction";
 import { type Choice, choicesOf, daysOf, filterOf, reportAddress, takenOf, usualOf, waits } from "./asked";
+import { PeopleListed } from "./PeopleListed";
 import type { ReportData } from "./report-data";
 import { ReportFiles } from "./ReportFiles";
 import { ReportTable } from "./ReportTable";
@@ -103,21 +103,6 @@ export function ReportView({ scope, course, accounts, back, report, exports, wri
     </Button>
   ) : null;
 
-  /** How many people it lists, with the way to write to them. */
-  const rows = (many: number | null) =>
-    report.writes_to ? (
-      <Stack direction="row" spacing={1.5} useFlexGap sx={{ alignItems: "center", justifyContent: "space-between", flexWrap: "wrap" }}>
-        <Typography variant="body2" color="text.secondary">
-          {many === null ? null : t("reports.people", { n: many })}
-        </Typography>
-        {writes ? (
-          <Button variant="tonal" size="small" icon="mail" onClick={() => setWriting({ people: many })}>
-            {t("reports.write")}
-          </Button>
-        ) : null}
-      </Stack>
-    ) : null;
-
   return (
     <Stack spacing={2.5}>
       <PageHeader title={t(report.text)} lead={t(`${report.text}.about`)} {...(back ? { back } : {})} actions={actions} />
@@ -152,7 +137,7 @@ export function ReportView({ scope, course, accounts, back, report, exports, wri
               {view}
             </Stack>
           )}
-          <ReportTable report={report} address={reportAddress(scope, report, asked)} served={served} narrowed={narrowed} course={course} accounts={accounts} actions={rows} />
+          <ReportTable report={report} address={reportAddress(scope, report, asked)} served={served} narrowed={narrowed} course={course} accounts={accounts} actions={(many) => (report.writes_to ? <PeopleListed many={many} onWrite={writes ? () => setWriting({ people: many }) : undefined} /> : null)} />
         </div>
       )}
       <ReportFiles files={files} />

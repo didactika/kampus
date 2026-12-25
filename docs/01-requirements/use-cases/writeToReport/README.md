@@ -56,7 +56,7 @@ A report shows twelve people who have not taken part in an activity. Whoever tea
 
 | ID | Starts at step | Condition | Behaviour | Ends |
 | --- | --- | --- | --- | --- |
-| A1 | 2 | The list has more than 500 people | Refuses it and asks to narrow the report (RN-333) | Continues at 1 |
+| A1 | 1 | The list has more than 500 people | Says so where the message would be opened, and asks to narrow the report; a list that grew meanwhile is refused when it is sent (RN-333) | Continues at 1 |
 | A2 | 2 | The person wrote to many people within the last hour | Asks them to wait (RN-333) | Ends |
 | A3 | 2 | The rules of messages do not let the person write to somebody of the list | Leaves them out and counts them | Continues at 3 |
 

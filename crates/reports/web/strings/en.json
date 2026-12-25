@@ -49,6 +49,7 @@
   "reports.write.lead.other": "The {n} people in this list receive the message from you, each in a conversation of their own. They are not told that they are in it.",
   "reports.write.left_out.one": "It could not be sent to {n} person.",
   "reports.write.left_out.other": "It could not be sent to {n} people.",
+  "reports.write.most": "A message reaches {most} people at most. Narrow the list to write to them.",
   "reports.write.send": "Send",
   "reports.write.sent.one": "Message sent to {n} person.",
   "reports.write.sent.other": "Message sent to {n} people.",

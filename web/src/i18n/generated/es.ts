@@ -3631,6 +3631,7 @@ export const TEXTS: Readonly<Record<string, string>> = {
   "reports.write.lead.other": "Las {n} personas de esta lista reciben el mensaje de su parte, cada una en su propia conversación. No se les dice que están en ella.",
   "reports.write.left_out.one": "No se ha podido enviar a {n} persona.",
   "reports.write.left_out.other": "No se ha podido enviar a {n} personas.",
+  "reports.write.most": "Un mensaje llega a {most} personas como máximo. Reduzca la lista para escribirles.",
   "reports.write.send": "Enviar",
   "reports.write.sent.one": "Mensaje enviado a {n} persona.",
   "reports.write.sent.other": "Mensaje enviado a {n} personas.",
