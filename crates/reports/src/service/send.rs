@@ -163,7 +163,7 @@ impl Reports {
         let mut choices = due.choices.clone();
         if by_period(declared) {
             let zone = time_zone(&self.settings, place.campus).await?;
-            let days = period(due.every, day_in(&zone, due.next_at)?);
+            let days = period(due.every, day_in(&zone, self.clock.now())?);
             (choices.from, choices.to) = days.unzip();
         }
         let ids: Vec<Uuid> = people.iter().map(|_| ExportId::generate().as_uuid()).collect();
