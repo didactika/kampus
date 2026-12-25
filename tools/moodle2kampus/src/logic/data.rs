@@ -37,7 +37,7 @@
 use super::body::{Body, Done, Held, stop};
 use super::filter::{Filter, bound};
 use super::out::{Out, READS, WRITES};
-use super::value::{Code, Fixed, Ty, row_type};
+use super::value::{Absent, Code, Fixed, Seen, Ty, row_type};
 use crate::php::{Argument, Expr, ExprKind};
 
 /// The statement of a change.
@@ -46,6 +46,24 @@ struct Change<'c> {
     text: String,
     /// The values.
     filter: &'c Filter,
+}
+
+/// How many arguments a call of the database has that are read; what goes after them changes what it does.
+fn most(method: &str) -> usize {
+    match method {
+        "count_records" | "record_exists" | "delete_records" => 2,
+        "count_records_select"
+        | "record_exists_select"
+        | "delete_records_select"
+        | "delete_records_list"
+        | "get_fieldset"
+        | "insert_record"
+        | "update_record" => 3,
+        "get_record" | "get_field" | "get_fieldset_select" | "set_field" => 4,
+        "get_record_select" | "get_field_select" | "set_field_select" => 5,
+        "get_records" | "get_recordset" => 6,
+        _ => 7,
+    }
 }
 
 impl Body<'_, '_> {
@@ -64,6 +82,12 @@ impl Body<'_, '_> {
         if method.ends_with("_sql") || method == "execute" {
             return stop(e, "it asks the database with a statement of its own");
         }
+        if arguments.len() > most(method) {
+            return stop(
+                e,
+                format!("it gives `{method}` something the converter does not read"),
+            );
+        }
         let table = match self.program.table(self.class, first) {
             Ok(table) => table.name.clone(),
             Err(why) => return stop(e, why),
@@ -77,6 +101,15 @@ impl Body<'_, '_> {
             }
         };
         let after = if selects { 3 } else { 2 };
+        let read = match method {
+            "get_record" | "get_record_select" => at(after),
+            "get_records" | "get_records_select" | "get_recordset" | "get_recordset_select" => at(after + 1),
+            "get_records_list" => at(4),
+            _ => None,
+        };
+        if let Some(read) = read {
+            self.reads_rows(read, &table)?;
+        }
         match method {
             "get_record" | "get_record_select" => {
                 let filter = where_of(self, 1)?;
@@ -100,18 +133,11 @@ impl Body<'_, '_> {
             }
             "record_exists" | "record_exists_select" => {
                 let filter = where_of(self, 1)?;
-                Ok(Self::asked(
-                    &table,
-                    "exists (select 1",
-                    ")",
-                    "bool",
-                    &filter,
-                    Ty::Bool,
-                ))
+                Ok(Self::asked(&table, "exists (select 1", ")", "bool", &filter, Ty::Bool).exact())
             }
             "count_records" | "count_records_select" => {
                 let filter = where_of(self, 1)?;
-                Ok(Self::asked(&table, "count(*)", "", "i64", &filter, Ty::Int))
+                Ok(Self::asked(&table, "count(*)", "", "i64", &filter, Ty::Int).exact())
             }
             "insert_record" | "update_record" | "set_field" | "set_field_select" => {
                 self.written_row(e, &table, method, arguments)
@@ -130,6 +156,26 @@ impl Body<'_, '_> {
         }
     }
 
+    /// Stops when the columns a call reads are not those of the table with the identifier the first one, whose values are
+    /// the keys of the list.
+    fn reads_rows(&self, read: &Expr, table: &str) -> Done<()> {
+        let Some(Fixed::Text(columns)) = self.program.fixed(self.class, read) else {
+            return stop(read, "the columns it reads are worked out while the code runs");
+        };
+        let mut names = columns.split(',').map(str::trim);
+        let first = names.next().unwrap_or_default();
+        if first == "*" && names.next().is_none()
+            || first == "id" && names.all(|name| self.program.column(table, name).is_some())
+        {
+            Ok(())
+        } else {
+            stop(
+                read,
+                "the columns it reads are not those of a row with its identifier",
+            )
+        }
+    }
+
     /// A call of the database that adds a row or changes some.
     fn written_row(&mut self, e: &Expr, table: &str, method: &str, arguments: &[Argument]) -> Done<Code> {
         let at = |position: usize| arguments.get(position).map(|a| &a.value);
@@ -138,10 +184,11 @@ impl Body<'_, '_> {
         };
         match method {
             "insert_record" => {
-                let answers = !matches!(
-                    at(2).map(|a| self.program.fixed(self.class, a)),
-                    Some(Some(Fixed::Bool(false)))
-                );
+                let answers = match at(2).map(|a| self.program.fixed(self.class, a)) {
+                    None | Some(Some(Fixed::Bool(true))) => true,
+                    Some(Some(Fixed::Bool(false))) => false,
+                    _ => return stop(e, "what adding a row answers is worked out while the code runs"),
+                };
                 self.insert(e, table, given, answers)
             }
             "update_record" => self.update(e, table, given),
@@ -218,23 +265,52 @@ impl Body<'_, '_> {
             None => false,
         };
         let row = row_type(table);
-        let limit = if filter.text.starts_with("id = ") {
-            ""
-        } else {
-            " limit 1"
-        };
+        let (limit, fetches) = self.at_most_one(table, filter, must);
         let text = format!(
             "sqlx::query_as::<_, {row}>(sql(format!(\"select {{}} from {{}}{}{limit}\", {row}::COLUMNS, \
-             self.table({table:?})))){}.fetch_optional({READS}).await.map_err(kampus_db::classify)?",
+             self.table({table:?})))){}.{fetches}({READS}).await.map_err(kampus_db::classify)?",
             filter.clause(),
             filter.binds()
         );
         let row = Ty::Row(table.to_owned());
+        let seen = Seen {
+            absent: Absent::False,
+            lone: true,
+            ..Seen::default()
+        };
         Ok(if must {
-            Code::free(text + &self.or_fail(table), row)
+            let text = self.only_one(text, fetches);
+            let seen = Seen {
+                absent: Absent::Never,
+                ..seen
+            };
+            Code::free(text + &self.or_fail(table), row).with(seen)
         } else {
-            Code::free(text, Ty::Opt(Box::new(row)))
+            Code::free(text, Ty::Opt(Box::new(row))).with(seen)
         })
+    }
+
+    /// How one row is read: when several may be found, the first one, or two of them to refuse them where there has to be
+    /// one.
+    fn at_most_one(&self, table: &str, filter: &Filter, must: bool) -> (&'static str, &'static str) {
+        if self.program.is_one(table, &filter.one) {
+            ("", "fetch_optional")
+        } else if must {
+            (" order by id limit 2", "fetch_all")
+        } else {
+            (" order by id limit 1", "fetch_optional")
+        }
+    }
+
+    /// What was found, refused when there are several.
+    fn only_one(&mut self, text: String, fetches: &str) -> String {
+        if fetches != "fetch_all" {
+            return text;
+        }
+        let code = format!("{}.several_rows", self.program.component());
+        self.errors
+            .insert(format!("`conflict` (`{code}`) when there are several"));
+        format!("only({text})?")
     }
 
     /// Several rows.
@@ -274,7 +350,12 @@ impl Body<'_, '_> {
                 filter.binds()
             ),
             Ty::List(Box::new(Ty::Row(table.to_owned()))),
-        ))
+        )
+        .with(Seen {
+            keyed: true,
+            lone: true,
+            ..Seen::default()
+        }))
     }
 
     /// One value the database works out.
@@ -321,6 +402,15 @@ impl Body<'_, '_> {
             Some(s) => Self::has_to_be(s, strictness)?,
             None => false,
         };
+        let had = self.column_seen(column, table);
+        let seen = if must {
+            had
+        } else {
+            Seen {
+                absent: had.absent.or(Absent::False),
+                ..had
+            }
+        };
         let (read, rust, instant) = Self::read_column(&name, &ty);
         let optional = matches!(ty, Ty::Opt(_));
         let held = if optional {
@@ -328,18 +418,15 @@ impl Body<'_, '_> {
         } else {
             rust.to_owned()
         };
-        let limit = if filter.text.starts_with("id = ") {
-            ""
-        } else {
-            " limit 1"
-        };
+        let (limit, fetches) = self.at_most_one(table, filter, must);
         let mut text = format!(
             "sqlx::query_scalar::<_, {held}>(sql(format!(\"select {read} from {{}}{}{limit}\", \
-             self.table({table:?})))){}.fetch_optional({READS}).await.map_err(kampus_db::classify)?",
+             self.table({table:?})))){}.{fetches}({READS}).await.map_err(kampus_db::classify)?",
             filter.clause(),
             filter.binds()
         );
         if must {
+            text = self.only_one(text, fetches);
             text.push_str(&self.or_fail(table));
         } else if optional {
             text.push_str(".flatten()");
@@ -356,7 +443,15 @@ impl Body<'_, '_> {
             other if must => other,
             other => Ty::Opt(Box::new(other)),
         };
-        Ok(Code::free(text, ty))
+        Ok(Code::free(text, ty).with(seen))
+    }
+
+    /// What is known of a column an expression names.
+    fn column_seen(&self, e: &Expr, table: &str) -> Seen {
+        match self.program.fixed(self.class, e) {
+            Some(Fixed::Text(name)) => self.program.read(table, name.trim()),
+            _ => Seen::default(),
+        }
     }
 
     /// A column of several rows.
@@ -397,19 +492,16 @@ impl Body<'_, '_> {
         let Held::Fields(fields) = held else {
             return stop(e, "the values of a row are put together somewhere else");
         };
-        if fields.unsure {
+        if !fields.sure() {
             return stop(e, "the values of a row depend on a condition");
         }
         let mut found: Vec<(String, Code)> = Vec::new();
         for (name, held) in &fields.list {
-            let Some((column, ty)) = self.program.column(table, name) else {
+            let Some((column, _)) = self.program.column(table, name) else {
                 continue;
             };
             let code = self.settle(e, held, None)?;
-            let code = self
-                .program
-                .shaped(&code, &ty)
-                .or_else(|why| stop(e, format!("`{column}` of `{table}`: {why}")))?;
+            let code = self.kept_in(e, &code, table, name)?;
             found.push((column, code));
         }
         Ok(found)
@@ -544,7 +636,10 @@ impl Body<'_, '_> {
     ) -> Done<Code> {
         let (name, ty) = self.column_named(column, table)?;
         let code = self.value_as(value, Some(&ty))?;
-        let code = self.fitted(value, &code, &ty)?;
+        let Some(Fixed::Text(source)) = self.program.fixed(self.class, column) else {
+            return stop(column, "the column is worked out while the code runs");
+        };
+        let code = self.kept_in(value, &code, table, source.trim())?;
         let mut start = Filter::default();
         let sets = self.sets(&[(name, code)], &mut start);
         let filter = match condition {

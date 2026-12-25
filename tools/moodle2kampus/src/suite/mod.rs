@@ -61,6 +61,9 @@ const RESULTS: &str = "results";
 /// The folder where the plugins are built, inside the one of the suite.
 const BUILD: &str = "build";
 
+/// How many lines are kept of what is said of a plugin.
+const SAID: usize = 200;
+
 /// What is asked of the suite.
 #[derive(Debug, Clone)]
 pub struct Task {
@@ -127,6 +130,8 @@ pub struct Tried {
     pub keeps: bool,
     /// Whether a campus installs it and takes it out, leaving nothing.
     pub installs: bool,
+    /// What the compiler, the linter and the tests say of it.
+    pub said: Vec<String>,
 }
 
 /// Tries every plugin that was not tried yet, and answers what is known of all of them.
@@ -250,9 +255,12 @@ fn built(task: &Task, build: &Path, kampus: &Path, tried: &mut [Tried]) -> Resul
     if !output.well && broken.is_empty() {
         return Err(Failure::at("the plugins cannot be built", output.told()));
     }
+    let mut errors = cargo::places(&output.answer);
     for said in tried.iter_mut().filter(|t| t.refused.is_empty()) {
         said.builds = !broken.contains(&campus::package(&said.component));
         if !said.builds {
+            said.said = errors.remove(&said.component).unwrap_or_default();
+            said.said.truncate(SAID);
             let folder = build.join(campus::PLUGINS).join(&said.component);
             std::fs::remove_dir_all(&folder).map_err(|e| Failure::at(folder.display(), e))?;
         }
@@ -263,7 +271,7 @@ fn built(task: &Task, build: &Path, kampus: &Path, tried: &mut [Tried]) -> Resul
     }
     campus::workspace(kampus, &builds)?.save(build)?;
     campus::campus(kampus, &builds)?.save(build)?;
-    let findings = cargo::findings(&run(&task.commands.lint)?.answer);
+    let mut findings = cargo::places(&run(&task.commands.lint)?.answer);
     let output = run(&task.commands.install)?;
     let ended: BTreeMap<String, bool> = cargo::tests(&output.answer);
     if ended.is_empty() {
@@ -272,9 +280,14 @@ fn built(task: &Task, build: &Path, kampus: &Path, tried: &mut [Tried]) -> Resul
             output.told(),
         ));
     }
+    let mut failures = cargo::failures(&output.answer);
     for said in tried.iter_mut().filter(|t| t.builds) {
         let passes = |test: &str| ended.get(&format!("{}::{test}", said.component)) == Some(&true);
-        said.findings = findings.get(&said.component).copied().unwrap_or_default();
+        said.said = findings.remove(&said.component).unwrap_or_default();
+        said.findings = said.said.len();
+        said.said
+            .extend(failures.remove(&said.component).unwrap_or_default());
+        said.said.truncate(SAID);
         said.keeps = passes(campus::KEEPS);
         said.installs = passes(campus::INSTALLS);
     }

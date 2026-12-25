@@ -54,6 +54,10 @@ pub use files::{FileState, Progress};
 pub use html::render as html;
 pub use markdown::render as markdown;
 
+/// What whoever reads the list of functions has to know of those that are written.
+const WRITTEN: &str = "A written function is a draft: the converter had a rule for each step, and nobody checked it. Read each one \
+                       against the one of the plugin before people use it; its documentation says where that is.";
+
 /// Which plugin it was and which it is.
 #[derive(Debug, Clone, Serialize)]
 pub struct Subject {

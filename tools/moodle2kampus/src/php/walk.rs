@@ -113,6 +113,66 @@ pub fn expressions<'e>(block: &'e Block, visit: &mut dyn FnMut(&'e Expr)) {
     }
 }
 
+/// Calls `visit` with every expression of a block of which the code asks whether it counts as true: what a condition looks
+/// at, what is denied, and the sides of those joined.
+pub fn truths<'e>(block: &'e Block, visit: &mut dyn FnMut(&'e Expr)) {
+    conditions(block, visit);
+    expressions(block, &mut |e| match &e.kind {
+        ExprKind::Unary(operator, inner) if operator == "!" => visit(inner),
+        ExprKind::Cast(to, inner) if to == "bool" => visit(inner),
+        ExprKind::Binary(operator, left, right) if matches!(operator.as_str(), "&&" | "||") => {
+            visit(left);
+            visit(right);
+        }
+        ExprKind::Ternary(condition, ..) => visit(condition),
+        ExprKind::Call(function, arguments) if function == "empty" => {
+            for argument in arguments {
+                visit(&argument.value);
+            }
+        }
+        _ => {}
+    });
+}
+
+/// Calls `visit` with the condition of every statement that has one.
+fn conditions<'e>(block: &'e Block, visit: &mut dyn FnMut(&'e Expr)) {
+    for statement in block {
+        match &statement.kind {
+            StmtKind::If(choice) => {
+                for (condition, inside) in &choice.branches {
+                    visit(condition);
+                    conditions(inside, visit);
+                }
+                if let Some(inside) = &choice.otherwise {
+                    conditions(inside, visit);
+                }
+            }
+            StmtKind::While(condition, inside, _) => {
+                visit(condition);
+                conditions(inside, visit);
+            }
+            StmtKind::Foreach(_, _, _, inside) | StmtKind::For(_, _, _, inside) | StmtKind::Block(inside) => {
+                conditions(inside, visit);
+            }
+            StmtKind::Switch(_, cases) => {
+                for (_, inside) in cases {
+                    conditions(inside, visit);
+                }
+            }
+            StmtKind::Try(inside, catches, finally) => {
+                conditions(inside, visit);
+                for (_, _, inside) in catches {
+                    conditions(inside, visit);
+                }
+                if let Some(inside) = finally {
+                    conditions(inside, visit);
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
 /// Calls `visit` with an expression and every one inside it.
 pub fn expressions_of<'e>(expression: &'e Expr, visit: &mut dyn FnMut(&'e Expr)) {
     visit(expression);

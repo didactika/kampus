@@ -37,7 +37,7 @@
 
 use super::body::{Body, Done, Held, stop};
 use super::out::{awaits, may_fail};
-use super::value::{Code, Fixed, How, Ty};
+use super::value::{Absent, Code, Fixed, How, Seen, Ty};
 use crate::model::name;
 use crate::php::{Expr, ExprKind};
 
@@ -56,15 +56,21 @@ pub(super) struct Asked {
     pub(super) ty: Ty,
     /// How the name holds it.
     how: How,
+    /// What is known of it.
+    pub(super) seen: Seen,
 }
 
 impl Asked {
     /// It, when it is there.
     pub(super) fn found(&self) -> Code {
-        Code {
+        let code = Code {
             how: self.how,
             ..Code::held(self.name.clone(), self.ty.clone())
-        }
+        };
+        code.with(Seen {
+            absent: Absent::Never,
+            ..self.seen
+        })
     }
 
     /// Itself, given to the name and not lent, where nothing uses it after.
@@ -155,7 +161,7 @@ impl Test {
             return Some(is_there(&asked.probe).turned());
         };
         if let ([Part::There(_), Part::Is(_)], Some(contrary)) = (parts.as_slice(), contrary) {
-            return Some(Code::condition(format!("!{contrary}"), contrary.clone()));
+            return Some(Code::condition(opposite(contrary), contrary.clone()));
         }
         if let Some(code) = Self::of_what_is_there(parts) {
             return Some(code);
@@ -233,7 +239,7 @@ impl Test {
                     return Some(Self::Absent(asked.clone()));
                 }
                 if let Some(contrary) = contrary {
-                    let turned = format!("!{contrary}");
+                    let turned = opposite(&contrary);
                     return Some(Self::is(Code::condition(contrary, turned)));
                 }
                 let code = Self::All(parts, None).value()?;
@@ -274,6 +280,12 @@ impl Test {
             Self::Absent(asked) => vec![Part::Is(is_there(&asked.probe).turned())],
         }
     }
+}
+
+/// The contrary of a call, or what is denied.
+fn opposite(text: &str) -> String {
+    text.strip_prefix('!')
+        .map_or_else(|| format!("!{text}"), ToOwned::to_owned)
 }
 
 /// Whether something is there, as a value.
@@ -320,9 +332,13 @@ pub(super) fn path(e: &Expr) -> Option<String> {
     }
 }
 
-/// Whether an expression is `null` or `false`.
-const fn is_nothing(e: &Expr) -> bool {
-    matches!(e.kind, ExprKind::Null | ExprKind::Bool(false))
+/// What an expression is when it is `null` or `false`.
+pub(super) const fn nothing(e: &Expr) -> Option<Absent> {
+    match e.kind {
+        ExprKind::Null => Some(Absent::Null),
+        ExprKind::Bool(false) => Some(Absent::False),
+        _ => None,
+    }
 }
 
 /// The contrary of the condition of an expression.
@@ -336,6 +352,15 @@ fn contrary(e: &Expr, test: Test) -> Done<Test> {
 /// Why a condition cannot be read.
 const NOT_KNOWN: &str = "it is not known whether something may not be there";
 
+/// Why a question with one answer cannot be read: somebody asked it because there was another one.
+const ALWAYS: &str = "it asks whether something is there that always is now";
+
+/// Why a comparison with nothing cannot be read.
+const NOT_WHICH: &str = "it tells nothing, no and zero apart, and what this had is not known";
+
+/// Why the truth of a number of a table cannot be read.
+const AS_TEXT: &str = "a number with decimals counts as true or not by how it was written";
+
 impl Body<'_, '_> {
     /// Reads a condition.
     pub(super) fn test(&mut self, e: &Expr) -> Done<Test> {
@@ -348,14 +373,14 @@ impl Body<'_, '_> {
             ExprKind::Binary(operator, left, right) if operator == "||" => self.either(e, left, right),
             ExprKind::Binary(operator, left, right)
                 if matches!(operator.as_str(), "===" | "==" | "!==" | "!=")
-                    && (is_nothing(left) || is_nothing(right)) =>
+                    && (nothing(left).is_some() || nothing(right).is_some()) =>
             {
-                let (looked, nothing) = if is_nothing(right) {
-                    (left, right)
-                } else {
-                    (right, left)
+                let (looked, nothing) = match (nothing(left), nothing(right)) {
+                    (_, Some(nothing)) => (left, nothing),
+                    (Some(nothing), None) => (right, nothing),
+                    (None, None) => return stop(e, NOT_KNOWN),
                 };
-                let test = self.is_there(looked, nothing)?;
+                let test = self.is_there(looked, nothing, operator.len() == 3)?;
                 if operator.starts_with('!') {
                     Ok(test)
                 } else {
@@ -365,12 +390,12 @@ impl Body<'_, '_> {
             ExprKind::Call(name, arguments) if name == "isset" => {
                 let mut parts = Vec::new();
                 for argument in arguments {
-                    parts.extend(self.is_there(&argument.value, &argument.value)?.parts());
+                    parts.extend(self.is_there(&argument.value, Absent::Null, true)?.parts());
                 }
                 Ok(Test::All(parts, None))
             }
             ExprKind::Call(name, arguments) if name == "is_null" && arguments.len() == 1 => {
-                let test = self.is_there(&arguments[0].value, &arguments[0].value)?;
+                let test = self.is_there(&arguments[0].value, Absent::Null, true)?;
                 contrary(e, test)
             }
             ExprKind::Call(name, arguments) if name == "empty" && arguments.len() == 1 => {
@@ -385,10 +410,10 @@ impl Body<'_, '_> {
             _ => {
                 let held = self.hold(e, None)?;
                 if let Held::Fields(fields) = &held {
-                    if fields.unsure {
+                    if fields.list.is_empty() || !fields.sure() {
                         return stop(e, NOT_KNOWN);
                     }
-                    return Ok(Test::sure(!fields.list.is_empty()));
+                    return Ok(Test::sure(true));
                 }
                 let value = self.settle(e, &held, None)?;
                 self.truth(e, &value)
@@ -455,8 +480,9 @@ impl Body<'_, '_> {
         Ok(Test::is(Code::condition(text, turned)))
     }
 
-    /// Whether something is there, against `null` or `false`.
-    fn is_there(&mut self, looked: &Expr, nothing: &Expr) -> Done<Test> {
+    /// Whether something is not `null`, or not `false`: with `strict`, that very value; without it, anything that counts
+    /// as the same.
+    fn is_there(&mut self, looked: &Expr, nothing: Absent, strict: bool) -> Done<Test> {
         let looked = if let ExprKind::Assign(target, None, value) = &looked.kind {
             self.assign(target, None, value)?;
             &**target
@@ -466,21 +492,77 @@ impl Body<'_, '_> {
         if let Some(path) = path(looked) {
             let (name, field) = path.split_once("->").unwrap_or((&path, ""));
             if let Some(Held::Fields(fields)) = self.known.variables.get(name).map(|v| &v.held) {
-                if fields.unsure {
-                    return stop(looked, NOT_KNOWN);
-                }
-                if field.is_empty() || fields.get(field).is_none() {
-                    return Ok(Test::sure(field.is_empty()));
+                match fields.get(field) {
+                    _ if field.is_empty() && strict => return Ok(Test::sure(true)),
+                    None if nothing == Absent::Null && !field.is_empty() => return Ok(Test::sure(false)),
+                    Some(Held::Unsure) | None => return stop(looked, NOT_KNOWN),
+                    Some(_) => {}
                 }
             }
         }
         let value = self.value(looked)?;
+        if strict {
+            return self.is_not_that(looked, &value, nothing);
+        }
+        if nothing == Absent::False {
+            return self.truth(looked, &value);
+        }
+        self.is_not_null(looked, &value)
+    }
+
+    /// Whether a value is not `null`, or not `false`, and nothing else counts as it.
+    fn is_not_that(&mut self, looked: &Expr, value: &Code, nothing: Absent) -> Done<Test> {
+        let seen = value.seen();
         match &value.ty {
-            Ty::Null => Ok(Test::sure(false)),
-            Ty::Opt(inner) if !inner.is_open() => Ok(self.there(looked, &value, inner)),
-            Ty::Bool if nothing.kind == ExprKind::Bool(false) => Ok(Test::is(value)),
-            Ty::Unknown | Ty::Json | Ty::Opt(_) => stop(looked, NOT_KNOWN),
-            _ => Ok(Test::sure(true)),
+            Ty::Unknown | Ty::Json | Ty::Nothing => return stop(looked, NOT_KNOWN),
+            Ty::Bool if nothing == Absent::False => {
+                return if seen.exact {
+                    Ok(Test::is(value.clone()))
+                } else {
+                    stop(looked, NOT_WHICH)
+                };
+            }
+            Ty::Opt(inner) if **inner == Ty::Bool && nothing == Absent::False => {
+                return stop(looked, NOT_WHICH);
+            }
+            _ => {}
+        }
+        match (seen.absent, &value.ty) {
+            (Absent::Several | Absent::Unsaid, _) => stop(looked, NOT_WHICH),
+            (absent, Ty::Null) => Ok(Test::sure(absent != nothing)),
+            (absent, _) if absent != nothing => stop(looked, ALWAYS),
+            (_, Ty::Opt(inner)) if !inner.is_open() => Ok(self.there(looked, value, inner)),
+            _ => stop(looked, NOT_KNOWN),
+        }
+    }
+
+    /// Whether a value does not count as `null`, for which an empty text does and the text of a zero does not.
+    fn is_not_null(&mut self, looked: &Expr, value: &Code) -> Done<Test> {
+        let seen = value.seen();
+        let base = match &value.ty {
+            Ty::Opt(inner) => &**inner,
+            other => other,
+        };
+        match base {
+            Ty::Text => {
+                if let Some(Fixed::Text(text)) = &value.fixed {
+                    return Ok(Test::sure(!text.is_empty()));
+                }
+                let piece = value.piece();
+                let contrary = if matches!(value.ty, Ty::Opt(_)) {
+                    format!("{}.is_none_or(str::is_empty)", value.lend())
+                } else {
+                    format!("{piece}.is_empty()")
+                };
+                Ok(Test::is(Code::condition(format!("!{contrary}"), contrary)))
+            }
+            Ty::Uuid | Ty::Instant
+                if !seen.exact && !matches!(seen.absent, Absent::Never | Absent::Null | Absent::False) =>
+            {
+                stop(looked, NOT_WHICH)
+            }
+            Ty::Int | Ty::Decimal | Ty::Bool if !seen.exact => stop(looked, NOT_WHICH),
+            _ => self.truth(looked, value),
         }
     }
 
@@ -513,6 +595,7 @@ impl Body<'_, '_> {
             probe,
             ty: inner.clone(),
             how,
+            seen: value.seen(),
         };
         Test::All(vec![Part::There(asked)], None)
     }
@@ -529,13 +612,21 @@ impl Body<'_, '_> {
                 Fixed::Text(text) => !text.is_empty() && text != "0",
             }));
         }
+        let seen = value.seen();
         match &value.ty {
             Ty::Bool => Ok(Test::is(value.clone())),
             Ty::Int => is(format!("{text} != 0"), format!("{text} == 0")),
+            Ty::Decimal if !seen.exact => stop(e, AS_TEXT),
             Ty::Decimal => is(format!("!{text}.is_zero()"), format!("{text}.is_zero()")),
-            Ty::Text | Ty::List(_) => is(format!("!{text}.is_empty()"), format!("{text}.is_empty()")),
+            Ty::Text => {
+                let full = format!("filled({})", value.lend());
+                let empty = format!("!{full}");
+                is(full, empty)
+            }
+            Ty::List(_) => is(format!("!{text}.is_empty()"), format!("{text}.is_empty()")),
+            Ty::Uuid | Ty::Instant if seen.absent != Absent::Never => stop(e, NOT_KNOWN),
             Ty::Uuid | Ty::Instant | Ty::Scope | Ty::Course | Ty::Row(_) | Ty::Object(..) | Ty::Key => {
-                Ok(Test::sure(true))
+                stop(e, ALWAYS)
             }
             Ty::Null => Ok(Test::sure(false)),
             Ty::Nothing | Ty::Json | Ty::Unknown => {
@@ -547,21 +638,30 @@ impl Body<'_, '_> {
                     format!("{text}.is_some_and(|n| n != 0)"),
                     format!("{text}.is_none_or(|n| n == 0)"),
                 ),
+                Ty::Decimal if !seen.exact => stop(e, AS_TEXT),
                 Ty::Decimal => is(
                     format!("{text}.is_some_and(|n| !n.is_zero())"),
                     format!("{text}.is_none_or(|n| n.is_zero())"),
                 ),
                 Ty::Text | Ty::List(_) => {
-                    let inside = if **inner == Ty::Text { "str" } else { "<[_]>" };
-                    let contrary = format!("{}.is_none_or({inside}::is_empty)", value.lend());
+                    let is_text = **inner == Ty::Text;
+                    let contrary = if is_text {
+                        format!("!{}.is_some_and(filled)", value.lend())
+                    } else {
+                        format!("{}.is_none_or(<[_]>::is_empty)", value.lend())
+                    };
                     let Test::All(mut parts, _) = self.there(e, value, inner) else {
                         return stop(e, NOT_KNOWN);
                     };
                     let Some(Part::There(asked)) = parts.first() else {
-                        return is(format!("!{contrary}"), contrary);
+                        return is(opposite(&contrary), contrary);
                     };
                     let name = &asked.name;
-                    let full = Code::condition(format!("!{name}.is_empty()"), format!("{name}.is_empty()"));
+                    let full = if is_text {
+                        Code::condition(format!("filled({name})"), format!("!filled({name})"))
+                    } else {
+                        Code::condition(format!("!{name}.is_empty()"), format!("{name}.is_empty()"))
+                    };
                     parts.push(Part::Is(full));
                     Ok(Test::All(parts, Some(contrary)))
                 }
