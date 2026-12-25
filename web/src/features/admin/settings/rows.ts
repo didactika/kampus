@@ -43,7 +43,7 @@ export type Row = Readonly<Record<string, unknown>> & { readonly id: string };
 export type RowsKind = Extract<StoredKind, { readonly type: "rows" }>;
 
 /** An identifier for a row, which people's answers will point to. It is asked of the browser, on any address. */
-function identifier(): string {
+export function identifier(): string {
   const bytes = crypto.getRandomValues(new Uint8Array(16));
   bytes[6] = (bytes[6]! & 0x0f) | 0x40;
   bytes[8] = (bytes[8]! & 0x3f) | 0x80;

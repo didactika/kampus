@@ -1,0 +1,23 @@
+@startsalt
+{+
+  {* Kampus | survey | Search | Help | Account }
+  ==
+  Home > survey > Page of the questions
+  --
+  <b>Write the questions of a survey
+  Ask what they want to know, to those it concerns
+  --
+  {
+    1. Opens the questions of the survey | [ Open ]
+    2. Adds some, one by one, from a template or f… | "                    "
+    3. Makes a question depend on an answer before… | [ Make ]
+    4. Saves | [ Save ]
+  }
+  --
+  <&warning> A question is not complete: Opens it and says what is missing
+  <&warning> Somebody else saved meanwhile: Says so and undoes nothing of theirs
+  <&warning> A question with answers was delet…: Says so and changes nothing (RN-261)
+  --
+  [ Save ] | [ Cancel ] | [ ? Help ]
+}
+@endsalt

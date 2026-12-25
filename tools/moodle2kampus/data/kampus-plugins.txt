@@ -3,6 +3,7 @@ activity_choice
 activity_folder
 activity_label
 activity_link
+activity_survey
 outline_sections
 widget_catalogue
 widget_course_content
