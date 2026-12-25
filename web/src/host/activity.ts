@@ -53,7 +53,7 @@ export interface ActivityProps {
   readonly language: string;
 }
 
-/** What a page of its own of an activity receives: the same as its view, and what its address asks after the `?`. */
+/** What the view and the pages of an activity receive to be shown: what it is, and what its address asks after the `?`. */
 export interface ActivityPageProps extends ActivityProps {
   /** The parameters of the address, such as a search, a filter or the person shown, by name. */
   readonly asked: Readonly<Record<string, string | readonly string[] | undefined>>;
@@ -84,8 +84,8 @@ export const RESERVED_PAGES: readonly string[] = ["settings", "permissions", "ex
 export interface ActivityPlugin {
   /** The name of the plugin, `activity_<name>`, which is the code of the type. */
   readonly code: string;
-  /** Its view: a server component, which may hold client components. */
-  readonly render: (props: ActivityProps) => ReactNode | Promise<ReactNode>;
+  /** Its view: a server component, which may hold client components, and shows what its address asks for. */
+  readonly render: (props: ActivityPageProps) => ReactNode | Promise<ReactNode>;
   /** Its other pages, in the order of their tabs. */
   readonly pages?: readonly ActivityPage[];
 }

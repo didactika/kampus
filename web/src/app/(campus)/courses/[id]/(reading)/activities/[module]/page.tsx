@@ -54,6 +54,7 @@ import { requestI18n } from "../../../../../../../i18n/server";
 /** The props of the page of an activity. */
 interface ActivityViewProps {
   readonly params: Promise<{ readonly id: string; readonly module: string }>;
+  readonly searchParams: Promise<Record<string, string | string[] | undefined>>;
 }
 
 /** The title of the page: the title of the activity. */
@@ -63,9 +64,9 @@ export async function generateMetadata({ params }: ActivityViewProps): Promise<M
 }
 
 /** An activity as the person sees it; one read in the content of the course is found there. */
-export default async function ActivityView({ params }: ActivityViewProps) {
+export default async function ActivityView({ params, searchParams }: ActivityViewProps) {
   const { id, module } = await params;
-  const [open, { t }] = await Promise.all([openActivity(id, module), requestI18n()]);
+  const [open, { t }, asked] = await Promise.all([openActivity(id, module), requestI18n(), searchParams]);
   if (!open) notFound();
   const { data, props, frame } = open;
   if (data.module.available && isInline(data.type)) redirect(`/courses/${id}#activity-${module}`);
@@ -74,7 +75,7 @@ export default async function ActivityView({ params }: ActivityViewProps) {
       {data.module.available ? (
         <>
           <NoteView module={data.module.id} state={data.state} />
-          {await renderActivity(TYPES, props, t)}
+          {await renderActivity(TYPES, { ...props, asked }, t)}
         </>
       ) : (
         <RequirementList requirements={data.requirements} names={await namesFor(data)} />
