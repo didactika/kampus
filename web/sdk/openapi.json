@@ -2012,7 +2012,7 @@
             "type": "string"
           },
           "ranges": {
-            "description": "How its numbers spread.",
+            "description": "How its numbers spread: one by one when few are different, otherwise by ranges.",
             "items": {
               "$ref": "#/components/schemas/ActivitySurveyRange"
             },
@@ -2050,7 +2050,7 @@
         "type": "object"
       },
       "ActivitySurveyRange": {
-        "description": "How many numbers fall between two.",
+        "description": "How many numbers fall between two, or how many are the same one.",
         "properties": {
           "answers": {
             "description": "How many.",
@@ -2063,7 +2063,7 @@
             "type": "string"
           },
           "to": {
-            "description": "To this one, which only the last range includes.",
+            "description": "To this one, which only the last range includes; the same as the other when a number is counted by itself.",
             "pattern": "^-?\\d+(\\.\\d+)?$",
             "type": "string"
           }
@@ -51166,16 +51166,16 @@
       "name": "activity_choice"
     },
     {
-      "description": "Questions to a group of people, with a name or without one",
-      "name": "activity_survey"
-    },
-    {
       "description": "Files kept together in folders",
       "name": "activity_folder"
     },
     {
       "description": "A link to another site",
       "name": "activity_link"
+    },
+    {
+      "description": "Questions to a group of people, with a name or without one",
+      "name": "activity_survey"
     }
   ]
 }

@@ -7037,7 +7037,7 @@ export type components = {
              * @description The question.
              */
             question: string;
-            /** @description How its numbers spread. */
+            /** @description How its numbers spread: one by one when few are different, otherwise by ranges. */
             ranges: components["schemas"]["ActivitySurveyRange"][];
         };
         /** @description The questions of a survey, all of them, as they are changed and kept. */
@@ -7045,7 +7045,7 @@ export type components = {
             /** @description The questions, in their order. */
             questions: components["schemas"]["ActivitySurveyQuestion"][];
         };
-        /** @description How many numbers fall between two. */
+        /** @description How many numbers fall between two, or how many are the same one. */
         ActivitySurveyRange: {
             /**
              * Format: int64
@@ -7054,7 +7054,7 @@ export type components = {
             answers: number;
             /** @description From this one. */
             from: string;
-            /** @description To this one, which only the last range includes. */
+            /** @description To this one, which only the last range includes; the same as the other when a number is counted by itself. */
             to: string;
         };
         /** @description A person of a survey with a name. */
