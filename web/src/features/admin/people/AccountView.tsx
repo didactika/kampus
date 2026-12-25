@@ -125,7 +125,7 @@ export function AccountView({ campus, account, profile, grants, roles, reference
           <Stack direction="row" spacing={1} sx={{ alignItems: "center", flexWrap: "wrap" }}>
             <StatusBadge label={due ? t("admin.people.status.deletion_scheduled") : statusName(t, account.status)} tone={due ? "danger" : statusTone(account.status)} />
             <Typography variant="body2" color="text.secondary" suppressHydrationWarning>
-              {account.last_sign_in_at ? t("admin.people.last.at", { when: relative(account.last_sign_in_at) }) : t("admin.people.never")}
+              {account.last_seen_at ? t("admin.people.last.at", { when: relative(account.last_seen_at) }) : t("admin.people.never")}
             </Typography>
           </Stack>
         }

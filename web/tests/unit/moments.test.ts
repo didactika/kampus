@@ -36,7 +36,7 @@
 
 import { describe, expect, it } from "vitest";
 
-import { dayEnd, dayInput, dayStart, deviceZone, fromWallClock, momentInput, momentOf, wallClock } from "../../src/i18n/moments";
+import { dayEnd, dayInput, dayStart, deviceZone, fromWallClock, momentInput, momentOf, wallClock, zoneChoices } from "../../src/i18n/moments";
 
 const MADRID = "Europe/Madrid";
 
@@ -65,6 +65,17 @@ describe("a field of a day and time", () => {
     expect(momentInput("soon", MADRID)).toBe("");
     expect(momentOf("", MADRID)).toBeNull();
     expect(momentOf("2030-13-01T10:00", MADRID)).toBeNull();
+  });
+});
+
+describe("the time zones to choose from", () => {
+  it("have the one chosen among them, once, whatever the browser knows", () => {
+    for (const chosen of [undefined, "UTC", MADRID, "Etc/GMT+3"]) {
+      const zones = zoneChoices(chosen).map(({ value }) => value);
+      expect(new Set(zones).size).toBe(zones.length);
+      for (const zone of [chosen ?? "UTC", "UTC"]) expect(zones).toContain(zone);
+    }
+    expect(zoneChoices().find(({ value }) => value === "America/Santo_Domingo")?.label).toBe("America/Santo Domingo");
   });
 });
 

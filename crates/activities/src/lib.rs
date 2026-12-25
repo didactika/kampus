@@ -66,6 +66,7 @@ pub use service::opened::{Opened, Window};
 pub use service::people::{ExportedPeople, PeopleAfter};
 pub use service::summary::Overview;
 pub use service::transfer::{Exported, ExportedFile};
+pub use service::visit::{LastVisit, LastVisits};
 
 /// How long a course module stays in the recycle bin.
 pub const BIN_RETENTION: time::Duration = time::Duration::days(30);

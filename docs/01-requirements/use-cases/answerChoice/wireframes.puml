@@ -1,0 +1,21 @@
+@startsalt
+{+
+  {* Kampus | choice | Search | Help | Account }
+  ==
+  Home > choice > Page of the choice
+  --
+  <b>Answer a choice
+  Say which option they want, or get a place in it
+  --
+  {
+    1. Opens the choice | [ Open ]
+    2. Marks an option, or several where it is all… | [ Mark ]
+  }
+  --
+  <&warning> The option was filled meanwhile: Says so and shows the places as they ar…
+  <&warning> It is not open yet, or it closed: Shows the options without a way to choo…
+  <&warning> The person takes the answer back: Deletes it, frees its place and undoes …
+  --
+  [ Save ] | [ Cancel ] | [ ? Help ]
+}
+@endsalt

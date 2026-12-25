@@ -60,6 +60,8 @@ paths:
     delete: { summary: Delete a rule with its runs, responses: { '204': { description: Deleted } } }
   /api/v1/customise/rules/{rule_id}/runs:
     get: { summary: 'The latest 50 evaluations, newest first, with outcome, actions done and error (RN-219)', responses: { '200': { description: Runs } } }
+  /api/v1/customise/languages:
+    get: { summary: 'The languages installed on the site, the default one of the campus of the request and its time zone, none while nobody chose one (RN-325); anyone may read it', security: [], responses: { '200': { description: Languages and time zone } } }
   /api/v1/customise/scopes/{scope_id}/flags:
     get: { summary: Resolved feature flags, responses: { '200': { description: Flags } } }
   /api/v1/customise/scopes/{scope_id}/flags/{code}:

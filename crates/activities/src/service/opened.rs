@@ -30,7 +30,9 @@
 // @since     0.1.0
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// -----------------------------------------------------------------------------//! What every type asks first of a course module: that the person may open it, what applies to them there, whether it is
+// ------------------------------------------------------------------------------
+
+//! What every type asks first of a course module: that the person may open it, what applies to them there, whether it is
 //! open now, and whose work they may look at in it.
 
 use std::collections::{BTreeMap, HashMap, HashSet};
@@ -165,6 +167,29 @@ impl Activities {
                 people: apart.contains(&m.scope).then(|| people.clone()),
             })
             .collect())
+    }
+
+    /// Whose doings an actor looks at in a whole course with a permission: everyone's as none, or in separate groups,
+    /// without `courses.groups.access_all`, those of the members of their own groups.
+    ///
+    /// # Errors
+    ///
+    /// `not_found` for a course the actor does not enter, `permission_denied` without the permission.
+    pub async fn looked_at(
+        &self,
+        actor: &Actor,
+        permission: &str,
+        course: CourseId,
+    ) -> Result<Option<Vec<uuid::Uuid>>> {
+        let scope = self.courses.course(course).await?.scope;
+        if !self.courses.enters(actor, scope).await? {
+            return Err(Error::not_found("courses.course_not_found"));
+        }
+        self.access.require(actor, permission, scope).await?;
+        if self.apart_among(actor, &[scope]).await?.is_empty() {
+            return Ok(None);
+        }
+        self.group_companions(actor, course).await.map(Some)
     }
 
     /// Whose work an actor looks at in one course module, as [`Activities::reviewed_among`] answers for many: the

@@ -36,7 +36,7 @@
 
 use std::time::Duration;
 
-use kampus_common::{Error, Result};
+use kampus_common::{Error, Result, Timestamp};
 use sqlx::postgres::{PgPool, PgPoolOptions};
 
 use crate::Prefix;
@@ -200,6 +200,24 @@ impl Database {
             .begin()
             .await
             .map_err(|error| Error::unavailable("db.begin").with_source(error))
+    }
+
+    /// When a step of a module was applied in this installation; none when it was not.
+    ///
+    /// # Errors
+    ///
+    /// An `unavailable` error when the database fails.
+    pub async fn applied_at(&self, module: &str, sequence: i32) -> Result<Option<Timestamp>> {
+        let ledger = self.prefix.schema(crate::MODULE);
+        sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
+            "select applied_at from {ledger}.migration where module = $1 and sequence = $2"
+        )))
+        .bind(module)
+        .bind(sequence)
+        .fetch_optional(&self.pool)
+        .await
+        .map_err(classify)
+        .map(|at: Option<time::OffsetDateTime>| at.map(Timestamp::from_offset_date_time))
     }
 
     /// Checks that the database answers.

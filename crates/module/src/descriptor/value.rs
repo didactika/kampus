@@ -74,6 +74,8 @@ pub enum StoredKind {
     },
     /// A date with its time, or none.
     Instant {},
+    /// The name of a time zone, such as `Atlantic/Canary`.
+    TimeZone {},
     /// A number in a range, with two decimals at most.
     Decimal {
         /// The smallest value.
@@ -116,6 +118,7 @@ impl From<ValueKind> for StoredKind {
             ValueKind::RichText { max } => Self::RichText { max },
             ValueKind::Plugin { of, .. } => Self::Plugin { of: of.to_owned() },
             ValueKind::Instant => Self::Instant {},
+            ValueKind::TimeZone { .. } => Self::TimeZone {},
             ValueKind::Decimal { min, max, .. } => Self::Decimal { min, max },
             ValueKind::Content { max } => Self::Content { max },
             ValueKind::Rows { max, fields } => Self::Rows {
@@ -178,6 +181,11 @@ pub enum ValueKind {
     },
     /// A date with its time, in RFC 3339; an empty text, the default, is none.
     Instant,
+    /// The name of a time zone of the IANA database, such as `Atlantic/Canary`.
+    TimeZone {
+        /// The one chosen when none was.
+        default: &'static str,
+    },
     /// A number in a range, with two decimals at most, such as a grade.
     Decimal {
         /// The smallest value.
@@ -207,6 +215,11 @@ pub enum ValueKind {
 /// Whether a text is an instant, or empty.
 fn instant(text: &str) -> bool {
     text.is_empty() || kampus_common::Timestamp::parse_rfc3339(text).is_ok()
+}
+
+/// Whether a text is the name of a time zone, the one of no known place apart.
+fn time_zone(text: &str) -> bool {
+    jiff::tz::TimeZone::get(text).is_ok_and(|zone| !zone.is_unknown())
 }
 
 /// Whether a number is in a range and has two decimals at most.
@@ -245,9 +258,10 @@ impl ValueKind {
     pub fn default_value(self) -> Value {
         match self {
             Self::Boolean { default } => Value::Bool(default),
-            Self::Choice { default, .. } | Self::Text { default, .. } | Self::Plugin { default, .. } => {
-                Value::String(default.to_owned())
-            }
+            Self::Choice { default, .. }
+            | Self::Text { default, .. }
+            | Self::Plugin { default, .. }
+            | Self::TimeZone { default } => Value::String(default.to_owned()),
             Self::RichText { .. } | Self::Content { .. } | Self::Instant => Value::String(String::new()),
             Self::Integer { default, .. } | Self::Decimal { default, .. } => Value::from(default),
             Self::Rows { .. } => Value::Array(Vec::new()),
@@ -269,6 +283,7 @@ impl ValueKind {
                 Value::String(text),
             ) => text.chars().count() <= max,
             (Self::Instant, Value::String(text)) => instant(text),
+            (Self::TimeZone { .. }, Value::String(text)) => time_zone(text),
             (Self::Decimal { min, max, .. }, Value::Number(n)) => decimal(n, min, max),
             (Self::Rows { max, fields }, Value::Array(rows)) => {
                 rows.len() <= max
@@ -328,6 +343,7 @@ impl ValueKind {
             },
             (Some("plugin"), Value::String(text)) => plugin_code(text),
             (Some("instant"), Value::String(text)) => instant(text),
+            (Some("time_zone"), Value::String(text)) => time_zone(text),
             (Some("decimal"), Value::Number(n)) => match (bound("min"), bound("max")) {
                 (Some(min), Some(max)) => decimal(n, min, max),
                 _ => false,

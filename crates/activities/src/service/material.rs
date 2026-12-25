@@ -258,6 +258,7 @@ impl Activities {
         }
         let around = Around {
             course: target.course,
+            before: None,
             actor: principal(actor),
             services,
         };

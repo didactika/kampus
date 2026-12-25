@@ -70,9 +70,12 @@ const COMMON: Readonly<Record<number, string>> = {
   503: "error.unreachable",
 };
 
+/** What the plugin or the module that refused something says of it: `activity_choice.option_chosen` is `activity_choice.refused.option_chosen`. */
+const refusal = (t: Translate, failure: ApiError): string => textOr(t, failure.code.replace(".", ".refused."), "");
+
 /**
  * `explain(t, failure, { "409": t("…") }, t("…"))`: the message of a failure: the words of the place for its code or
- * its status, then the one its code or its status has everywhere, then `otherwise`, or the general one. Nothing for a change given
+ * its status, then the one its code has everywhere or whoever refused it gives, then the one of its status, then `otherwise`, or the general one. Nothing for a change given
  * up.
  */
 export function explain(t: Translate, failure: unknown, words: Words = {}, otherwise?: string): string | null {
@@ -80,7 +83,8 @@ export function explain(t: Translate, failure: unknown, words: Words = {}, other
   if (failure instanceof ApiError) {
     const known = KNOWN[failure.code];
     const own = words[failure.code] ?? (known ? t(known) : words[String(failure.status)]);
-    if (own) return own;
+    const said = own || refusal(t, failure);
+    if (said) return said;
     const common = COMMON[failure.status];
     if (common) return t(common);
   }
@@ -91,8 +95,9 @@ export function explain(t: Translate, failure: unknown, words: Words = {}, other
 export function fieldProblems(t: Translate, failure: unknown): Readonly<Record<string, string>> {
   if (!(failure instanceof ApiError)) return {};
   const problems: Record<string, string> = {};
+  const otherwise = refusal(t, failure) || t("field.rule.other");
   for (const { field, rule } of failure.fields) {
-    const text = textOr(t, `field.rule.${rule}`, t("field.rule.other"));
+    const text = textOr(t, `field.rule.${rule}`, otherwise);
     if (!problems[field]) problems[field] = text;
     else if (!problems[field].includes(text)) problems[field] += ` ${text}`;
   }

@@ -63,6 +63,8 @@ export interface ParticipantsViewProps {
   readonly instances: readonly InstanceView[];
   /** The roles the person may see the course as, on the tab of people. */
   readonly viewable: readonly ViewAsRole[];
+  /** Whether the person sees when each was last in. */
+  readonly visits: boolean;
   readonly requests: readonly RequestView[];
   readonly groups: readonly GroupView[];
   readonly sets: readonly GroupSetView[];
@@ -74,7 +76,7 @@ export interface ParticipantsViewProps {
 const ICONS: Readonly<Record<ParticipantTab, string>> = { people: "groups", methods: "login", requests: "mark_email_unread", groups: "workspaces" };
 
 /** `<ParticipantsView campus={campus} course={course} tab="people" … />` */
-export function ParticipantsView({ campus, course, tab, tabs, people, instances, viewable, requests, groups, sets, roles, systemGroups }: ParticipantsViewProps) {
+export function ParticipantsView({ campus, course, tab, tabs, people, instances, viewable, visits, requests, groups, sets, roles, systemGroups }: ParticipantsViewProps) {
   const { t } = useI18n();
   return (
     <Stack spacing={2.5}>
@@ -90,7 +92,7 @@ export function ParticipantsView({ campus, course, tab, tabs, people, instances,
           />
         }
       />
-      {tab === "people" ? <PeopleTab campus={campus} course={course} people={people} instances={instances} viewable={viewable} /> : null}
+      {tab === "people" ? <PeopleTab campus={campus} course={course} people={people} instances={instances} viewable={viewable} visits={visits} /> : null}
       {tab === "methods" ? <MethodsTab course={course.id} instances={instances} roles={roles} groups={systemGroups} /> : null}
       {tab === "requests" ? <RequestsTab requests={requests} instances={instances} /> : null}
       {tab === "groups" ? <GroupsTab course={course.id} groups={groups} sets={sets} people={people} /> : null}
