@@ -47,8 +47,6 @@ kind = "module"
 
 [dependencies]
 axum.workspace = true
-bytes.workspace = true
-futures-util.workspace = true
 kampus-access.workspace = true
 kampus-activities = { path = "../../../activities" }
 kampus-activity.workspace = true
@@ -63,9 +61,7 @@ serde.workspace = true
 serde_json.workspace = true
 sqlx.workspace = true
 time.workspace = true
-tokio.workspace = true
 uuid.workspace = true
-zip.workspace = true
 
 [dev-dependencies]
 http-body-util.workspace = true
@@ -73,7 +69,9 @@ kampus-courses = { path = "../../../courses" }
 kampus-events = { path = "../../../events" }
 kampus-server = { path = "../../../server" }
 tempfile.workspace = true
+tokio.workspace = true
 tower.workspace = true
+zip.workspace = true
 
 [lints]
 workspace = true

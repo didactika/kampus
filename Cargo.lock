@@ -2372,6 +2372,7 @@ dependencies = [
  "tokio",
  "tower",
  "uuid",
+ "zip",
 ]
 
 [[package]]
@@ -2396,8 +2397,6 @@ name = "kampus-activity-folder"
 version = "0.1.0"
 dependencies = [
  "axum",
- "bytes",
- "futures-util",
  "http-body-util",
  "kampus-access",
  "kampus-activities",
@@ -2720,6 +2719,7 @@ dependencies = [
  "time",
  "tokio",
  "uuid",
+ "zip",
 ]
 
 [[package]]
