@@ -95,7 +95,8 @@ macro_rules! run {
     };
 }
 
-/// Makes a campus with scopes at any depth, some frozen, roles with any values, overrides anywhere, the platform too, people with grants that
+/// Makes a campus with scopes at any depth, some frozen, roles with any values, overrides anywhere, the platform too and
+/// often two on the same way up, people with grants that
 /// began, ended or did neither, some of another campus, and sessions of whoever sees it as a role.
 async fn grow(w: &World, dice: &mut Dice, platform: ScopeId, others: &[ScopeId]) -> Grown {
     let campus = w.access.create_scope(platform, ScopeKind::Campus).await.unwrap();
@@ -160,20 +161,27 @@ async fn grow(w: &World, dice: &mut Dice, platform: ScopeId, others: &[ScopeId])
         }
     }
     for _ in 0..45 {
+        let (role, permission) = (dice.one(&roles), dice.one(&LOOKED_AT));
         let place = if dice.chance(92) {
             dice.one(&scopes)
         } else {
             platform
         };
-        run!(
-            w,
-            "insert into {access}.permission_override (scope_id, role_id, permission_code, value) values ($1, $2, $3, $4)
-             on conflict do nothing",
-            place.as_uuid(),
-            dice.one(&roles).as_uuid(),
-            dice.one(&LOOKED_AT),
-            dice.value()
-        );
+        let mut set = vec![(place, dice.value())];
+        if dice.chance(60) {
+            set.push((dice.one(&scopes[..5]), dice.one(&["allow", "deny", "forbid"])));
+        }
+        for (place, value) in set {
+            run!(
+                w,
+                "insert into {access}.permission_override (scope_id, role_id, permission_code, value)
+                 values ($1, $2, $3, $4) on conflict do nothing",
+                place.as_uuid(),
+                role.as_uuid(),
+                permission,
+                value
+            );
+        }
     }
     let now = w.clock.now().as_offset_date_time();
     let hours = time::Duration::hours;
