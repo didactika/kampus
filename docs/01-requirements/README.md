@@ -89,6 +89,8 @@ sourceOfTruth: model
 | UC-071 | [Read the results of a survey](./use-cases/reviewSurvey/README.md) | Teacher | survey | RF-052 | [card](../02-analysis/use-cases/reviewSurvey/README.md) | [card](../03-design/use-cases/reviewSurvey/README.md) | [card](../04-implementation/use-cases/reviewSurvey/README.md) | accepted |
 | UC-080 | [Hand in an assignment](./use-cases/handInAssignment/README.md) | Student | assignment | RF-052 | [card](../02-analysis/use-cases/handInAssignment/README.md) | [card](../03-design/use-cases/handInAssignment/README.md) | [card](../04-implementation/use-cases/handInAssignment/README.md) | accepted |
 | UC-081 | [Grade an assignment](./use-cases/gradeAssignment/README.md) | Teacher | assignment | RF-052 | [card](../02-analysis/use-cases/gradeAssignment/README.md) | [card](../03-design/use-cases/gradeAssignment/README.md) | [card](../04-implementation/use-cases/gradeAssignment/README.md) | accepted |
+| UC-100 | [Read a report](./use-cases/readReport/README.md) | Teacher, Manager | reports | RF-082 | [card](../02-analysis/use-cases/readReport/README.md) | [card](../03-design/use-cases/readReport/README.md) | [card](../04-implementation/use-cases/readReport/README.md) | accepted |
+| UC-101 | [Take a report to a file](./use-cases/exportReport/README.md) | Teacher, Manager | reports | RF-083 | [card](../02-analysis/use-cases/exportReport/README.md) | [card](../03-design/use-cases/exportReport/README.md) | [card](../04-implementation/use-cases/exportReport/README.md) | accepted |
 
 ### Use-case diagram
 

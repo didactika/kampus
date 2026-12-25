@@ -1,0 +1,20 @@
+@startuml
+!theme plain
+hide empty members
+skinparam linetype polyline
+top to bottom direction
+
+class "Teacher" as user <<actor>>
+class "Page of a report" as C0 <<boundary>>
+class "Reports service" as C1 <<control>>
+class "Module that declares the report" as C2 <<control>>
+class "Report export" as C3 <<entity>>
+class "File" as C4 <<entity>>
+
+user --> C0 : 1: acts
+C0 --> C1 : 2: asks for a file
+C1 --> C3 : 3: notes, in the transaction of its job
+C1 --> C2 : 4: reads every page with their rights
+C1 --> C4 : 5: keeps the file
+
+@enduml

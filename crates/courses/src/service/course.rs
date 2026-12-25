@@ -45,8 +45,8 @@ use super::{arrange_in, check_version, instant, optional, required, taken, valid
 use crate::permissions::{COURSE_ARCHIVE, COURSE_CREATE, COURSE_DELETE, COURSE_UPDATE};
 use crate::support::sort_key;
 use crate::{
-    CategoryId, Course, CourseFields, CourseId, CourseState, Courses, DEFAULT_LAYOUT, DELETION_GRACE, Place,
-    RecordKind, sql,
+    CategoryId, Course, CourseFields, CourseId, CourseState, Courses, DEFAULT_LAYOUT, DELETION_GRACE, Named,
+    Place, RecordKind, sql,
 };
 use kampus_db::references::ExternalReference;
 
@@ -262,6 +262,34 @@ impl Courses {
         .await
         .map_err(kampus_db::classify)?;
         rows.iter().map(course).collect()
+    }
+
+    /// The courses of a campus, or those whose name has some words. Nothing is checked, as in [`Courses::named`].
+    ///
+    /// # Errors
+    ///
+    /// `unavailable` when the database fails.
+    pub async fn courses_of(&self, campus: ScopeId, words: Option<&str>) -> Result<Vec<Named>> {
+        let words = words.map(str::trim).filter(|words| !words.is_empty());
+        let rows: Vec<(uuid::Uuid, uuid::Uuid, String)> = sqlx::query_as(sql(format!(
+            "select id, scope_id, full_name from {} where campus_id = $1
+             and ($2::text is null or full_name ilike $2 or short_name ilike $2)",
+            self.table("course")
+        )))
+        .bind(campus.as_uuid())
+        .bind(words.map(kampus_identity::service::directory::containing))
+        .fetch_all(self.db.pool())
+        .await
+        .map_err(kampus_db::classify)?;
+        Ok(rows
+            .into_iter()
+            .map(|(id, scope, name)| Named {
+                scope: ScopeId::from_uuid(scope),
+                course: Some(CourseId::from_uuid(id)),
+                category: None,
+                name,
+            })
+            .collect())
     }
 
     /// A course, as stored, read on a connection the caller holds, such as the transaction of a change.

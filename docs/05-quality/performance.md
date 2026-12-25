@@ -35,3 +35,27 @@ The first runs found that a request could hold a database connection while it wa
 ## Limits of this measure
 
 The virtual people share one session, so the cost of opening sessions and of permission checks for many different people is not measured; reads dominate, as on a real campus, and changes such as grading are not part of the mix. It runs on one machine, with the load generator beside the server. The test is repeated before each release on the same hardware, and the results recorded here.
+
+## Reports with 20,000 people
+
+Date: 2026-12-25. Requirement: a page of a report in under 200 ms.
+
+One course with 20,000 people enrolled and its activities, 5,760,028 visits over a year (2.2 GB with its indexes), 10,000 pieces of work handed in and 6,666 people who completed the course; a campus with the same accounts. Release build, one request after another as an administrator, the median of five after one that warms up, pages of 50 rows. Two builds of the server were running on the same machine, so the numbers are higher than on a quiet one.
+
+| Report | First page | Page 20 |
+| --- | --- | --- |
+| Visits of the course; of one activity; of one person; of three days in the past | 65 to 72 ms | 65 to 70 ms |
+| Who has not come in for 7 days (14,470 people) | 82 ms | 88 ms |
+| Participation in an assignment (20,000 people) | 204 ms | 196 ms |
+| Participation in an assignment, those who are missing (10,000) | 195 ms | 150 ms |
+| Participation in a page | 162 ms | 221 ms |
+| Completion of the course (20,000 people) | 187 ms | 230 ms |
+| The reports of the campus | 13 to 24 ms | 14 ms |
+
+Participation and completion stand at the limit: they say how many people they have, which counts everybody expected in the activity or enrolled in the course each time. The page itself is read by its key.
+
+What the query plans led to:
+
+- The visits of an activity were found by the activity and then sorted by person. The unique key is now activity, person, day and course, so the last visits of the 50 people of a page are 50 short reads of the key: from about 400 ms to 162 ms.
+- Three days in the past read the visits from the newest backwards until those days, because the cursor and the period were two conditions of which the index used one. The upper end of both is now one bound, and days in the past take what the newest take.
+- Who opened an activity is looked for in the whole course only when the report is narrowed to those who did or did not, and by the key alone.

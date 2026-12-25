@@ -35,6 +35,7 @@
 //! The service API of users, one file per area.
 
 pub mod audience;
+pub mod counted;
 pub mod group;
 pub mod listing;
 pub mod person;

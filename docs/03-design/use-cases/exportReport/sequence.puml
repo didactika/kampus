@@ -1,0 +1,28 @@
+@startuml
+!theme plain
+skinparam linetype polyline
+skinparam responseMessageBelowArrow true
+
+actor "Teacher" as a
+participant "kampus-api" as api
+participant "Reports" as svc
+participant "Job reports.export" as job
+participant "Module of the report" as mod
+participant "Files" as files
+database "reports schema" as db
+
+a -> api : POST .../reports/{code}/exports
+api -> svc : request_export(actor, code, choices)
+svc -> db : insert export (pending) and its job, together
+svc --> a : 202
+job -> svc : run_exports
+svc -> svc : check again that the person may read it and take it
+loop every page
+  svc -> mod : read(ask)
+end
+svc -> files : store_for(area reports.export, person)
+svc -> db : completed, until a week from now
+a -> api : GET /files/files/{id}/url
+api -> svc : may this person read it?
+svc --> a : the file
+@enduml

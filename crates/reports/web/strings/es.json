@@ -1,0 +1,11 @@
+{
+  "reports.export.job": "Escribir los archivos de los informes",
+  "reports.export.permission": "Llevar los informes a un archivo",
+  "reports.export_expire.job": "Eliminar los archivos de informes cuya semana terminó",
+  "reports.exports.data": "Los informes llevados a un archivo",
+  "reports.file.account": "Cuenta",
+  "reports.file.bytes": "{title} (bytes)",
+  "reports.file.none_since": "Sin registros desde el {since}",
+  "reports.file.share": "{done} de {of}",
+  "reports.name": "Informes"
+}

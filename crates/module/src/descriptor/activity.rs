@@ -412,6 +412,37 @@ impl fmt::Debug for SummaryDeclaration {
     }
 }
 
+/// A question about who took part in one course module, whoever they are: what the reader may see of it is decided by
+/// whoever asks.
+#[derive(Debug, Clone, Copy)]
+pub struct TakingPartAsk<'c> {
+    /// The course module.
+    pub module: Uuid,
+    /// The services of the process.
+    pub services: &'c ServiceContext,
+}
+
+/// How a type tells who took part in one of its course modules, which only it knows: whoever handed in, answered or
+/// wrote, and not whoever only opened it. Of a type without it, what is told is who opened it.
+#[derive(Clone, Copy)]
+pub struct TakingPartDeclaration {
+    /// The permission to look at the work of others.
+    pub review: &'static str,
+    /// The permission to take part, whose holders in the course are expected to.
+    pub take_part: &'static str,
+    /// Everybody who took part, with when they last did.
+    pub read: for<'c> fn(TakingPartAsk<'c>) -> ActivityFuture<'c, HashMap<Uuid, Timestamp>>,
+}
+
+impl fmt::Debug for TakingPartDeclaration {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("TakingPartDeclaration")
+            .field("review", &self.review)
+            .field("take_part", &self.take_part)
+            .finish_non_exhaustive()
+    }
+}
+
 /// A type of activity or material a module provides. A declaration names what the type has and takes the rest from
 /// [`ActivityTypeDeclaration::EMPTY`], so the contract grows without breaking any.
 #[derive(Debug, Clone, Copy)]
@@ -440,6 +471,8 @@ pub struct ActivityTypeDeclaration {
     pub hooks: CourseModuleHooks,
     /// What it tells of them in the list of the activities of a course.
     pub summarise: Option<SummaryDeclaration>,
+    /// Who took part in each, for the report of participation and for whoever writes to those who did not.
+    pub taking_part: Option<TakingPartDeclaration>,
 }
 
 impl ActivityTypeDeclaration {
@@ -456,6 +489,7 @@ impl ActivityTypeDeclaration {
         grades: &[],
         hooks: CourseModuleHooks::NONE,
         summarise: None,
+        taking_part: None,
     };
 
     /// Whether it supports a feature.

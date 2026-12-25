@@ -34,7 +34,7 @@
 
 //! Tests of `kampus-common`: clock.
 
-use kampus_common::{Clock, FixedClock, Timestamp};
+use kampus_common::{Clock, Day, FixedClock, Timestamp};
 
 #[test]
 fn instants_are_utc_with_microseconds() {
@@ -85,5 +85,22 @@ fn the_system_clock_never_goes_back() {
         .collect();
     for thread in threads {
         thread.join().unwrap();
+    }
+}
+
+#[test]
+fn a_day_is_told_as_it_is_written() {
+    let day: Day = "2028-02-29".parse().unwrap();
+    assert_eq!(day.to_string(), "2028-02-29");
+    let json = serde_json::to_string(&day).unwrap();
+    assert_eq!(json, "\"2028-02-29\"");
+    assert_eq!(serde_json::from_str::<Day>(&json).unwrap(), day);
+    assert!("2026-03-09".parse::<Day>().unwrap() < "2026-03-10".parse().unwrap());
+}
+
+#[test]
+fn a_day_there_is_not_is_refused() {
+    for text in ["2026-02-29", "2026-13-01", "14/03/2026", "2026-3-1", ""] {
+        assert!(text.parse::<Day>().is_err(), "{text}");
     }
 }

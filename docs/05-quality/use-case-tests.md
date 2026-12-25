@@ -1,8 +1,8 @@
 # Tests by use case
 
-Date: 2026-12-25. Scope: the 73 use cases, against the end-to-end tests of the web client (`web/tests/e2e`) and the tests of the server (`crates/*/tests`).
+Date: 2026-12-25. Scope: the 75 use cases, against the end-to-end tests of the web client (`web/tests/e2e`) and the tests of the server (`crates/*/tests`).
 
-Result: **65 use cases are done in a browser**, against a running Kampus, by at least one end-to-end test; 6 are covered by the tests of the server alone, and 2 are not built in this version. The reason stands beside each one that has no end-to-end test.
+Result: **65 use cases are done in a browser**, against a running Kampus, by at least one end-to-end test; 8 are covered by the tests of the server alone, and 2 are not built in this version. The reason stands beside each one that has no end-to-end test.
 
 ## How to read it
 
@@ -93,6 +93,8 @@ An end-to-end test does what a person does, from the page where it starts to wha
 | [UC-034 downloadFile](../01-requirements/use-cases/downloadFile/README.md) | [files](../../web/tests/e2e/files.spec.ts): a file of a message goes on from where a cut left it, and its reader opens it whole<br>[activities](../../web/tests/e2e/activities.spec.ts): a page and a file of a course are opened from its content, and being seen completes the one that asks for it |  |
 | [UC-035 retryDeliveries](../01-requirements/use-cases/retryDeliveries/README.md) | [system](../../web/tests/e2e/system.spec.ts): what could not be done is listed, or said that nothing failed<br>[events](../../crates/events/tests/integration/rules.rs): `a_failing_delivery_holds_later_events_of_its_object_dies_and_can_be_replayed`<br>[server](../../crates/server/tests/integration/operations.rs): `the_reactions_that_failed_are_listed_and_done_again` | A failure is not made in a browser: what is done again is tested in the server |
 | [UC-036 reviewAuditLog](../01-requirements/use-cases/reviewAuditLog/README.md) | [system](../../web/tests/e2e/system.spec.ts): the log tells who did what, and keeps to what is asked of it in its address<br>[system](../../web/tests/e2e/system.spec.ts): the log of a course is one of its tabs in the administration<br>[server](../../crates/server/tests/integration/operations.rs): `the_audit_log_is_read_where_someone_may_see_it_with_filters`<br>[events](../../crates/events/tests/integration/rules.rs): `an_audited_event_keeps_an_entry_that_cannot_be_changed` | Taking the log away in a file, and how long it is kept, come with the immutable log of a later phase |
+| [UC-100 readReport](../01-requirements/use-cases/readReport/README.md) | [server](../../crates/server/tests/integration/course_reports.rs): `who_opened_what_is_told_to_whoever_teaches_without_what_they_do_not_see`<br>[server](../../crates/server/tests/integration/campus_reports.rs): `who_has_not_been_in_is_told_the_longest_away_first`<br>[reports](../../crates/reports/tests/integration/reading.rs): `the_reports_of_a_place_are_offered_to_whoever_may_read_them_there` | Its pages in the client are not built yet |
+| [UC-101 exportReport](../01-requirements/use-cases/exportReport/README.md) | [reports](../../crates/reports/tests/integration/files.rs): `a_file_holds_every_row_with_its_titles_and_nothing_a_spreadsheet_would_run`<br>[server](../../crates/server/tests/integration/course_reports.rs): `where_everybody_stands_in_a_course_is_told_and_taken_to_a_file` | Its pages in the client are not built yet |
 | [UC-042 monitorTasks](../01-requirements/use-cases/monitorTasks/README.md) | [system](../../web/tests/e2e/system.spec.ts): when a task is done is changed in the words of people, and it is done at once<br>[system](../../web/tests/e2e/system.spec.ts): a rule nobody can follow is refused beside the field, and changes nothing<br>[server](../../crates/server/tests/integration/operations.rs): `the_background_work_is_followed_repeated_and_stopped`<br>[tasks](../../crates/tasks/tests/integration/rules.rs): `a_failing_job_is_retried_then_fails_with_its_error_and_can_be_retried` |  |
 
 ### Communication
@@ -226,6 +228,12 @@ What happens when a step goes another way, or a rule refuses it, is tested in th
 | UC-057 switchFeature | A1 | Locked above | [customise](../../crates/customise/tests/integration/resolution.rs): `a_flag_resolves_down_to_sections_and_guards_what_it_offers` |
 | UC-058 shareCustomisation | A1 | What the site does not have is left out | [customise](../../crates/customise/tests/integration/packages.rs): `what_needs_something_not_installed_is_left_out_and_the_rest_is_imported` |
 | UC-058 shareCustomisation | A2 | What the scope cannot take, or is locked above | [customise](../../crates/customise/tests/integration/packages.rs): `an_import_that_does_not_fit_the_scope_is_refused_whole` |
+| UC-100 readReport | A1 | Only the people of the groups of the reader | [reports](../../crates/reports/tests/integration/reading.rs): `a_report_of_a_course_is_told_whom_its_reader_may_look_at` |
+| UC-100 readReport | A2 | Nothing recorded, and since when | [server](../../crates/server/tests/integration/course_reports.rs): `who_opened_what_is_told_to_whoever_teaches_without_what_they_do_not_see` |
+| UC-100 readReport | A3, A4 | An activity it needs; what it does not take | [reports](../../crates/reports/tests/integration/reading.rs): `a_report_takes_only_what_it_may_be_narrowed_by` |
+| UC-100 readReport | rules | Who took part, as the type says | [server](../../crates/server/tests/integration/course_reports.rs): `taking_part_is_what_the_type_of_the_activity_says_and_not_that_it_was_opened` |
+| UC-101 exportReport | A1, A4 | Five at once, and a week | [reports](../../crates/reports/tests/integration/files.rs): `a_person_waits_for_five_files_at_most_and_each_goes_after_a_week` |
+| UC-101 exportReport | A2 | The rights of when it is written | [reports](../../crates/reports/tests/integration/files.rs): `a_file_is_written_with_the_rights_there_are_then_and_one_that_fails_stops_no_other` |
 
 ## Where this version differs from the use case
 

@@ -46,6 +46,7 @@ mod operation;
 mod preference;
 mod privacy;
 mod progress;
+mod report;
 mod rule;
 mod setting;
 mod value;
@@ -54,7 +55,7 @@ pub use activity::{
     ACTIVITY_CONTRACT, ActivityFuture, ActivityKind, ActivitySetting, ActivitySummary,
     ActivityTypeDeclaration, CourseModuleHooks, GradeItemDeclaration, Identities, ModuleChange, ModuleCopy,
     ModuleExport, ModuleImport, ModuleReset, OwnWork, PeopleExport, PeopleHooks, PeoplePart, Reviewed,
-    SummaryAsk, SummaryDeclaration, feature,
+    SummaryAsk, SummaryDeclaration, TakingPartAsk, TakingPartDeclaration, feature,
 };
 pub use command::{Argument, Command, CommandContext, CommandFuture};
 pub use condition::{
@@ -74,6 +75,10 @@ pub use operation::{Content, Method, Operation, SchemaOf, schema_of};
 pub use preference::PreferenceDeclaration;
 pub use privacy::{PrivacyFuture, PrivacyHandlerDeclaration, PrivacyRun};
 pub use progress::ProgressRuleDeclaration;
+pub use report::{
+    ReportAsk, ReportCell, ReportChoices, ReportColumn, ReportDeclaration, ReportFilter, ReportFuture,
+    ReportHolds, ReportPage, ReportPlace,
+};
 pub use rule::{RuleActionDeclaration, RuleActionRun, RuleParameter};
 pub use setting::SettingDeclaration;
 pub use value::{ROW_ID, StoredField, StoredKind, ValueKind};
@@ -142,6 +147,8 @@ pub struct Module {
     pub condition_kinds: &'static [ConditionKindDeclaration],
     /// The rules of progress its activity types offer, from `src/settings/activities.rs`.
     pub progress_rules: &'static [ProgressRuleDeclaration],
+    /// The reports it offers, from `src/settings/reports.rs`.
+    pub reports: &'static [ReportDeclaration],
     /// The events it publishes, from `src/events/mod.rs`.
     pub events: &'static [EventDeclaration],
     /// Its reactions to events, from `src/observers/mod.rs`.
@@ -191,6 +198,7 @@ impl Module {
         privacy_handlers: &[],
         condition_kinds: &[],
         progress_rules: &[],
+        reports: &[],
         events: &[],
         listeners: &[],
         jobs: &[],

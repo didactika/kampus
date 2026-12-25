@@ -2337,6 +2337,7 @@ dependencies = [
  "serde_json",
  "sqlx",
  "tempfile",
+ "time",
  "tokio",
  "tower",
  "uuid",
@@ -3105,6 +3106,7 @@ dependencies = [
  "axum",
  "kampus-access",
  "kampus-activities",
+ "kampus-activity",
  "kampus-common",
  "kampus-courses",
  "kampus-customise",
@@ -3190,6 +3192,38 @@ dependencies = [
  "time",
  "tokio",
  "tracing",
+ "uuid",
+]
+
+[[package]]
+name = "kampus-reports"
+version = "0.1.0"
+dependencies = [
+ "axum",
+ "bytes",
+ "jiff 1.1.1",
+ "kampus-access",
+ "kampus-activities",
+ "kampus-common",
+ "kampus-courses",
+ "kampus-customise",
+ "kampus-db",
+ "kampus-events",
+ "kampus-files",
+ "kampus-identity",
+ "kampus-module",
+ "kampus-settings",
+ "kampus-storage",
+ "kampus-storage-opendal",
+ "kampus-tasks",
+ "kampus-users",
+ "schemars 1.2.3",
+ "serde",
+ "serde_json",
+ "sqlx",
+ "tempfile",
+ "time",
+ "tokio",
  "uuid",
 ]
 
@@ -3301,6 +3335,7 @@ dependencies = [
  "kampus-push",
  "kampus-push-webpush",
  "kampus-records",
+ "kampus-reports",
  "kampus-scan",
  "kampus-scan-clamd",
  "kampus-sdk-tools",
