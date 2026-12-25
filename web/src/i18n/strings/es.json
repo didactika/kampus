@@ -1827,6 +1827,7 @@
   "factors.title": "Verificación en dos pasos",
   "factors.unused": "sin uso todavía",
   "factors.used": "último uso {date}",
+  "field.rule.after": "Esta fecha debe ser posterior a la que la precede.",
   "field.rule.after_from": "El final debe ser posterior al inicio.",
   "field.rule.after_starts_at": "El final debe ser posterior al inicio.",
   "field.rule.code": "Utilice únicamente letras minúsculas, dígitos y guiones bajos.",

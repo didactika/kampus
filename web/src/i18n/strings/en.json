@@ -1827,6 +1827,7 @@
   "factors.title": "Two-step verification",
   "factors.unused": "not used yet",
   "factors.used": "last used {date}",
+  "field.rule.after": "This date must come after the one before it.",
   "field.rule.after_from": "The end must come after the start.",
   "field.rule.after_starts_at": "The end must come after the start.",
   "field.rule.code": "Use only lowercase letters, digits and underscores.",
