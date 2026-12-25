@@ -41,6 +41,7 @@ use kampus_access::{Actor, PrincipalId};
 use kampus_common::text::csv::field as csv_field;
 use kampus_common::{Error, PageRequest, Result, Timestamp};
 use kampus_courses::CourseId;
+use kampus_files::{FileId, Files};
 use kampus_module::ServiceContext;
 use rust_decimal::prelude::ToPrimitive;
 use serde_json::json;
@@ -59,6 +60,9 @@ pub const EXPORT_AREA: &str = "records.export";
 
 /// How many exports one run makes.
 const BATCH: i64 = 20;
+
+/// How many files one transaction removes.
+const EXPIRING: i64 = 200;
 
 /// The columns of an export.
 const COLUMNS: &str =
@@ -286,10 +290,9 @@ impl Records {
             if changed == 0 {
                 if let Some(file) = file {
                     services
-                        .service::<kampus_files::Files>()?
-                        .remove(kampus_files::FileId::from_uuid(file))
-                        .await
-                        .ok();
+                        .service::<Files>()?
+                        .remove(FileId::from_uuid(file))
+                        .await?;
                 }
                 continue;
             }
@@ -314,7 +317,7 @@ impl Records {
             Actor::Visitor(_) => return Err(Error::permission_denied("access.denied")),
         };
         let file = services
-            .service::<kampus_files::Files>()?
+            .service::<Files>()?
             .store_for(
                 EXPORT_AREA,
                 scope,
@@ -326,34 +329,37 @@ impl Records {
         Ok(file.id.as_uuid())
     }
 
-    /// Removes the files of the exports whose week ended; returns how many expired.
+    /// Removes the files of the exports whose week ended, at most a batch, and returns how many expired. An export
+    /// names its file until the file goes.
     ///
     /// # Errors
     ///
     /// `unavailable` when the database fails.
     pub async fn expire_exports(&self, services: &ServiceContext) -> Result<u64> {
-        let due = sqlx::query(sql(format!(
-            "select id, file_id from {} where state = 'completed' and expires_at < now()",
+        let mut tx = self.db.begin().await?;
+        let due: Vec<(uuid::Uuid, Option<uuid::Uuid>)> = sqlx::query_as(sql(format!(
+            "select id, file_id from {} where state = 'completed' and expires_at < now()
+             order by expires_at limit $1 for update skip locked",
             self.table("export")
         )))
-        .fetch_all(self.db.pool())
+        .bind(EXPIRING)
+        .fetch_all(&mut *tx)
         .await
         .map_err(kampus_db::classify)?;
-        let files = services.service::<kampus_files::Files>()?;
-        for row in &due {
-            if let Some(file) = row.get::<Option<uuid::Uuid>, _>("file_id") {
-                files.remove(kampus_files::FileId::from_uuid(file)).await.ok();
-            }
-        }
-        let ids: Vec<uuid::Uuid> = due.iter().map(|r| r.get("id")).collect();
+        let (ids, named): (Vec<_>, Vec<_>) = due.into_iter().unzip();
+        services
+            .service::<Files>()?
+            .detach_among_in(&mut tx, named.into_iter().flatten().map(FileId::from_uuid))
+            .await?;
         sqlx::query(sql(format!(
             "update {} set state = 'expired', file_id = null where id = any($1)",
             self.table("export")
         )))
         .bind(&ids)
-        .execute(self.db.pool())
+        .execute(&mut *tx)
         .await
         .map_err(kampus_db::classify)?;
+        tx.commit().await.map_err(kampus_db::classify)?;
         Ok(u64::try_from(ids.len()).unwrap_or(u64::MAX))
     }
 

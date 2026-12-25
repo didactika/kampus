@@ -95,7 +95,7 @@ function depthOf(section: Section, all: readonly Section[]): number {
 export function CourseBuilder({ course, sections, modules, types, groups, records, arranges, governs }: CourseBuilderProps) {
   const { t } = useI18n();
   const router = useRouter();
-  const { busy, run } = useAction({ refresh: true, otherwise: t("builder.failed") });
+  const { busy, refreshing, run } = useAction({ refresh: true, otherwise: t("builder.failed") });
   const [editing, setEditing] = useState<{ readonly module: CourseModule; readonly tab: ModuleTab } | null>(null);
   const [adding, setAdding] = useState<string | null>(null);
   const [asked, setAsked] = useState<SectionAsked | null>(null);
@@ -144,7 +144,7 @@ export function CourseBuilder({ course, sections, modules, types, groups, record
         course={course}
         module={module}
         type={typeOf(module.type)}
-        busy={busy}
+        busy={busy || refreshing}
         onRename={(title) => run(() => changeModule(module, { title }))}
         onEdit={() => setEditing({ module, tab: "general" })}
         onAccess={() => setEditing({ module, tab: "access" })}
