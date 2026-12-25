@@ -59,7 +59,9 @@ They are different things in a plugin, and its loose comparisons mix them. For e
 | A text | Whether it is empty or `"0"`, or is not there |
 | A list | Whether it has nothing in it |
 
-A question whose answer would always be the same stops the function: whoever wrote it knew of another answer, so what the converter knows of the value is not all. A type that is declared changes in the plugin what is of another one, so a function that declares a text and answers no stops too.
+A question whose answer would always be the same stops the function: whoever wrote it knew of another answer, so what the converter knows of the value is not all. A type that is declared changes in the plugin what is of another one, so a function that declares a text and answers no stops too, and one that declares a list and answers a row. A function that answers no in one place and nothing in another stops, because in Kampus both are the same nothing.
+
+A parameter that names a row or an instant may be nothing when its value goes to a column that had 0 for none, is compared with one, or goes to another function that takes nothing there. When its type does not say that nothing is 0, the function stops.
 
 A comparison that tells them apart (`=== null`, `=== false`, `=== 0`, `isset`, `??`) is written when the value can be without one in that way only. Otherwise the function stops: a column that was 0 and now is empty cannot answer what was asked. Two texts that may be numbers are only compared with their types, because `"10" == "1e1"` there.
 
@@ -67,7 +69,7 @@ A column of one digit says yes or no only when the code of the plugin uses it so
 
 ## Names and constants
 
-A text that names something of the plugin has the name of now: a permission, an event, the plugin itself. The name of a table, of a permission of the platform or of a class stops the function. A constant outside a class is known when the plugin gives it a value once, or always the same, in a file that is not a page and without a condition; those of a page only hold while that page is asked for.
+A text that names something of the plugin has the name of now: a permission, an event, the plugin itself. The name of a table, of a permission of the platform or of a class stops the function. So do the address of a page, a name put together with that of the plugin, as the one of a picture, and any text of a function that by its own name answers tables, columns or fields. A constant outside a class is known when the plugin gives it a value once, or always the same, in a file that is not a page and without a condition; those of a page only hold while that page is asked for.
 
 ## What is written
 
@@ -83,6 +85,7 @@ A text that names something of the plugin has the name of now: a permission, an 
 | Whether somebody takes part in a course, with an enrolment that is in force; the course by its identifier | `takes_part`, `courses` |
 | Texts of the plugin without values | The key of the text, which the client shows in the language of whoever reads |
 | A text made ready for a page (`s`, `format_string`), given as it is | The text, because the client makes it ready |
+| What is told to whoever looks at the console (`mtrace`, `debugging`) | Nothing, and the documentation of the function says so |
 | The present, spans of days, hours and minutes, comparisons of instants | `Timestamp`, `later`, `between` |
 | What an event carries | `carried`, by the field of its payload (`carries` in `equivalences.toml`) |
 | Conditions, loops over a list, `break`, `continue`, early answers, errors of the plugin | The same |
@@ -90,7 +93,7 @@ A text that names something of the plugin has the name of now: a permission, an 
 
 ## What stops a function
 
-A statement of SQL written by hand, whole or a part of it kept in a text, a method that a class extending this one has too, because which one runs depends on the object, a table of the platform, something of the platform without an equal, the page and the session, an object with a state of its own, a record without a type, a function given to another one, an `isset` over what is not known, a division, a text ready for a page that is used for something else, a query whose order or whose extra arguments the converter does not read, whatever [is not followed for certain](#what-each-name-holds), and a comparison of values of different types. The report says which one for each function, and how many stop for each reason.
+A statement of SQL written by hand, whole or a part of it kept in a text, a method that a class extending this one has or may have too, because which one runs depends on the object: a class made to be extended may have others in other plugins, unless the method is final or private, a table of the platform, something of the platform without an equal, the page and the session, an object with a state of its own, a record without a type, a function given to another one, an `isset` over what is not known, a division, a text ready for a page that is used for something else, a query whose order or whose extra arguments the converter does not read, whatever [is not followed for certain](#what-each-name-holds), and a comparison of values of different types. The report says which one for each function, and how many stop for each reason.
 
 ## Values that change on the way
 
