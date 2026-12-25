@@ -174,6 +174,10 @@ export const PAGES: readonly string[] = [
   "/calendar?view=week",
   "/calendar?view=agenda",
   "/messages",
+  "/admin/reports/users.absent",
+  "/admin/reports/users.monthly",
+  "/admin/reports/enrol.monthly",
+  "/admin/reports/courses.storage",
   "/admin/communication/notifications",
   "/notifications",
   "/notifications/preferences",
@@ -221,7 +225,7 @@ export const PAGES: readonly string[] = [
 
 /** The pages of a course that whoever teaches it opens, in every tab. */
 export function coursePages(course: string): readonly string[] {
-  return ["/settings", "/settings?tab=settings", "/activities", "/calendar", "/permissions", "/permissions?tab=permissions", "/log", "/bin", "/participants", "/participants?tab=methods", "/participants?tab=requests", "/participants?tab=groups", "/grades", "/grades?tab=setup", "/grades?tab=scales", "/grades?tab=exports", "/progress", "/progress?tab=criteria"].map((page) => `/courses/${course}${page}`);
+  return ["/settings", "/settings?tab=settings", "/activities", "/calendar", "/permissions", "/permissions?tab=permissions", "/log", "/reports", "/reports/activities.visits", "/reports/activities.absent", "/reports/progress.participation", "/reports/progress.completion", "/bin", "/participants", "/participants?tab=methods", "/participants?tab=requests", "/participants?tab=groups", "/grades", "/grades?tab=setup", "/grades?tab=scales", "/grades?tab=exports", "/progress", "/progress?tab=criteria"].map((page) => `/courses/${course}${page}`);
 }
 
 /** `courseTab(page, "grades")`: a page of a course in its tabs, by its part of the address; the menu of the tabs holds those not in sight. */

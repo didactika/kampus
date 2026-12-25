@@ -41,16 +41,17 @@ import { optional } from "../../../api/server";
 import type { ScopeSetting } from "../../../api/types";
 import { AdminFrame } from "../../../features/admin/AdminFrame";
 import { adminMap } from "../../../features/admin/sections";
+import { offeredReports } from "../../../features/reports/report-data";
 import { abilitiesIn } from "../../../features/session/abilities";
 import { signedInAccount } from "../../../features/session/current-account";
 
 /** The frame of every page of the administration, which is not found for whoever administers nothing. */
 export default async function AdminLayout({ children }: { readonly children: ReactNode }) {
   const campus = (await signedInAccount()).campus;
-  const [settings, can] = await Promise.all([optional<ScopeSetting[]>(`/settings/scopes/${campus}`, []), abilitiesIn(campus)]);
-  if (!settings.length && !adminMap([], [...can]).length) notFound();
+  const [settings, can, { reports }] = await Promise.all([optional<ScopeSetting[]>(`/settings/scopes/${campus}`, []), abilitiesIn(campus), offeredReports(campus)]);
+  if (!settings.length && !adminMap([], [...can], reports).length) notFound();
   return (
-    <AdminFrame settings={settings} can={[...can]}>
+    <AdminFrame settings={settings} can={[...can]} reports={reports}>
       {children}
     </AdminFrame>
   );

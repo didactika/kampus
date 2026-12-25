@@ -51,6 +51,7 @@ import { Button, IconTile, SectionCard } from "@kampus/ui";
 
 import type { ScopeSetting } from "../../api/types";
 import { useI18n } from "../../i18n/I18nProvider";
+import type { Report } from "../reports/types";
 import { same } from "./settings/format";
 import { ownPageOf, pageName, tabOf, type AdminPage } from "./sections";
 import { useAdminMap } from "./useAdminMap";
@@ -79,21 +80,23 @@ export interface AdminOverviewProps {
   readonly settings: readonly ScopeSetting[];
   /** The permissions the person holds in the campus. */
   readonly can: readonly string[];
+  /** The reports of the campus they may read. */
+  readonly reports: readonly Report[];
   /** Whether something the platform does by itself failed and waits for somebody. */
   readonly failed: { readonly reactions: boolean; readonly tasks: boolean };
   /** Whether a plugin waits for a decision or does not run as it should. */
   readonly plugins: boolean;
 }
 
-/** `<AdminOverview tab="people" settings={settings} can={can} failed={{ reactions: false, tasks: true }} plugins={false} />` */
-export function AdminOverview({ tab, settings, can, failed, plugins }: AdminOverviewProps) {
+/** `<AdminOverview tab="people" settings={settings} can={can} reports={reports} failed={{ reactions: false, tasks: true }} plugins={false} />` */
+export function AdminOverview({ tab, settings, can, reports, failed, plugins }: AdminOverviewProps) {
   const { t } = useI18n();
-  const map = useAdminMap(settings, can);
+  const map = useAdminMap(settings, can, reports);
   const shown = tabOf(map, tab);
 
   /** The line about a page: what it is for, or for the settings of a module how many there are. */
-  const about = ({ module, label }: AdminPage) => {
-    if (module === undefined) return t(`${label}.short`);
+  const about = ({ module, label, about: line }: AdminPage) => {
+    if (module === undefined) return t(line ?? `${label}.short`);
     const own = settings.filter((s) => s.module === module && ownPageOf(s.group) === null);
     const changed = own.filter((s) => !same(s.value, s.default_value)).length;
     return [t("admin.count.short", { n: own.length }), ...(changed ? [t("admin.count.edited", { n: changed })] : [])].join(" · ");

@@ -1,0 +1,18 @@
+@startuml
+!theme plain
+hide empty members
+skinparam linetype polyline
+top to bottom direction
+
+class "Teacher" as user <<actor>>
+class "Page of a report" as C0 <<boundary>>
+class "Reports service" as C1 <<control>>
+class "Notify service" as C2 <<control>>
+class "Conversation, Message" as C3 <<entity>>
+
+user --> C0 : 1: acts
+C0 --> C1 : 2: sends the message and the choices
+C1 --> C2 : 3: gives the people
+C2 --> C3 : 4: writes
+
+@enduml

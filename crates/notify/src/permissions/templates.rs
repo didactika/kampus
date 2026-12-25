@@ -33,11 +33,12 @@
 // ------------------------------------------------------------------------------
 
 //! The values notify gives in the default role templates, version 1: whoever administers a campus writes its
-//! templates, sets its defaults and writes to anyone of it.
+//! templates, sets its defaults and writes to anyone of it;
+//! whoever teaches writes to many people of a course at once.
 
 use kampus_module::{RoleTemplateDeclaration, Value};
 
-use super::{DEFAULTS_MANAGE, MESSAGE_ANYONE, MESSAGE_ATTACH, TEMPLATE_MANAGE};
+use super::{DEFAULTS_MANAGE, MESSAGE_ANYONE, MESSAGE_ATTACH, MESSAGE_MANY, TEMPLATE_MANAGE};
 
 /// Running the notifications of a campus.
 const RUNNING: &[(&str, Value)] = &[
@@ -45,7 +46,17 @@ const RUNNING: &[(&str, Value)] = &[
     (DEFAULTS_MANAGE, Value::Allow),
     (MESSAGE_ANYONE, Value::Allow),
     (MESSAGE_ATTACH, Value::Allow),
+    (MESSAGE_MANY, Value::Allow),
 ];
+
+/// A role template that writes to many people of its courses at once.
+const fn writing(code: &'static str) -> RoleTemplateDeclaration {
+    RoleTemplateDeclaration {
+        code,
+        version: 1,
+        values: &[(MESSAGE_MANY, Value::Allow)],
+    }
+}
 
 /// The values of this module in the role templates.
 pub const TEMPLATES: &[RoleTemplateDeclaration] = &[
@@ -64,4 +75,7 @@ pub const TEMPLATES: &[RoleTemplateDeclaration] = &[
         version: 1,
         values: &[(MESSAGE_ATTACH, Value::Allow)],
     },
+    writing("manager"),
+    writing("teacher"),
+    writing("non_editing_teacher"),
 ];

@@ -41,10 +41,11 @@ import { useMemo } from "react";
 import type { ScopeSetting } from "../../api/types";
 import { useI18n } from "../../i18n/I18nProvider";
 import { componentName } from "../../i18n/names";
+import type { Report } from "../reports/types";
 import { adminMap, settingModules, type AdminTab } from "./sections";
 
-/** `useAdminMap(settings, can)`: the tabs with what the person may open. */
-export function useAdminMap(settings: readonly ScopeSetting[], can: readonly string[]): readonly AdminTab[] {
+/** `useAdminMap(settings, can, reports)`: the tabs with what the person may open. */
+export function useAdminMap(settings: readonly ScopeSetting[], can: readonly string[], reports: readonly Report[]): readonly AdminTab[] {
   const { t } = useI18n();
-  return useMemo(() => adminMap([...settingModules(settings)].sort((a, b) => componentName(t, a).localeCompare(componentName(t, b))), can), [settings, can, t]);
+  return useMemo(() => adminMap([...settingModules(settings)].sort((a, b) => componentName(t, a).localeCompare(componentName(t, b))), can, reports), [settings, can, reports, t]);
 }

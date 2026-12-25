@@ -1,0 +1,89 @@
+// ------------------------------------------------------------------------------
+//
+//     _  __    _    __  __ ____  _   _ ____
+//    | |/ /   / \  |  \/  |  _ \| | | / ___|
+//    | ' /   / _ \ | |\/| | |_) | | | \___ \
+//    | . \  / ___ \| |  | |  __/| |_| |___) |
+//    |_|\_\/_/   \_\_|  |_|_|    \___/|____/
+//
+//    Knowledge Academic Modular Platform for Universal Study
+//
+// ------------------------------------------------------------------------------
+//
+// This file is part of Kampus - https://github.com/didactika/kampus
+//
+// Kampus is free software: you can redistribute it and/or modify it under the terms of the
+// GNU Affero General Public License as published by the Free Software Foundation, either
+// version 3 of the License, or (at your option) any later version.
+//
+// Kampus is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without
+// even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// GNU Affero General Public License for more details.
+//
+// You should have received a copy of the GNU Affero General Public License along with Kampus.
+// If not, see <https://www.gnu.org/licenses/>.
+//
+// @package   web
+// @copyright 2026 Didactika
+// @author    Hector Arrechea <hectorlazaroarrechea@gmail.com>
+// @license   https://www.gnu.org/licenses/agpl-3.0.html AGPL-3.0-or-later
+// @since     0.1.0
+//
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// ------------------------------------------------------------------------------
+
+/** The reports of the campus and of a course: where they are, what they are narrowed by and what is done with them. */
+
+import { expect, test } from "@playwright/test";
+
+import { adminTab, expectAccessible, firstCourse, moreOfCourse, read, self, SOON, tAccount as t } from "./support";
+
+/** A report offered in a place. */
+interface Offered {
+  readonly reports: readonly { readonly code: string; readonly text: string }[];
+}
+
+test("the reports of the campus are in the tab of the reports, each with its page", async ({ page }) => {
+  const { campus } = await self(page);
+  const { reports } = await read<Offered>(page, `/reports/scopes/${campus}/reports`);
+  expect(reports.length).toBeGreaterThan(0);
+  await page.goto("/admin");
+  await adminTab(page, "reports").click();
+  for (const { text } of reports) await expect(page.getByRole("link", { name: t(text) })).toBeVisible(SOON);
+  await page.getByRole("link", { name: t("users.report.monthly") }).click();
+  await expect(page.getByRole("heading", { level: 1, name: t("users.report.monthly") })).toBeVisible(SOON);
+  const table = page.getByRole("table", { name: t("users.report.monthly") });
+  await expect(table.getByRole("columnheader")).toHaveText([t("users.report.monthly.month"), t("users.report.monthly.made"), t("users.report.monthly.total")]);
+  await expect(table.getByRole("rowheader").first()).toBeVisible();
+  await expect(page.getByRole("button", { name: t("reports.export") })).toBeEnabled();
+  await expectAccessible(page);
+});
+
+test("a report of a course waits for the activity it is about and keeps what it is asked in its address", async ({ page }) => {
+  const course = await firstCourse(page);
+  const [activity] = await read<readonly { readonly id: string; readonly title: string }[]>(page, `/activities/courses/${course}/course-modules`);
+  await (await moreOfCourse(page)).getByRole("menuitem", { name: t("course.page.reports") }).click();
+  await page.getByRole("link", { name: t("progress.report.participation") }).click();
+  await expect(page.getByText(t("reports.activity.first"))).toBeVisible(SOON);
+  await expect(page.getByRole("button", { name: t("reports.export") })).toBeDisabled();
+  await page.goto(`/courses/${course}/reports/progress.participation?activity=${activity!.id}`);
+  const table = page.getByRole("table", { name: t("progress.report.participation") });
+  await expect(table.or(page.getByText(t("reports.none")))).toBeVisible(SOON);
+  await page.getByRole("combobox", { name: t("reports.show") }).click();
+  await page.getByRole("option", { name: t("progress.report.participation.show.missing") }).click();
+  await expect(page).toHaveURL(/show=missing/);
+  await expectAccessible(page);
+});
+
+test("whoever reads a report of people may write to them, and is told that they are not told why", async ({ page }) => {
+  const course = await firstCourse(page);
+  await page.goto(`/courses/${course}/reports/progress.completion`);
+  await page.getByRole("button", { name: t("reports.write") }).click();
+  const dialog = page.getByRole("dialog", { name: t("reports.write") });
+  const send = dialog.getByRole("button", { name: t("reports.write.send") });
+  await expect(send).toBeDisabled();
+  await dialog.getByRole("textbox", { name: t("reports.write.text") }).fill("Hello");
+  await expect(send).toBeEnabled();
+  await dialog.getByRole("button", { name: t("action.cancel") }).click();
+  await expect(dialog).toBeHidden();
+});
