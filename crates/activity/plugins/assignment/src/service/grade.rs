@@ -414,7 +414,6 @@ impl Assignments {
     ) -> Result<BTreeSet<Uuid>> {
         let scope = opened.module.scope;
         self.access.require(actor, GRADE, scope).await?;
-        self.access.require_while_frozen(actor, GRADE, scope).await?;
         let seen = self
             .activities
             .reviewed_among(actor, GRADE, opened.course, &[&opened.module])
