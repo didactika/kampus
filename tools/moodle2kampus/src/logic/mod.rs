@@ -47,6 +47,9 @@ mod condition;
 mod data;
 mod expr;
 mod filter;
+mod known;
+mod names;
+mod objects;
 mod out;
 mod taken;
 mod told;
@@ -58,13 +61,13 @@ use std::rc::Rc;
 use crate::analysis::{Analysis, Parsed};
 use crate::equivalence::Table as Equivalences;
 use crate::model::{
-    Caller, ColumnKind, Field, Logic, LogicState, Model, Operation, Piece, Shape, Table, Taken, name,
+    Caller, ColumnKind, Emptied, Field, Logic, LogicState, Model, Operation, Piece, Shape, Table, Taken, name,
 };
-use crate::php::{Block, ClassDecl, Expr, ExprKind, Function, Resolver, Value};
+use crate::php::{Block, ClassDecl, ClassKind, Expr, ExprKind, Function, Value, Visibility};
 use body::{Body, Held};
 use out::{Out, Writing};
 use taken::Parameter;
-use value::{Code, Fixed, How, Ty, fit};
+use value::{Absent, Code, Fixed, How, Seen, Ty, fit};
 
 pub(crate) use out::outside;
 pub(crate) use value::row_type;
@@ -114,6 +117,8 @@ struct Signature {
     parameters: Vec<Parameter>,
     /// What it answers.
     answers: Ty,
+    /// What is known of what it answers.
+    seen: Seen,
     /// Whether it belongs to the service.
     receiver: bool,
     /// Whether it asks who asks.
@@ -158,8 +163,8 @@ struct Program<'m> {
     equivalences: &'m Equivalences,
     /// Its tables as they are now.
     tables: Vec<Table>,
-    /// Its constants outside classes.
-    constants: BTreeMap<String, Fixed>,
+    /// Its constants outside classes; none for one that is worked out or that has several values.
+    constants: BTreeMap<String, Option<Fixed>>,
     /// Its classes, by name in lower case.
     classes: BTreeMap<String, &'m ClassDecl>,
     /// Its functions.
@@ -176,6 +181,8 @@ struct Run {
     out: Vec<Out>,
     /// Whether each variable changes.
     changes: Vec<bool>,
+    /// Whether nobody could tell what each variable holds, because nothing was put in it.
+    open: Vec<bool>,
     /// Where it stops and why.
     stop: Option<(usize, body::Stop)>,
     /// How many statements there were before each one of the plugin.
@@ -235,14 +242,16 @@ impl<'m> Program<'m> {
         let mut classes = BTreeMap::new();
         let mut functions: BTreeMap<&str, &Function> = BTreeMap::new();
         for file in parsed.php.values() {
-            let mut resolver = Resolver::default();
-            resolver.follow(&file.statements);
-            constants.extend(
-                resolver
-                    .constants
-                    .iter()
-                    .filter_map(|(name, value)| Some((name.clone(), known(value)?))),
-            );
+            for (name, value) in names::constants(file) {
+                constants
+                    .entry(name)
+                    .and_modify(|before| {
+                        if *before != value {
+                            *before = None;
+                        }
+                    })
+                    .or_insert(value);
+            }
             for class in &file.classes {
                 classes
                     .entry(class.full_name.to_ascii_lowercase())
@@ -325,11 +334,17 @@ impl<'m> Program<'m> {
         })
     }
 
-    /// Whether which method runs depends on the object it is asked of.
-    fn depends(&self, class: Option<&ClassDecl>, method: &str) -> bool {
-        self.replaced(class, |other| {
-            other.methods.iter().any(|m| m.name.eq_ignore_ascii_case(method))
-        })
+    /// Whether which method runs depends on the object it is asked of: a class that is there to be extended may have
+    /// others in other plugins.
+    fn depends(&self, class: Option<&'m ClassDecl>, method: &str) -> bool {
+        let is_open = class.filter(|c| is_extended(c)).is_some_and(|class| {
+            self.method(&class.full_name, method)
+                .is_none_or(|(_, found)| !found.is_final && found.visibility != Visibility::Private)
+        });
+        is_open
+            || self.replaced(class, |other| {
+                other.methods.iter().any(|m| m.name.eq_ignore_ascii_case(method))
+            })
     }
 
     /// The class a name means inside another one.
@@ -374,11 +389,12 @@ impl<'m> Program<'m> {
             ExprKind::Text(value) => Some(Fixed::Text(value.clone())),
             ExprKind::Const(name) => {
                 let short = name.rsplit('\\').next().unwrap_or(name);
-                self.constants.get(short).cloned()
+                self.constants.get(short).cloned().flatten()
             }
             ExprKind::ClassConst(of, name) => {
                 if of.eq_ignore_ascii_case("static")
-                    && self.replaced(class, |other| other.constants.iter().any(|c| c.name == *name))
+                    && (class.is_some_and(is_extended)
+                        || self.replaced(class, |other| other.constants.iter().any(|c| c.name == *name)))
                 {
                     return None;
                 }
@@ -445,6 +461,48 @@ impl<'m> Program<'m> {
         self.columns(table)
             .find(|(s, ..)| *s == source)
             .map(|(_, name, ty)| (name.to_owned(), ty))
+    }
+
+    /// What a column by the name it had was when it had no value.
+    fn emptied(&self, table: &str, source: &str) -> Absent {
+        let found = self
+            .tables
+            .iter()
+            .filter(|t| t.name == table)
+            .flat_map(|t| &t.columns)
+            .find(|c| c.source == source);
+        match found {
+            Some(column) if !column.nullable => Absent::Never,
+            Some(column) => match column.emptied {
+                Emptied::Null => Absent::Null,
+                Emptied::Zero => Absent::Zero,
+                Emptied::Either => Absent::Several,
+            },
+            None => Absent::Several,
+        }
+    }
+
+    /// What is known of a column that is read: only a text has there the type it had in the plugin, where the database
+    /// gave the numbers as texts or as numbers.
+    fn read(&self, table: &str, source: &str) -> Seen {
+        let is_text = self
+            .column(table, source)
+            .is_some_and(|(_, ty)| matches!(ty, Ty::Text) || matches!(ty, Ty::Opt(of) if *of == Ty::Text));
+        Seen {
+            absent: self.emptied(table, source),
+            exact: is_text,
+            ..Seen::default()
+        }
+    }
+
+    /// Whether some columns with one value each are those of one row at most.
+    fn is_one(&self, table: &str, columns: &[String]) -> bool {
+        columns.iter().any(|c| c == "id")
+            || self.tables.iter().filter(|t| t.name == table).any(|t| {
+                t.unique
+                    .iter()
+                    .any(|unique| !unique.is_empty() && unique.iter().all(|c| columns.contains(c)))
+            })
     }
 
     /// The type of a column by the name it has now.
@@ -730,6 +788,11 @@ impl<'m> Program<'m> {
                 .or_else(|| fields.get(position));
             if let Some(field) = field {
                 let held = Code::held(format!("asked.{}", field.name), Ty::of_field(field, true));
+                let mut seen = Ty::seen_of_field(field);
+                if !matches!(held.ty, Ty::Opt(_)) {
+                    seen.absent = Absent::Never;
+                }
+                let held = held.with(seen);
                 given.push((parameter.name.clone(), Held::Value(held)));
             }
         }
@@ -803,7 +866,8 @@ impl<'m> Program<'m> {
         let mut answers = Vec::new();
         out::answers(&body.out, &mut answers);
         Run {
-            changes: body.types.iter().map(|(_, changes)| *changes).collect(),
+            changes: body.types.iter().map(|slot| slot.changes).collect(),
+            open: body.types.iter().map(|slot| slot.ty.is_open()).collect(),
             out: body.out,
             stop,
             marks,
@@ -816,8 +880,12 @@ impl<'m> Program<'m> {
     /// Translates a function only the plugin calls: first to know what it answers, and then to answer it.
     fn plugin(&mut self, own: usize, piece: &Piece) -> Finished {
         let function = self.owns[own].function;
-        let (parameters, given) = self.taken(function);
+        let (parameters, given) = self.taken(self.owns[own].class, function);
         let said = taken::answers(function);
+        let declares = function
+            .returns
+            .as_deref()
+            .is_some_and(|ty| taken::is_simple(ty.trim_start_matches('?')));
         let mut frame = Frame {
             given,
             wanted: match &said {
@@ -829,7 +897,9 @@ impl<'m> Program<'m> {
         let mut run = self.run(own, &frame);
         let mut answers = frame.wanted.clone();
         if run.stop.is_none() && answers.is_none() {
-            match answered(&run.answers, said.as_ref()) {
+            match answered(&run.answers, said.as_ref()).and_then(|ty| {
+                taken::declared(function, &run.answers).map_or(Ok(ty), |why| Err(why.to_owned()))
+            }) {
                 Ok(ty) => {
                     frame.wanted = Some(ty.clone());
                     run = self.run(own, &frame);
@@ -861,6 +931,21 @@ impl<'m> Program<'m> {
             ));
         }
         let answers = answers.unwrap_or(Ty::Json);
+        let seen = run
+            .answers
+            .iter()
+            .flatten()
+            .map(Code::seen)
+            .reduce(Seen::or)
+            .unwrap_or_default();
+        let seen = Seen {
+            exact: seen.exact || declares,
+            lone: seen.lone
+                && !parameters
+                    .iter()
+                    .any(|p| matches!(p.ty, Ty::Row(_) | Ty::List(_))),
+            ..seen
+        };
         let writes = run.writes;
         let errors = run.errors.clone();
         let every: Vec<Taken> = parameters
@@ -880,6 +965,7 @@ impl<'m> Program<'m> {
             name: piece.name.clone(),
             parameters,
             answers,
+            seen,
             receiver: logic.receiver,
             actor: logic.actor,
             awaits: logic.awaits,
@@ -902,6 +988,7 @@ impl<'m> Program<'m> {
         let fails = out::fails(&out);
         let writing = Writing {
             changes: &run.changes,
+            open: &run.open,
             answers,
             fails,
         };
@@ -933,11 +1020,15 @@ impl<'m> Program<'m> {
     /// The function of a piece from what was read of its body.
     fn finish(&mut self, own: usize, piece: &Piece, mut run: Run, answers: &Ty, takes: Vec<Taken>) -> Logic {
         let Some((position, stop)) = run.stop.take() else {
-            return Self::whole(piece, run, answers, takes);
+            let mut logic = Self::whole(piece, run, answers, takes);
+            let block = self.owns[own].function.body.as_ref();
+            logic.left.extend(block.and_then(calls::unsaid));
+            return logic;
         };
         let Run {
             mut out,
             changes,
+            open,
             marks,
             errors,
             ..
@@ -949,13 +1040,20 @@ impl<'m> Program<'m> {
             .rposition(|mark| changed.is_some_and(|at| *mark <= at))
             .map_or(position, |first| first.min(position));
         out.truncate(marks.get(from).copied().unwrap_or(out.len()));
-        let begun = out.iter().any(|o| !matches!(o, Out::Let { .. }));
+        out::tidy_beginning(&mut out);
+        let is_answered = out::answer_as(&mut out, &|value| match answers {
+            Ty::Json => value::of_any_type(value),
+            _ => fit(value, answers).ok(),
+        });
+        let begun = is_answered && out.iter().any(|o| !matches!(o, Out::Let { .. }));
         if !begun {
             out.clear();
             errors.clear();
         }
+        let varying = out::changing(&out, &changes);
         let writing = Writing {
-            changes: &changes,
+            changes: &varying,
+            open: &open,
             answers,
             fails: true,
         };
@@ -1011,6 +1109,10 @@ fn answered(left: &[Option<Code>], said: Option<&Ty>) -> Result<Ty, String> {
     if left.iter().all(Option::is_none) {
         return Ok(Ty::Nothing);
     }
+    let is_nothing = |code: &Option<Code>| code.as_ref().is_none_or(|c| c.ty == Ty::Null);
+    if gives && left.iter().any(is_nothing) && left.iter().flatten().any(is_false) {
+        return Err("it answers no in one place and nothing in another".to_owned());
+    }
     let mut found: Option<Ty> = None;
     for code in left {
         let ty = match code {
@@ -1031,6 +1133,11 @@ fn answered(left: &[Option<Code>], said: Option<&Ty>) -> Result<Ty, String> {
         (Some(Ty::Int), Ty::Bool) => Ty::Int,
         _ => found,
     })
+}
+
+/// Whether a class only serves to be part of others.
+fn is_extended(class: &ClassDecl) -> bool {
+    class.is_abstract || class.kind == ClassKind::Trait
 }
 
 /// The name of a parameter in Rust.

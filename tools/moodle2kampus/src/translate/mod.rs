@@ -37,6 +37,7 @@
 mod caches;
 mod declared;
 pub(crate) mod events;
+mod flags;
 mod instance;
 mod messages;
 mod observers;
@@ -66,6 +67,9 @@ pub struct Options {
     /// it is not given.
     pub from: Option<i64>,
 }
+
+/// The plugins Kampus brings.
+const OF_KAMPUS: &str = include_str!("../../data/kampus-plugins.txt");
 
 /// What every translator reads, and the notes they leave.
 struct Context<'p> {
@@ -243,9 +247,11 @@ fn tables(context: &mut Context<'_>) -> Result<(Vec<crate::model::Table>, Vec<cr
     let plugin = &context.analysis.plugin;
     let mut prefixes = vec![format!("{}_", plugin.component), format!("{}_", plugin.name)];
     prefixes.dedup();
+    let flags = flags::Flags::read(context.parsed);
     let mut translator = schema::Translator {
         sources: &sources,
         prefixes: prefixes.clone(),
+        flags: &flags,
         notes: Vec::new(),
     };
     let versions = context
@@ -259,6 +265,7 @@ fn tables(context: &mut Context<'_>) -> Result<(Vec<crate::model::Table>, Vec<cr
     let mut first = schema::Translator {
         sources: &before,
         prefixes,
+        flags: &flags,
         notes,
     };
     let tables = first.tables();
@@ -320,6 +327,16 @@ fn identity(context: &mut Context<'_>, texts: &mut Texts) -> Identity {
         context
             .notes
             .push(Note::check("version.php", 0, plugin.kind.target.note));
+    }
+    if OF_KAMPUS.lines().any(|own| own == component) {
+        context.notes.push(Note::to_do(
+            "version.php",
+            0,
+            format!(
+                "Kampus brings a plugin called {component}, and a campus cannot have two with one name: use that one, or give \
+                 this one another name before it is converted."
+            ),
+        ));
     }
     let title = plugin
         .title

@@ -48,6 +48,7 @@ const TAKEN: &[&str] = &[
     "course_scope",
     "courses",
     "db",
+    "enter",
     "erase",
     "forget",
     "held",

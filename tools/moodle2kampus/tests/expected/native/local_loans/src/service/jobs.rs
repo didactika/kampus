@@ -25,6 +25,9 @@ use crate::{Loans, sql};
 impl Loans {
     /// Remind whoever has something past its time.
     ///
+    /// A draft of `local_loans\task\send_reminders::execute` (line 34 of `classes/task/send_reminders.php`): read one
+    /// against the other before it is used.
+    ///
     /// # Errors
     ///
     /// `unavailable` when the database fails.
@@ -36,7 +39,7 @@ impl Loans {
             return Ok(());
         }
         let rows = sqlx::query_as::<_, LoanRow>(sql(format!(
-            "select {} from {} where returned_at is null and due_at < $1 order by id",
+            "select {} from {} where returned_at is null and (due_at is null or due_at < $1) order by id",
             LoanRow::COLUMNS,
             self.table("loan")
         )))

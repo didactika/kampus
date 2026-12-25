@@ -41,6 +41,9 @@ fn natural(name: &str) -> Vec<(bool, u64, String)> {
 impl Keys {
     /// Hangs a key.
     ///
+    /// A draft of `local_keys\cabinet::hang` (line 32 of `classes/cabinet.php`): read one against the other before it
+    /// is used.
+    ///
     /// # Errors
     ///
     /// `unavailable` when the database fails.
@@ -61,6 +64,9 @@ impl Keys {
     }
 
     /// A key by its identifier.
+    ///
+    /// A draft of `local_keys\cabinet::get_key` (line 43 of `classes/cabinet.php`): read one against the other before
+    /// it is used.
     ///
     /// # Errors
     ///

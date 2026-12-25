@@ -119,6 +119,19 @@ impl Loans {
             .await
     }
 
+    /// Fails unless somebody is let into the course of a scope.
+    ///
+    /// # Errors
+    ///
+    /// `permission_denied` for who is not.
+    pub async fn enter(&self, actor: &Actor, scope: ScopeId) -> Result<()> {
+        if self.courses.enters(actor, scope).await? {
+            Ok(())
+        } else {
+            Err(Error::permission_denied("local_loans.not_let_in"))
+        }
+    }
+
     /// Whether a setting is on in a scope.
     ///
     /// # Errors

@@ -84,6 +84,7 @@ const BOARD: Table = Table {
         Column::new("name", Type::Varchar(12)),
         Column::new("lanes", Type::Integer),
         Column::new("motto", Type::Text),
+        Column::new("closes_at", Type::Timestamptz).nullable(),
         Column::new("written_by", Type::Uuid).nullable(),
         Column::new("updated_at", Type::Timestamptz).default(ColumnDefault::Now),
     ],
@@ -163,6 +164,7 @@ const KEPT: KeptRows = KeptRows {
                 KeptColumn::value("name"),
                 KeptColumn::value("lanes"),
                 KeptColumn::value("motto"),
+                KeptColumn::value("closes_at").optional(),
                 KeptColumn::of("written_by", Holds::Author).optional(),
                 KeptColumn::value("updated_at"),
             ],
@@ -202,6 +204,7 @@ const KEPT: KeptRows = KeptRows {
         follows: &[
             ("name", Follows::Title(12)),
             ("lanes", Follows::Setting("lanes")),
+            ("closes_at", Follows::Instant("closes_at")),
             ("updated_at", Follows::Change),
         ],
         starts: &[("motto", "")],
@@ -235,14 +238,20 @@ static BOARDS: Module = Module {
         summary: "A board with cards",
         icon: "assignment",
         features: &[feature::COPY],
-        settings: &[ActivitySetting {
-            key: "lanes",
-            kind: ValueKind::Integer {
-                min: 1,
-                max: 9,
-                default: 3,
+        settings: &[
+            ActivitySetting {
+                key: "lanes",
+                kind: ValueKind::Integer {
+                    min: 1,
+                    max: 9,
+                    default: 3,
+                },
             },
-        }],
+            ActivitySetting {
+                key: "closes_at",
+                kind: ValueKind::Instant,
+            },
+        ],
         hooks: CourseModuleHooks {
             created: Some(|change| KEPT.created(change)),
             updated: Some(|change| KEPT.updated(change)),
@@ -429,6 +438,23 @@ async fn the_row_of_a_course_module_is_made_with_it_and_follows_it() {
         .await
         .unwrap();
     assert_eq!(s.asked(row).await, expected("Renamed", 7));
+    s.drop().await;
+}
+
+#[tokio::test]
+async fn the_row_of_a_course_module_has_its_date_while_it_has_one() {
+    let s = stage().await;
+    let row = "select extract(epoch from b.closes_at)::bigint as closes from @board b";
+    assert_eq!(s.asked(row).await, json!([{ "closes": null }]));
+    for (closes, expected) in [("2030-01-01T10:00:00Z", json!(1_893_492_000)), ("", Value::Null)] {
+        let mut change = fields("Our first board", 4);
+        change.settings.insert("closes_at".to_owned(), json!(closes));
+        s.activities
+            .update_module(&s.site.administrator, s.module.id, change, None, &s.site.context)
+            .await
+            .unwrap();
+        assert_eq!(s.asked(row).await, json!([{ "closes": expected }]));
+    }
     s.drop().await;
 }
 

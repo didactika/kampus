@@ -42,7 +42,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 /** What the web part of a plugin may import: itself, React, the design system, the API types and the host API. */
-const ALLOWED = [/^\.\.?\//, /^react$/, /^react-dom$/, /^@mui\/material(\/|$)/, /^next\/link$/, /^next\/image$/, /^@kampus\/ui$/, /^@kampus\/sdk$/, /^@kampus\/web\/host(\/(client|lists))?$/];
+const ALLOWED = [/^\.\.?\//, /^react$/, /^react-dom$/, /^@mui\/material(\/|$)/, /^next\/link$/, /^next\/image$/, /^next\/dynamic$/, /^@kampus\/ui$/, /^@kampus\/sdk$/, /^@kampus\/web\/host(\/(client|lists))?$/];
 
 /** What a plugin may not bring as a dependency of its own: two copies of these on one page do not know each other. */
 const SHARED = /^(react|react-dom|next|@mui\/.*|@emotion\/.*|@kampus\/.*)$/;
@@ -63,13 +63,32 @@ function walk(dir) {
   return fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name)]));
 }
 
-/** The keys of the settings a plugin declares: those of a scope carry its name, those of what it offers do not. */
+/**
+ * The keys of the settings a plugin declares: those of a scope carry its name, those of what it offers do not, and those
+ * of the rows of a list come after the key of the list.
+ */
 function settingsOf(plugin, code) {
   const folder = path.join(plugin, 'src', 'settings');
   if (!fs.existsSync(folder)) return [];
   return walk(folder).filter((f) => f.endsWith('.rs'))
-    .flatMap((file) => [...fs.readFileSync(file, 'utf8').matchAll(/\b(?:SettingDeclaration|WidgetSetting|ActivitySetting) \{[\s\S]*?\bkey: "([a-z0-9_.]+)"/g)])
-    .map(([, key]) => `setting.${key.startsWith(`${code}.`) ? key.slice(code.length + 1) : key}`);
+    .flatMap((file) => {
+      const source = fs.readFileSync(file, 'utf8');
+      const above = [];
+      return [...source.matchAll(/^( *)(?:.*\b)?(?:SettingDeclaration|WidgetSetting|ActivitySetting) \{(?:(?!Setting(?:Declaration)? \{)[\s\S])*?\bkey: (?:"([a-z0-9_.]+)"|([A-Z_]+))/gm)].flatMap(([, { length: depth }, written, constant]) => {
+        const key = written ?? new RegExp(`const ${constant}: &str = "([a-z0-9_.]+)"`).exec(source)?.[1];
+        while (above.length && above.at(-1).depth >= depth) above.pop();
+        above.push({ depth, key });
+        return key ? [above.map((one) => one.key).join('.')] : [];
+      });
+    })
+    .map((key) => `setting.${key.startsWith(`${code}.`) ? key.slice(code.length + 1) : key}`);
+}
+
+/** Whether a file next to another works in the browser and comes with the page, not once it is shown. */
+function comesAtOnce(folder, source) {
+  const file = ['.tsx', '.ts'].map((ending) => path.join(folder, `${source}${ending}`)).find((one) => fs.existsSync(one));
+  const text = file ? fs.readFileSync(file, 'utf8') : '';
+  return /^\s*["']use client["'];/m.test(text) && !/from ["']next\/dynamic["']/.test(text);
 }
 
 /** The packages of its own the web part of a plugin brings, and what is wrong with them. */
@@ -136,6 +155,8 @@ export function checkPlugins(root) {
           if (!ALLOWED.some((rule) => rule.test(source)) && !brought.some((name) => source === name || source.startsWith(`${name}/`))) {
             problems.push(`${rel}: a plugin imports ${source}; it may use only @kampus/ui, @kampus/sdk, @kampus/web/host, its client and lists, and what it lists in the dependencies of its package`);
           }
+          // The pages of every type of activity know each of them, so what works in the browser would come with all of them.
+          if (type === 'activity' && !client && /^\.\//.test(source) && !/^\s*import type /.test(statement) && comesAtOnce(path.dirname(file), source)) problems.push(`${rel}: ${source} works in the browser; bring it with next/dynamic, so that it comes only to the page that shows it`);
           // A type is erased when it compiles, so a client component may read the types of the server host.
           if (client && source === '@kampus/web/host' && !/^\s*import type /.test(statement)) problems.push(`${rel}: a client component imports @kampus/web/host/client, never the server host`);
         }

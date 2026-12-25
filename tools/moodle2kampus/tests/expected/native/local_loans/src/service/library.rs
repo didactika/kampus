@@ -21,6 +21,8 @@ use crate::Loans;
 impl Loans {
     /// How many days something is lent for.
     ///
+    /// A draft of `local_loans_days` (line 35 of `lib.php`): read one against the other before it is used.
+    ///
     /// # Errors
     ///
     /// `unavailable` when the database fails.

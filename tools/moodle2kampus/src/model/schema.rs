@@ -111,6 +111,18 @@ pub enum Origin {
     Row,
 }
 
+/// What a column that may be empty now had in the plugin when it had no value.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Emptied {
+    /// Nothing.
+    #[default]
+    Null,
+    /// Zero.
+    Zero,
+    /// Nothing or zero, and it is not known which of them now.
+    Either,
+}
+
 /// A column.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Column {
@@ -130,6 +142,9 @@ pub struct Column {
     pub reference: Option<Reference>,
     /// How its value was kept.
     pub origin: Origin,
+    /// What it had when it had no value.
+    #[serde(skip)]
+    pub emptied: Emptied,
 }
 
 /// The names a column has in a plugin when it says who wrote a row, and not whose it is.
