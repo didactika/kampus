@@ -38,11 +38,14 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use super::Program;
-use super::condition::{Asked, Test};
+use super::condition::{Asked, Test, path};
+pub(super) use super::known::{Fields, Held};
+use super::known::{Known, Slot, Variable};
+use super::objects::{Objects, objects};
 use super::out::{Out, awaits, ends, may_fail, uses};
-use super::value::{Code, Fixed, How, Ty, fit};
+use super::value::{Absent, Code, Fixed, How, Seen, Ty, fit};
 use crate::model::name;
-use crate::php::{Block, ClassDecl, Expr, ExprKind, If, Part, Stmt, StmtKind, expressions};
+use crate::php::{Block, ClassDecl, Expr, ExprKind, If, Part, SHARES, Stmt, StmtKind, expressions};
 
 /// Why a function is not written further, and where.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -64,31 +67,47 @@ pub(super) fn stop<T>(at: &Expr, why: impl Into<String>) -> Done<T> {
     })
 }
 
-/// The fields of a record that is being put together, by the names they had.
-#[derive(Debug, Clone, PartialEq, Eq, Default)]
-pub(super) struct Fields {
-    /// Each field.
-    pub(super) list: Vec<(String, Held)>,
-    /// Whether it is not known which of them it has, or their values.
-    pub(super) unsure: bool,
+/// Why something that runs or not cannot be written.
+const SOMETIMES: &str = "something is done only when a part of a condition holds";
+
+/// The variables of the platform, which no function gives another value.
+const PLATFORM: &[&str] = &[
+    "CFG", "COURSE", "DB", "FULLME", "OUTPUT", "PAGE", "SCRIPT", "SESSION", "SITE", "USER", "this",
+];
+
+/// Why a field of an object that two names may have is not changed.
+const SHARED: &str = "it changes an object that something else may hold too";
+
+/// How many times the block of a loop is read before it is given up.
+const TURNS: usize = 8;
+
+/// What is known at each place where a loop goes on with its next turn or is left.
+#[derive(Debug, Clone, Default)]
+struct Leaves {
+    /// Where it goes on.
+    again: Vec<Known>,
+    /// Where it is left.
+    left: Vec<Known>,
 }
 
-impl Fields {
-    /// A field.
-    pub(super) fn get(&self, name: &str) -> Option<&Held> {
-        self.list.iter().find(|(n, _)| n == name).map(|(_, h)| h)
-    }
-
-    /// Gives a value to a field.
-    pub(super) fn set(&mut self, name: &str, held: Held) {
-        match self.list.iter_mut().find(|(n, _)| n == name) {
-            Some((_, old)) => *old = held,
-            None => self.list.push((name.to_owned(), held)),
-        }
-    }
+/// A loop over a list.
+struct Loop<'l> {
+    /// The variable of each element.
+    php: &'l str,
+    /// The variable of its key.
+    key: Option<&'l str>,
+    /// Whether nobody else holds the elements.
+    lone: bool,
+    /// Whether the block changes a field of the element.
+    changes: bool,
+    /// The list.
+    list: Code,
+    /// The type of the elements.
+    of: Ty,
 }
 
 /// Where a translation was.
+#[derive(Clone)]
 struct Saved {
     /// How many statements it had.
     out: usize,
@@ -96,60 +115,20 @@ struct Saved {
     known: Known,
     /// The names in use.
     names: BTreeMap<String, String>,
-    /// The types of the variables.
-    types: Vec<(Ty, bool)>,
+    /// What its variables have.
+    types: Vec<Slot>,
+    /// What it knew where the loops around are left.
+    leaves: Vec<Leaves>,
     /// The errors.
     errors: BTreeSet<String>,
     /// Whether it changed something.
     writes: bool,
 }
 
-/// What a variable holds.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub(super) enum Held {
-    /// A value.
-    Value(Code),
-    /// A record that is being put together, which is only written when it is used.
-    Fields(Fields),
-    /// An event of the plugin before it is published, by its position, with what it is made with.
-    Event(usize, Fields),
-    /// A notification before it is sent.
-    Message(Fields),
-    /// A cache of the plugin, by its constant.
-    Cache(String),
-    /// Somebody or something of which only its identifier is used.
-    Thing(Code),
-    /// The event a listener receives, with the properties all the events it may be have, each with its field in the
-    /// payload; empty for the object of the event.
-    Heard(Vec<(String, String)>),
-}
-
-/// A variable.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub(super) struct Variable {
-    /// What it holds.
-    pub(super) held: Held,
-    /// Its number, when a statement gave it its name.
-    pub(super) number: Option<usize>,
-    /// The block it was named in.
-    depth: usize,
-}
-
-/// What is known at a point of the function.
-#[derive(Debug, Clone, Default)]
-pub(super) struct Known {
-    /// Its variables.
-    pub(super) variables: BTreeMap<String, Variable>,
-    /// What was found to be there, by its path.
-    pub(super) there: BTreeMap<String, Code>,
-    /// The columns changed in each row that was read.
-    pub(super) changed: BTreeMap<String, BTreeSet<String>>,
-}
-
 /// The names of what every function may have.
 const TAKEN: &[&str] = &[
-    "actor", "asked", "between", "carried", "count", "event", "json", "kept", "later", "messages", "person",
-    "row", "self", "sql", "tx", "waiting",
+    "actor", "asked", "between", "carried", "count", "event", "filled", "json", "kept", "later", "messages",
+    "only", "person", "row", "self", "sql", "trimmed", "tx", "waiting",
 ];
 
 /// A function while it is translated.
@@ -162,8 +141,8 @@ pub(super) struct Body<'b, 'm> {
     pub(super) known: Known,
     /// The statements of the block that is being written.
     pub(super) out: Vec<Out>,
-    /// The type of each variable and whether it changes.
-    pub(super) types: Vec<(Ty, bool)>,
+    /// What the values of each variable have in common.
+    pub(super) types: Vec<Slot>,
     /// What it answers, when it is known before.
     pub(super) wanted: Option<Ty>,
     /// The type each variable that is answered has.
@@ -176,10 +155,16 @@ pub(super) struct Body<'b, 'm> {
     made: usize,
     /// The number of the block.
     depth: usize,
-    /// How many loops there are around.
-    loops: usize,
+    /// What is known where each of the loops around is left.
+    leaves: Vec<Leaves>,
+    /// The variables whose fields change while something else may hold the same object.
+    shared: BTreeSet<String>,
+    /// How many times each variable is named.
+    counts: BTreeMap<String, usize>,
     /// Whether what is worked out now may never be: nothing goes before it.
     pub(super) unsettled: bool,
+    /// How many variables were given a value in the middle of an expression.
+    pub(super) assigned: usize,
     /// Whether somebody asks: a job and a listener have nobody.
     pub(super) actor: bool,
     /// The errors it fails with, for its documentation.
@@ -208,8 +193,11 @@ impl<'b, 'm> Body<'b, 'm> {
             names: BTreeMap::new(),
             made: 0,
             depth: 0,
-            loops: 0,
+            leaves: Vec::new(),
+            shared: BTreeSet::new(),
+            counts: BTreeMap::new(),
             unsettled: false,
+            assigned: 0,
             actor,
             errors: BTreeSet::new(),
             writes: false,
@@ -219,6 +207,10 @@ impl<'b, 'm> Body<'b, 'm> {
     /// Reads what the statements say of the variables before they are translated.
     pub(super) fn prepare(&mut self, block: &Block) {
         inner(block, false, &mut self.inner);
+        Objects {
+            shared: self.shared,
+            counts: self.counts,
+        } = objects(block);
         let Some(wanted) = &self.wanted else { return };
         returned(block, &mut |e| {
             if let ExprKind::Var(variable) = &e.kind {
@@ -234,7 +226,7 @@ impl<'b, 'm> Body<'b, 'm> {
         {
             let (ty, text) = (code.ty.clone(), code.own());
             let name = self.named(php, &ty);
-            let number = self.number(ty.clone());
+            let number = self.number(ty.clone(), code.seen());
             self.out.push(Out::Let {
                 name: name.clone(),
                 variable: number,
@@ -250,23 +242,25 @@ impl<'b, 'm> Body<'b, 'm> {
     }
 
     /// The number of a new variable.
-    pub(super) fn number(&mut self, ty: Ty) -> usize {
-        self.types.push((ty, false));
+    pub(super) fn number(&mut self, ty: Ty, seen: Seen) -> usize {
+        self.types.push(Slot {
+            ty,
+            changes: false,
+            seen,
+        });
         self.types.len() - 1
     }
 
     /// Notes what a variable holds.
     pub(super) fn keep(&mut self, php: &str, held: Held, number: Option<usize>) {
-        self.known
-            .there
-            .retain(|path, _| path != php && !path.starts_with(&format!("{php}->")));
-        self.known.changed.remove(php);
+        self.known.forget_found(php);
         self.known.variables.insert(
             php.to_owned(),
             Variable {
                 held,
                 number,
                 depth: self.depth,
+                home: self.depth,
             },
         );
     }
@@ -295,7 +289,7 @@ impl<'b, 'm> Body<'b, 'm> {
     /// The name of what was found at a path: always the same one, so what was known by it before is not sure any more.
     pub(super) fn found_at(&mut self, path: &str, wanted: &str) -> String {
         let name = self.owned(&format!("={path}"), wanted);
-        self.disturb(&name);
+        self.known.disturb(&name);
         name
     }
 
@@ -314,7 +308,7 @@ impl<'b, 'm> Body<'b, 'm> {
     /// Adds a statement; it fails where nothing may go before the value that is worked out.
     pub(super) fn push(&mut self, at: &Expr, out: Out) -> Done<()> {
         if self.unsettled {
-            return stop(at, "something is done only when a part of a condition holds");
+            return stop(at, SOMETIMES);
         }
         self.out.push(out);
         Ok(())
@@ -323,7 +317,7 @@ impl<'b, 'm> Body<'b, 'm> {
     /// Gives a name to a value.
     pub(super) fn let_be(&mut self, at: &Expr, wanted: &str, code: &Code) -> Done<Code> {
         let name = self.made(wanted);
-        let number = self.number(code.ty.clone());
+        let number = self.number(code.ty.clone(), code.given());
         self.push(
             at,
             Out::Let {
@@ -332,15 +326,9 @@ impl<'b, 'm> Body<'b, 'm> {
                 code: code.own(),
             },
         )?;
-        Ok(Code {
-            how: How::Held,
-            whole: true,
-            contrary: None,
-            fixed: None,
-            text: name,
-            ty: code.ty.clone(),
-            course: code.course.clone(),
-        })
+        let mut named = Code::held(name, code.ty.clone()).with(code.seen());
+        named.course.clone_from(&code.course);
+        Ok(named)
     }
 
     /// A value with the type that is needed.
@@ -361,70 +349,6 @@ impl<'b, 'm> Body<'b, 'm> {
         let inside = std::mem::replace(&mut self.out, before);
         let after = std::mem::replace(&mut self.known, known);
         done.map(|value| (inside, after, value))
-    }
-
-    /// Notes what may have changed in a block that may have run.
-    fn after(&mut self, left: &[Known]) {
-        let mut unsure = Vec::new();
-        for (php, variable) in &self.known.variables {
-            for other in left {
-                let Some(there) = other.variables.get(php) else {
-                    continue;
-                };
-                if there.held != variable.held || there.number != variable.number {
-                    unsure.push(php.clone());
-                }
-            }
-        }
-        for php in unsure {
-            self.doubt(&php);
-        }
-        for other in left {
-            for (php, columns) in &other.changed {
-                if self.known.variables.contains_key(php) {
-                    self.known
-                        .changed
-                        .entry(php.clone())
-                        .or_default()
-                        .extend(columns.iter().cloned());
-                }
-            }
-            self.known
-                .there
-                .retain(|path, code| other.there.get(path) == Some(code));
-        }
-    }
-
-    /// What a variable holds depends now on something that ran or not.
-    fn doubt(&mut self, php: &str) {
-        let Some(variable) = self.known.variables.get_mut(php) else {
-            return;
-        };
-        match &mut variable.held {
-            Held::Fields(fields) | Held::Event(_, fields) | Held::Message(fields) => fields.unsure = true,
-            Held::Value(_) if variable.number.is_some() => {}
-            _ => {
-                self.known.variables.remove(php);
-            }
-        }
-    }
-
-    /// The records whose fields were written with a name that holds something else from now on are not sure any more.
-    fn disturb(&mut self, name: &str) {
-        fn inside(fields: &Fields, name: &str) -> bool {
-            fields.list.iter().any(|(_, held)| match held {
-                Held::Value(code) | Held::Thing(code) => uses(&code.text, name),
-                Held::Fields(fields) => inside(fields, name),
-                _ => false,
-            })
-        }
-        for variable in self.known.variables.values_mut() {
-            if let Held::Fields(fields) | Held::Event(_, fields) | Held::Message(fields) = &mut variable.held
-                && inside(fields, name)
-            {
-                fields.unsure = true;
-            }
-        }
     }
 
     /// Translates the statements of the function: how many were written before each one, and where it stops, and why,
@@ -465,11 +389,20 @@ impl<'b, 'm> Body<'b, 'm> {
             })
         };
         match &statement.kind {
-            StmtKind::Global(_) | StmtKind::Nothing => Ok(()),
+            StmtKind::Global(names) => {
+                for php in names {
+                    self.known.forget(php);
+                }
+                Ok(())
+            }
+            StmtKind::Nothing => Ok(()),
             StmtKind::Block(inside) => self.block(inside),
             StmtKind::Expr(e) => self.alone(e),
             StmtKind::Return(value) => self.leave(statement.span.line, value.as_ref()),
             StmtKind::If(choice) => self.choose(choice, rest),
+            StmtKind::Switch(subject, _) if path(subject).is_none() => {
+                refuse("it chooses among cases by something that is worked out")
+            }
             StmtKind::Switch(subject, cases) => {
                 let choice = switched(subject, cases).ok_or_else(|| Stop {
                     line: statement.span.line,
@@ -478,12 +411,17 @@ impl<'b, 'm> Body<'b, 'm> {
                 self.choose(&choice, rest)
             }
             StmtKind::Foreach(subject, key, value, inside) => self.each(subject, key.as_ref(), value, inside),
-            StmtKind::Break if self.loops > 0 => {
-                self.out.push(Out::Break);
-                Ok(())
-            }
-            StmtKind::Continue if self.loops > 0 => {
-                self.out.push(Out::Continue);
+            StmtKind::Break | StmtKind::Continue if !self.leaves.is_empty() => {
+                let known = self.known.clone();
+                let goes_on = statement.kind == StmtKind::Continue;
+                if let Some(leaves) = self.leaves.last_mut() {
+                    if goes_on {
+                        leaves.again.push(known);
+                    } else {
+                        leaves.left.push(known);
+                    }
+                }
+                self.out.push(if goes_on { Out::Continue } else { Out::Break });
                 Ok(())
             }
             StmtKind::Unset(what) => self.unset(what),
@@ -500,13 +438,15 @@ impl<'b, 'm> Body<'b, 'm> {
     fn unset(&mut self, what: &[Expr]) -> Done<()> {
         for e in what {
             match &e.kind {
-                ExprKind::Var(php) => {
-                    self.known.variables.remove(php);
-                }
+                ExprKind::Var(php) => self.known.forget(php),
                 ExprKind::Property(object, field) => {
                     let ExprKind::Var(php) = &object.kind else {
                         return stop(e, "it takes something out of what holds it");
                     };
+                    if self.shared.contains(php) {
+                        return stop(e, SHARED);
+                    }
+                    self.known.there.remove(&format!("{php}->{field}"));
                     match self.known.variables.get_mut(php).map(|v| &mut v.held) {
                         Some(Held::Fields(fields)) => fields.list.retain(|(name, _)| name != field),
                         _ => return stop(e, "it takes a field out of a record"),
@@ -534,9 +474,9 @@ impl<'b, 'm> Body<'b, 'm> {
                 let operator = if operator.starts_with('+') { "+" } else { "-" };
                 self.assign(target, Some(operator), &one)
             }
-            ExprKind::Binary(operator, _, then) if operator == "||" => {
-                let is_guard =
-                    matches!(&then.kind, ExprKind::Call(name, _) if name == "die" || name == "exit");
+            ExprKind::Binary(operator, first, then) if operator == "||" => {
+                let is_guard = matches!(&first.kind, ExprKind::Call(name, _) if name == "defined")
+                    && matches!(&then.kind, ExprKind::Call(name, _) if name == "die" || name == "exit");
                 if is_guard {
                     return Ok(());
                 }
@@ -639,6 +579,12 @@ impl<'b, 'm> Body<'b, 'm> {
 
     /// Gives a value to something.
     pub(super) fn assign(&mut self, target: &Expr, operator: Option<&str>, value: &Expr) -> Done<()> {
+        if self.unsettled {
+            return stop(target, SOMETIMES);
+        }
+        if operator == Some(SHARES) {
+            return stop(target, "it makes a variable another name of something");
+        }
         let whole;
         let value = if let Some(operator) = operator {
             whole = Expr {
@@ -664,6 +610,7 @@ impl<'b, 'm> Body<'b, 'm> {
                 self.bind(value, php, held)
             }
             ExprKind::Property(object, field) => match &object.kind {
+                ExprKind::Var(php) if self.shared.contains(php) => stop(target, SHARED),
                 ExprKind::Var(php) => self.assign_field(target, php, field, value),
                 _ => stop(target, "it changes something inside another thing"),
             },
@@ -685,47 +632,37 @@ impl<'b, 'm> Body<'b, 'm> {
 
     /// Gives a variable what it holds.
     pub(super) fn bind(&mut self, at: &Expr, php: &str, held: Held) -> Done<()> {
+        if self.unsettled {
+            return stop(at, SOMETIMES);
+        }
+        if PLATFORM.contains(&php) {
+            return stop(at, "it changes a variable of the platform");
+        }
+        let before = self.known.variables.get(php).cloned();
+        if before.as_ref().is_some_and(Variable::is_shade) {
+            return stop(
+                at,
+                "a variable changes in the block that saw whether it was there",
+            );
+        }
         let Held::Value(code) = held else {
-            let outer = self
-                .known
-                .variables
-                .get(php)
-                .is_some_and(|v| matches!(v.held, Held::Value(_)) && v.depth != self.depth);
+            let outer = before.is_some_and(|v| matches!(v.held, Held::Value(_)) && v.depth != self.depth);
             if outer {
                 return stop(at, "a variable holds things of different types");
             }
+            let held = self.worked_out(at, php, held)?;
             self.keep(php, held, None);
             return Ok(());
         };
-        let before = self.known.variables.get(php).cloned();
         if let Some(Variable {
             held: Held::Value(old),
             number,
             depth,
+            ..
         }) = before
             && depth != self.depth
         {
-            let Some(number) = number else {
-                return stop(at, "a parameter changes on a condition");
-            };
-            let ty = self
-                .types
-                .get(number)
-                .map_or(old.ty.clone(), |(ty, _)| ty.clone());
-            let both = match ty.both(&code.ty) {
-                Some(both) if ty.is_open() => both,
-                _ => ty,
-            };
-            let value = self.fitted(at, &code, &both)?;
-            if let Some(entry) = self.types.get_mut(number) {
-                *entry = (both, true);
-            }
-            self.disturb(&old.text);
-            self.known
-                .there
-                .retain(|path, _| path != php && !path.starts_with(&format!("{php}->")));
-            self.known.changed.remove(php);
-            return self.push(at, Out::Do(format!("{} = {}", old.text, value.own())));
+            return self.renew(at, php, &code, &old, number);
         }
         let made = code.how == How::Held
             && self
@@ -737,6 +674,9 @@ impl<'b, 'm> Body<'b, 'm> {
             return Ok(());
         }
         let ty = match self.hints.get(php) {
+            Some(hint) if code.ty == Ty::Null && !matches!(hint, Ty::Opt(_)) => {
+                Ty::Opt(Box::new(hint.clone()))
+            }
             Some(hint) if code.ty.is_open() || matches!(hint, Ty::Opt(_)) && self.inner.contains(php) => {
                 hint.clone()
             }
@@ -744,8 +684,8 @@ impl<'b, 'm> Body<'b, 'm> {
         };
         let value = self.fitted(at, &code, &ty)?;
         let name = self.named(php, &ty);
-        self.disturb(&name);
-        let number = self.number(ty.clone());
+        self.known.disturb(&name);
+        let number = self.number(ty.clone(), value.given());
         let annotated = match (&value.fixed, &ty) {
             (Some(Fixed::Int(_)), Ty::Int) => format!("{}_i64", value.text),
             _ => value.own(),
@@ -764,9 +704,81 @@ impl<'b, 'm> Body<'b, 'm> {
         Ok(())
     }
 
+    /// Gives another value to a variable of a block around this one.
+    fn renew(&mut self, at: &Expr, php: &str, code: &Code, old: &Code, number: Option<usize>) -> Done<()> {
+        let Some(number) = number else {
+            return stop(at, "a parameter changes on a condition");
+        };
+        let ty = self.types[number].ty.clone();
+        let both = match ty.both(&code.ty) {
+            Some(both) if ty.is_open() => both,
+            _ => ty,
+        };
+        let value = self.fitted(at, code, &both)?;
+        let had = Slot {
+            ty: both.clone(),
+            changes: true,
+            seen: self.types[number].seen,
+        };
+        let was_nothing = std::mem::replace(&mut self.types[number], had).ty == Ty::Null;
+        let given = value.given();
+        let slot = &mut self.types[number].seen;
+        *slot = Seen {
+            lone: given.lone && (slot.lone || was_nothing),
+            ..given.or(*slot)
+        };
+        self.known.disturb(&old.text);
+        self.known.forget_found(php);
+        if let Some(variable) = self.known.variables.get_mut(php) {
+            variable.held = Held::Value(Code::held(old.text.clone(), both));
+        }
+        self.push(at, Out::Do(format!("{} = {}", old.text, value.own())))
+    }
+
+    /// A record whose fields are worked out where it is made, and not each time somebody reads them.
+    fn worked_out(&mut self, at: &Expr, called: &str, held: Held) -> Done<Held> {
+        Ok(match held {
+            Held::Fields(fields) => Held::Fields(self.fields_worked_out(at, called, fields)?),
+            Held::Message(fields) => Held::Message(self.fields_worked_out(at, called, fields)?),
+            Held::Event(event, fields) => Held::Event(event, self.fields_worked_out(at, called, fields)?),
+            other => other,
+        })
+    }
+
+    /// The same, for its fields.
+    fn fields_worked_out(&mut self, at: &Expr, called: &str, fields: Fields) -> Done<Fields> {
+        let mut done = Fields::default();
+        for (name, held) in fields.list {
+            let held = self.part_worked_out(at, &format!("{called}_{name}"), held)?;
+            done.list.push((name, held));
+        }
+        Ok(done)
+    }
+
+    /// A field worked out now, with a name of its own when what it is may change or fail.
+    fn part_worked_out(&mut self, at: &Expr, called: &str, held: Held) -> Done<Held> {
+        match held {
+            Held::Value(code) if may_fail(&code.text) || awaits(&code.text) || uses(&code.text, "self") => {
+                let named = self.let_be(at, &name::column(&name::snake(called)), &code)?;
+                Ok(Held::Value(named))
+            }
+            other => self.worked_out(at, called, other),
+        }
+    }
+
     /// Gives a value to a field of a record.
     fn assign_field(&mut self, target: &Expr, php: &str, field: &str, value: &Expr) -> Done<()> {
-        let holds = self.known.variables.get(php).map(|v| v.held.clone());
+        if self.unsettled {
+            return stop(target, SOMETIMES);
+        }
+        let holds = self.known.variables.get(php).cloned();
+        if holds.as_ref().is_some_and(Variable::is_shade) {
+            return stop(
+                target,
+                "a variable changes in the block that saw whether it was there",
+            );
+        }
+        let holds = holds.map(|v| v.held);
         let is_new = matches!(&holds, Some(Held::Value(list)) if super::filter::is_empty(list) || self.is_new_list(php));
         if is_new {
             self.keep(php, Held::Fields(Fields::default()), None);
@@ -774,16 +786,9 @@ impl<'b, 'm> Body<'b, 'm> {
         }
         match holds {
             Some(Held::Fields(_) | Held::Message(_) | Held::Event(..)) => {
-                let mut held = self.hold(value, None)?;
-                if let Held::Value(code) = &held
-                    && (may_fail(&code.text) || awaits(&code.text))
-                {
-                    held = Held::Value(self.let_be(
-                        value,
-                        &format!("{}_{}", name::snake(php), name::column(field)),
-                        code,
-                    )?);
-                }
+                let held = self.hold(value, None)?;
+                let held = self.part_worked_out(value, &format!("{php}_{field}"), held)?;
+                self.known.there.remove(&format!("{php}->{field}"));
                 if let Some(Held::Fields(fields) | Held::Message(fields)) =
                     self.known.variables.get_mut(php).map(|v| &mut v.held)
                 {
@@ -792,40 +797,7 @@ impl<'b, 'm> Body<'b, 'm> {
                 }
                 stop(target, "it changes an event that is made")
             }
-            Some(Held::Value(row)) => {
-                let Ty::Row(table) = &row.ty else {
-                    return stop(target, "it changes a field of something that is not a row");
-                };
-                let Some((column, ty)) = self.program.column(table, field) else {
-                    return stop(
-                        target,
-                        format!("a row of `{table}` is given `{field}`, which is not one of its columns"),
-                    );
-                };
-                if row.how == How::Lent {
-                    return stop(target, "it changes a row that somebody else holds");
-                }
-                let number = self.known.variables.get(php).and_then(|v| v.number);
-                let Some(number) = number else {
-                    return stop(target, "it changes a row that somebody else holds");
-                };
-                let value_of = self.value_as(value, Some(&ty))?;
-                let fitted = self.fitted(value, &value_of, &ty)?;
-                if let Some(entry) = self.types.get_mut(number) {
-                    entry.1 = true;
-                }
-                self.disturb(&row.text);
-                self.known.there.remove(&format!("{php}->{field}"));
-                self.known
-                    .changed
-                    .entry(php.to_owned())
-                    .or_default()
-                    .insert(column.clone());
-                self.push(
-                    target,
-                    Out::Do(format!("{}.{column} = {}", row.text, fitted.own())),
-                )
-            }
+            Some(Held::Value(row)) => self.assign_column(target, php, &row, field, value),
             _ => stop(
                 target,
                 format!("what `{}` holds is not known here", name::snake(php)),
@@ -833,23 +805,87 @@ impl<'b, 'm> Body<'b, 'm> {
         }
     }
 
+    /// Gives a value to a column of a row that was read.
+    fn assign_column(&mut self, target: &Expr, php: &str, row: &Code, field: &str, value: &Expr) -> Done<()> {
+        let Ty::Row(table) = &row.ty else {
+            return stop(target, "it changes a field of something that is not a row");
+        };
+        let Some((column, ty)) = self.program.column(table, field) else {
+            return stop(
+                target,
+                format!("a row of `{table}` is given `{field}`, which is not one of its columns"),
+            );
+        };
+        let number = self.known.variables.get(php).and_then(|v| v.number);
+        let Some(number) = number.filter(|n| row.how != How::Lent && self.types[*n].seen.lone) else {
+            return stop(target, "it changes a row that somebody else holds");
+        };
+        let value_of = self.value_as(value, Some(&ty))?;
+        let fitted = self.kept_in(value, &value_of, table, field)?;
+        self.types[number].changes = true;
+        self.known.disturb(&row.text);
+        self.known.there.remove(&format!("{php}->{field}"));
+        self.known
+            .changed
+            .entry(php.to_owned())
+            .or_default()
+            .insert(column.clone());
+        self.push(
+            target,
+            Out::Do(format!("{}.{column} = {}", row.text, fitted.own())),
+        )
+    }
+
+    /// A value for a column: with its type, and, when it is not there, with what the column had then.
+    pub(super) fn kept_in(&self, at: &Expr, value: &Code, table: &str, field: &str) -> Done<Code> {
+        let Some((column, ty)) = self.program.column(table, field) else {
+            return stop(at, format!("`{field}` is not a column of `{table}` any more"));
+        };
+        let code = self
+            .program
+            .shaped(value, &ty)
+            .or_else(|why| stop(at, format!("`{column}` of `{table}`: {why}")))?;
+        if code.seen().shown {
+            return stop(at, super::calls::FOR_A_PAGE);
+        }
+        let had = self.program.emptied(table, field);
+        let given = code.seen().absent;
+        if !matches!(ty, Ty::Opt(_)) || had.takes(given) || (had, given) == (Absent::Zero, Absent::False) {
+            Ok(code)
+        } else {
+            stop(
+                at,
+                format!("`{column}` of `{table}` is left empty with something else than what it had"),
+            )
+        }
+    }
+
     /// Whether a variable is a list nobody put anything in, named in this block.
     fn is_new_list(&self, php: &str) -> bool {
         self.known.variables.get(php).is_some_and(|v| {
-            let ty = v.number.and_then(|n| self.types.get(n)).map(|(ty, _)| ty);
+            let ty = v.number.and_then(|n| self.types.get(n)).map(|slot| &slot.ty);
             v.depth == self.depth && matches!(ty, Some(Ty::List(of)) if **of == Ty::Unknown)
         })
     }
 
     /// Adds an element to a list.
     fn add(&mut self, target: &Expr, php: &str, value: &Expr) -> Done<()> {
+        if self.unsettled {
+            return stop(target, SOMETIMES);
+        }
+        if self.known.variables.get(php).is_some_and(Variable::is_shade) {
+            return stop(
+                target,
+                "a variable changes in the block that saw whether it was there",
+            );
+        }
         let Some(Variable {
             held: Held::Value(list),
             number: Some(number),
             ..
         }) = self.known.variables.get(php).cloned()
         else {
-            let empty = matches!(self.known.variables.get(php).map(|v| &v.held), Some(Held::Fields(f)) if f.list.is_empty() && !f.unsure);
+            let empty = matches!(self.known.variables.get(php).map(|v| &v.held), Some(Held::Fields(f)) if f.list.is_empty());
             if empty {
                 return stop(target, "a list is filled on a condition");
             }
@@ -858,7 +894,7 @@ impl<'b, 'm> Body<'b, 'm> {
                 format!("what `{}` holds is not known here", name::snake(php)),
             );
         };
-        let ty = self.types.get(number).map_or(list.ty, |(ty, _)| ty.clone());
+        let ty = self.types[number].ty.clone();
         let Ty::List(of) = ty else {
             return stop(target, "it adds an element to something that is not a list");
         };
@@ -870,18 +906,37 @@ impl<'b, 'm> Body<'b, 'm> {
             _ => *of,
         };
         let code = self.fitted(value, &code, &of)?;
-        if let Some(entry) = self.types.get_mut(number) {
-            *entry = (Ty::List(Box::new(of)), true);
-        }
-        self.disturb(&list.text);
+        self.types[number] = Slot {
+            ty: Ty::List(Box::new(of)),
+            changes: true,
+            seen: Seen {
+                keyed: false,
+                lone: false,
+                ..self.types[number].seen
+            },
+        };
+        self.known.disturb(&list.text);
         self.push(target, Out::Do(format!("{}.push({})", list.text, code.own())))
     }
 
-    /// Runs a block for each element of a list.
+    /// Runs a block for each element of a list. What is known at the beginning of the block is what holds in every turn:
+    /// the block is read again with less until that is so.
     fn each(&mut self, subject: &Expr, key: Option<&Expr>, value: &Expr, inside: &Block) -> Done<()> {
         let ExprKind::Var(php) = &value.kind else {
-            return stop(value, "it takes each element apart");
+            return stop(
+                value,
+                "it takes each element apart, or changes the list through it",
+            );
         };
+        let keyed = match key.map(|k| &k.kind) {
+            None => None,
+            Some(ExprKind::Var(key)) if key != php => Some(key.clone()),
+            Some(_) => return stop(subject, "it goes through a list by keys that are not a variable"),
+        };
+        if PLATFORM.contains(&php.as_str()) || keyed.as_ref().is_some_and(|k| PLATFORM.contains(&k.as_str()))
+        {
+            return stop(value, "it changes a variable of the platform");
+        }
         let held = self.hold(subject, None)?;
         let list = self.settle(subject, &held, None)?;
         let Ty::List(of) = list.ty.clone() else {
@@ -896,55 +951,93 @@ impl<'b, 'm> Body<'b, 'm> {
         if of.is_open() {
             return stop(subject, "it goes through a list whose elements are not known");
         }
-        let changes = changes_field(inside, php);
-        let name = self.named(php, &of);
-        let number = self.number((*of).clone());
-        let (pattern, over, element) = match (list.how, of.is_copy()) {
+        let once = matches!(&subject.kind, ExprKind::Var(list) if self.counts.get(list) == Some(&2));
+        let goes = Loop {
+            php,
+            key: keyed.as_deref(),
+            lone: list.seen().lone && (list.how == How::Free || once && self.leaves.is_empty()),
+            changes: changes_field(inside, php),
+            list,
+            of: *of,
+        };
+        let start = self.saved();
+        let mut start_of_turn = self.known.clone();
+        let mut slots = self.types.clone();
+        for _ in 0..TURNS {
+            self.known = start_of_turn.clone();
+            let (out, again, left) = self.turn(&goes, inside)?;
+            let mut next = start_of_turn.clone();
+            next.agree(&again);
+            let after = self.types[..slots.len()].to_vec();
+            if next == start_of_turn && after == slots {
+                self.known = next;
+                self.known.agree(&left);
+                for name in std::iter::once(php).chain(&keyed) {
+                    self.known.forget(name);
+                }
+                return self.push(subject, out);
+            }
+            self.back_to(start.clone());
+            self.types.clone_from(&after);
+            (start_of_turn, slots) = (next, after);
+        }
+        stop(
+            subject,
+            "what it knows changes from one turn of a loop to the next",
+        )
+    }
+
+    /// Reads the block of a loop once: the loop, what is known where a turn ends and what is known where it is left.
+    fn turn(&mut self, goes: &Loop<'_>, inside: &Block) -> Done<(Out, Vec<Known>, Vec<Known>)> {
+        let (list, of) = (&goes.list, &goes.of);
+        let name = self.named(goes.php, of);
+        self.known.disturb(&name);
+        let (pattern, over, mut element) = match (list.how, of.is_copy()) {
             (How::Free, _) => (
                 name.clone(),
                 list.text.clone(),
-                Code::held(name.clone(), (*of).clone()),
+                Code::held(name.clone(), of.clone()),
             ),
             (_, true) => (
                 name.clone(),
                 format!("{}.iter().copied()", list.piece()),
-                Code::held(name.clone(), (*of).clone()),
+                Code::held(name.clone(), of.clone()),
             ),
-            (_, false) if changes => (name.clone(), list.own(), Code::held(name.clone(), (*of).clone())),
-            (_, false) => (name.clone(), list.lend(), Code::lent(name.clone(), (*of).clone())),
+            (_, false) if goes.changes => (name.clone(), list.own(), Code::held(name.clone(), of.clone())),
+            (_, false) => (name.clone(), list.lend(), Code::lent(name.clone(), of.clone())),
         };
-        let keyed = match key.map(|k| &k.kind) {
-            None => None,
-            Some(ExprKind::Var(key)) => Some(key.clone()),
-            Some(_) => return stop(subject, "it goes through a list by keys that are not a variable"),
-        };
-        self.loops += 1;
+        element = element.with(Seen {
+            lone: goes.lone,
+            ..Seen::default()
+        });
+        let number = self.number(of.clone(), element.seen());
+        self.leaves.push(Leaves::default());
         let done = self.nested(|body| {
-            body.keep(php, Held::Value(element), Some(number));
-            if let Some(key) = &keyed {
-                body.known.variables.remove(key);
-                if matches!(*of, Ty::Row(_)) {
+            body.keep(goes.php, Held::Value(element), Some(number));
+            if let Some(key) = goes.key {
+                body.known.forget(key);
+                if matches!(of, Ty::Row(_)) && list.seen().keyed {
                     let id = Held::Value(Code::held(format!("{name}.id"), Ty::Uuid));
                     body.keep(key, id, None);
                 }
             }
             body.block(inside)
         });
-        self.loops -= 1;
+        let Leaves { mut again, left } = self.leaves.pop().unwrap_or_default();
         let (mut block, after, ()) = done?;
-        self.after(&[after]);
+        if !ends(&block) {
+            again.push(after);
+        }
         if block.last() == Some(&Out::Continue) {
             block.pop();
         }
-        self.push(
-            subject,
-            Out::For {
-                pattern,
-                variable: number,
-                over,
-                body: block,
-            },
-        )
+        let out = Out::For {
+            pattern,
+            variable: number,
+            over,
+            body: block,
+        };
+        Ok((out, again, left))
     }
 
     /// Runs one of several blocks.
@@ -1001,11 +1094,20 @@ impl<'b, 'm> Body<'b, 'm> {
             body.block(choice.otherwise.as_deref().unwrap_or_default())
         })?;
         if branches.is_empty() {
-            self.out.extend(otherwise);
-            self.known = after_none;
+            self.goes_on(otherwise, after_none);
             return Ok(());
         }
         self.join(choice, branches, (otherwise, after_none), rest)
+    }
+
+    /// Goes on with the statements of a block that always runs from here on.
+    fn goes_on(&mut self, block: Vec<Out>, known: Known) {
+        self.out.extend(block);
+        self.known = known;
+        for variable in self.known.variables.values_mut() {
+            variable.depth = variable.depth.min(self.depth);
+            variable.home = variable.home.min(self.depth);
+        }
     }
 
     /// Writes a choice with what is known after it: a variable every block names holds then what the one that ran gave it.
@@ -1040,7 +1142,7 @@ impl<'b, 'm> Body<'b, 'm> {
             return self.join_value(choice, branches, otherwise, php, &states);
         }
         let all_leave = branches.iter().all(|(_, block, _)| ends(block));
-        self.after(&states);
+        self.known.agree(&states);
         let written: Vec<(String, Vec<Out>)> = branches.into_iter().map(|(c, b, _)| (c, b)).collect();
         let at = &choice.branches[0].0;
         if all_leave {
@@ -1051,11 +1153,7 @@ impl<'b, 'm> Body<'b, 'm> {
                     otherwise: None,
                 },
             )?;
-            self.out.extend(otherwise.0);
-            self.known = otherwise.1;
-            for variable in self.known.variables.values_mut() {
-                variable.depth = variable.depth.min(self.depth);
-            }
+            self.goes_on(otherwise.0, otherwise.1);
             return Ok(());
         }
         self.push(
@@ -1079,6 +1177,7 @@ impl<'b, 'm> Body<'b, 'm> {
         let at = &choice.branches[0].0;
         let held = |known: &Known| known.variables.get(php).map(|v| v.held.clone());
         let mut ty: Option<Ty> = None;
+        let mut seen: Option<Seen> = None;
         for known in left {
             let Some(Held::Value(code)) = held(known) else {
                 return stop(
@@ -1086,12 +1185,14 @@ impl<'b, 'm> Body<'b, 'm> {
                     format!("`{}` is put together in different ways", name::snake(php)),
                 );
             };
-            let next = known
+            let slot = known
                 .variables
                 .get(php)
                 .and_then(|v| v.number)
-                .and_then(|n| self.types.get(n))
-                .map_or(code.ty, |(ty, _)| ty.clone());
+                .and_then(|n| self.types.get(n));
+            let had = slot.map_or_else(|| code.seen(), |slot| slot.seen);
+            seen = Some(seen.map_or(had, |seen| seen.or(had)));
+            let next = slot.map_or_else(|| code.ty.clone(), |slot| slot.ty.clone());
             ty = match ty {
                 None => Some(next),
                 Some(before) => before.both(&next),
@@ -1133,9 +1234,10 @@ impl<'b, 'm> Body<'b, 'm> {
         }
         let (mut block, known) = otherwise;
         let last = value(&mut block, &known)?;
-        self.after(left);
+        self.known.agree(left);
         let name = self.named(php, &ty);
-        let number = self.number(ty.clone());
+        self.known.disturb(&name);
+        let number = self.number(ty.clone(), seen.unwrap_or_default());
         self.push(
             at,
             Out::LetIf {
@@ -1157,6 +1259,21 @@ impl<'b, 'm> Body<'b, 'm> {
         is_absent
     }
 
+    /// What was done until now, to see whether an expression does something before it gives its value.
+    pub(super) const fn so_far(&self) -> (usize, usize) {
+        (self.out.len(), self.assigned)
+    }
+
+    /// Whether the second value of an operation did something that may change the first one. A variable is read when the
+    /// operation is done, and not where it is written.
+    pub(super) fn is_meanwhile(&self, before: (usize, usize), first: &Expr, value: &Code) -> bool {
+        let is_written = matches!(
+            first.kind,
+            ExprKind::Null | ExprKind::Bool(_) | ExprKind::Int(_) | ExprKind::Text(_)
+        );
+        self.so_far() != before && !is_written && (value.fixed.is_none() || self.assigned != before.1)
+    }
+
     /// Where the translation is, to come back to it.
     fn saved(&self) -> Saved {
         Saved {
@@ -1164,6 +1281,7 @@ impl<'b, 'm> Body<'b, 'm> {
             known: self.known.clone(),
             names: self.names.clone(),
             types: self.types.clone(),
+            leaves: self.leaves.clone(),
             errors: self.errors.clone(),
             writes: self.writes,
         }
@@ -1175,6 +1293,7 @@ impl<'b, 'm> Body<'b, 'm> {
         self.known = saved.known;
         self.names = saved.names;
         self.types = saved.types;
+        self.leaves = saved.leaves;
         self.errors = saved.errors;
         self.writes = saved.writes;
     }
@@ -1191,13 +1310,17 @@ impl<'b, 'm> Body<'b, 'm> {
             body.block(block)
         })?;
         if ends(&inside) {
-            let depth = self.known.variables.get(&asked.path).map(|v| v.depth);
-            let asked = if depth == Some(self.depth) {
+            let home = self
+                .known
+                .variables
+                .get(&asked.path)
+                .map(|v| if v.depth == self.depth { v.home } else { v.depth });
+            let asked = if home == Some(self.depth) {
                 asked.given()
             } else {
                 asked
             };
-            let number = self.number(asked.ty.clone());
+            let number = self.number(asked.ty.clone(), asked.found().seen());
             self.push(
                 condition,
                 Out::Guard {
@@ -1208,43 +1331,46 @@ impl<'b, 'm> Body<'b, 'm> {
                 },
             )?;
             let found = asked.found();
-            if depth.is_some() {
+            if let Some(home) = home {
                 let number = (found.how == How::Held).then_some(number);
                 self.keep(&asked.path, Held::Value(found), number);
+                if let Some(variable) = self.known.variables.get_mut(&asked.path) {
+                    variable.home = home;
+                }
             } else {
                 self.known.there.insert(asked.path.clone(), found);
             }
             return Ok(true);
         }
-        let given = match after.variables.get(&asked.path).map(|v| &v.held) {
-            Some(Held::Value(code)) if !code.ty.is_open() => code.clone(),
-            _ => {
-                self.back_to(saved);
-                return Ok(false);
-            }
-        };
-        let same = after.variables.get(&asked.path) == self.known.variables.get(&asked.path);
-        let mut inside = inside;
-        let value = match inside.pop() {
-            Some(Out::Do(text)) if !same || given.ty != asked.ty => text,
-            Some(Out::Do(text)) => text,
-            _ => {
-                self.back_to(saved);
-                return Ok(false);
-            }
-        };
+        let own = self
+            .known
+            .variables
+            .get(&asked.path)
+            .filter(|v| v.depth == self.depth && !v.is_shade())
+            .and_then(|v| v.number);
         let name = asked.name.clone();
-        let Some(value) = value.strip_prefix(&format!("{name} = ")) else {
+        let mut inside = inside;
+        let value = match (own, inside.pop()) {
+            (Some(_), Some(Out::Do(text))) => text
+                .strip_prefix(&format!("{name} = "))
+                .and_then(within_some)
+                .map(ToOwned::to_owned),
+            _ => None,
+        };
+        let (Some(value), Some(own)) = (value, own) else {
             self.back_to(saved);
             return Ok(false);
         };
-        let value = value
-            .strip_prefix("Some(")
-            .and_then(|v| v.strip_suffix(')'))
-            .unwrap_or(value)
-            .to_owned();
-        self.after(&[after]);
-        let number = self.number(asked.ty.clone());
+        let seen = self.types[own].seen;
+        self.types[own].changes = saved.types[own].changes;
+        self.known.agree(&[after]);
+        self.known.disturb(&name);
+        let given = Seen {
+            absent: Absent::Never,
+            lone: false,
+            ..seen
+        };
+        let number = self.number(asked.ty.clone(), given);
         self.push(
             condition,
             Out::LetIf {
@@ -1274,10 +1400,26 @@ impl<'b, 'm> Body<'b, 'm> {
 
     /// Notes that something is not there.
     pub(super) fn absent(&mut self, asked: &Asked) {
-        self.known
-            .there
-            .insert(asked.path.clone(), Code::fixed(Fixed::Null));
+        let nothing = Code::fixed(Fixed::Null).missing(asked.seen.absent);
+        self.known.there.insert(asked.path.clone(), nothing);
     }
+}
+
+/// What `Some` holds in some code, when the code is that and nothing else.
+fn within_some(code: &str) -> Option<&str> {
+    let inside = code.strip_prefix("Some(")?.strip_suffix(')')?;
+    let mut depth = 0_i32;
+    for c in super::out::outside(inside).chars() {
+        match c {
+            '(' => depth += 1,
+            ')' => depth -= 1,
+            _ => {}
+        }
+        if depth < 0 {
+            return None;
+        }
+    }
+    (depth == 0).then_some(inside)
 }
 
 /// The variables that get a value inside a block of a block.

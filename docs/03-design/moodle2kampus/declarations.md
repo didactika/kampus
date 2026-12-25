@@ -31,7 +31,7 @@ What a plugin declares is translated whole by [moodle2kampus](./README.md), with
 ## Tables
 
 - Every table has an `id` of type UUID, given by whoever writes the row, and the column names of Kampus: `userid` is `account_id`, `timecreated` is `created_at`.
-- A number is what its name and its length say: an instant when it was one in seconds, yes or no when it had one digit. Zero in an instant or in a reference meant that there was none, and is empty now.
+- A number is what its name and its length say: an instant when it was one in seconds, yes or no when it had one digit and the code of the plugin only uses it so: it asks whether it is there, or compares it with 0 and 1 or gives it one of them. One digit that keeps a mode, or that the code says nothing of, is a number, and it is told. Zero in an instant or in a reference meant that there was none, and is empty now.
 - What names a row has a real foreign key: because the plugin declared it, or because its name is one of those the platform always uses. The row goes with what it names when it cannot be without it, and forgets it otherwise. What refers to a table of another plugin, or does not say of which, is kept without one and told.
 - Each new foreign key comes with the query that lists the rows that would break it, for whoever brings data.
 - A unique index is the natural key of the table. The format of a text is left out: rich text has one format, HTML that the server cleans.

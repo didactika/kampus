@@ -29,15 +29,20 @@ use crate::{Loans, sql};
 impl Loans {
     /// The things a course lends.
     ///
+    /// A draft of `local_loans\external\get_items::execute` (line 46 of `classes/external/get_items.php`): read one
+    /// against the other before it is used.
+    ///
     /// # Errors
     ///
-    /// `not_found` for an unknown course; `permission_denied` without the permission `view`.
+    /// `not_found` for an unknown course; `permission_denied` for who is not let into the course; `permission_denied`
+    /// without the permission `view`.
     pub async fn get_items(
         &self,
         actor: &Actor,
         asked: &messages::GetItems,
     ) -> Result<Vec<messages::GetItemsAnswerEntry>> {
         let context = self.course_scope(asked.course_id).await?;
+        self.enter(actor, context).await?;
         self.require(actor, crate::permissions::VIEW, context).await?;
         let mut answer = Vec::<messages::GetItemsAnswerEntry>::new();
         for item in self.manager_get_items(asked.course_id).await? {
@@ -54,11 +59,15 @@ impl Loans {
 
     /// Lends something to a person.
     ///
+    /// A draft of `local_loans\external\lend::execute` (line 48 of `classes/external/lend.php`): read one against the
+    /// other before it is used.
+    ///
     /// # Errors
     ///
     /// `conflict` (`local_loans.notenrolled`) when the plugin refuses it; `not_found` (`local_loans.item_missing`)
-    /// when it is not there; `not_found` for an unknown course; `permission_denied` without the permission `manage`;
-    /// `unauthenticated` for somebody who is not signed in.
+    /// when it is not there; `not_found` for an unknown course; `permission_denied` for who is not let into the
+    /// course; `permission_denied` without the permission `manage`; `unauthenticated` for somebody who is not signed
+    /// in.
     pub async fn lend(&self, actor: &Actor, asked: &messages::Lend) -> Result<messages::LendAnswer> {
         let item = sqlx::query_as::<_, ItemRow>(sql(format!(
             "select {} from {} where id = $1",
@@ -71,6 +80,7 @@ impl Loans {
         .map_err(kampus_db::classify)?
         .ok_or_else(|| Error::not_found("local_loans.item_missing"))?;
         let context = self.course_scope(item.course_id).await?;
+        self.enter(actor, context).await?;
         self.require(actor, crate::permissions::MANAGE, context).await?;
         if !self.takes_part(item.course_id, asked.account_id).await? {
             return Err(Error::conflict("local_loans.notenrolled"));

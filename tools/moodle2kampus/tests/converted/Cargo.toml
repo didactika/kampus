@@ -56,6 +56,7 @@ kampus-files = { path = "../../../../crates/files" }
 kampus-identity = { path = "../../../../crates/identity" }
 kampus-local-keys = { path = "../expected/finished/local_keys" }
 kampus-local-loans = { path = "../expected/native/local_loans" }
+kampus-local-traps = { path = "../expected/native/local_traps" }
 kampus-module.workspace = true
 kampus-notify = { path = "../../../../crates/notify" }
 kampus-server = { path = "../../../../crates/server" }

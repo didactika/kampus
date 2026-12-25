@@ -35,7 +35,7 @@
 //! The conditions a plugin writes for its tables, as the text after `where` and the values it takes.
 
 use super::body::{Body, Done, Fields, Held, stop};
-use super::value::{Code, Fixed, How, Ty};
+use super::value::{Absent, Code, Fixed, How, Ty};
 use crate::php::Expr;
 
 /// A condition for a table.
@@ -45,6 +45,8 @@ pub(super) struct Filter {
     pub(super) text: String,
     /// The values.
     pub(super) values: Vec<String>,
+    /// The columns that have one value each in every row it finds.
+    pub(super) one: Vec<String>,
 }
 
 impl Filter {
@@ -158,6 +160,28 @@ fn words(text: &str) -> Option<Vec<Word>> {
     Some(found)
 }
 
+/// The columns that a condition written as text wants equal to a value, or other than it, with the name of the value; none
+/// for one that goes by its place.
+pub(super) fn compared(text: &str) -> Vec<(Option<String>, String)> {
+    let words = words(text).unwrap_or_default();
+    let mut found = Vec::new();
+    for (at, word) in words.iter().enumerate() {
+        let name = match word {
+            Word::Next => None,
+            Word::Named(name) => Some(name.clone()),
+            _ => continue,
+        };
+        let column = match words.get(at.saturating_sub(2)..at) {
+            Some([Word::Name(column), Word::Sign(sign)]) if matches!(sign.as_str(), "=" | "<>" | "!=") => {
+                column.rsplit('.').next().unwrap_or(column).to_owned()
+            }
+            _ => String::new(),
+        };
+        found.push((name, column));
+    }
+    found
+}
+
 /// Reads a condition written as text.
 struct Reader<'r> {
     /// Its words.
@@ -214,10 +238,12 @@ impl Reader<'_> {
             return None;
         };
         self.at += 1;
-        let (column, ty) = body.program.column(self.table, name.rsplit('.').next()?)?;
+        let source = name.rsplit('.').next()?;
+        let (column, ty) = body.program.column(self.table, source)?;
+        let had = body.program.emptied(self.table, source);
         if self.is("is") {
             let not = if self.is("not") { "not " } else { "" };
-            return self.is("null").then(|| format!("{column} is {not}null"));
+            return (self.is("null") && had == Absent::Null).then(|| format!("{column} is {not}null"));
         }
         let Some(Word::Sign(sign)) = self.words.get(self.at).cloned() else {
             return None;
@@ -237,13 +263,14 @@ impl Reader<'_> {
         let code = match value {
             Word::Number(0) if matches!(ty, Ty::Opt(_)) && matches!(inner, Ty::Instant | Ty::Uuid) => {
                 return match sign {
+                    _ if had != Absent::Zero => None,
                     "=" | "<=" => Some(format!("{column} is null")),
                     ">" | "<>" => Some(format!("{column} is not null")),
                     _ => None,
                 };
             }
-            Word::Number(number) if inner == Ty::Bool => {
-                let on = (number != 0) == (sign == "=");
+            Word::Number(number @ (0 | 1)) if inner == Ty::Bool => {
+                let on = (number == 1) == (sign == "=");
                 return matches!(sign, "=" | "<>").then(|| flag(&column, on));
             }
             Word::Number(number) if inner == Ty::Int => return Some(format!("{column} {sign} {number}")),
@@ -254,7 +281,12 @@ impl Reader<'_> {
         };
         let code = body.program.shaped(&code, &inner).ok()?;
         let place = self.filter.take(&code);
-        Some(format!("{column} {sign} {place}"))
+        let empty_is_less = matches!(sign, "<" | "<=" | "<>") && matches!(inner, Ty::Instant | Ty::Uuid);
+        match had {
+            Absent::Zero if empty_is_less => Some(format!("({column} is null or {column} {sign} {place})")),
+            Absent::Several | Absent::Unsaid if empty_is_less => None,
+            _ => Some(format!("{column} {sign} {place}")),
+        }
     }
 }
 
@@ -276,7 +308,7 @@ impl Body<'_, '_> {
             Held::Value(code) if code.ty == Ty::Null || is_empty(&code) => Fields::default(),
             _ => return stop(e, "what it looks for in a table is worked out before"),
         };
-        if fields.unsure {
+        if !fields.sure() {
             return stop(e, "what it looks for in a table depends on a condition");
         }
         let mut filter = start;
@@ -290,19 +322,33 @@ impl Body<'_, '_> {
                 Ty::Opt(inner) => (**inner).clone(),
                 other => other.clone(),
             };
-            let absent = code.ty == Ty::Null
-                || matches!(inner, Ty::Uuid | Ty::Instant) && code.fixed == Some(Fixed::Int(0));
-            if absent {
+            let had = self.program.emptied(table, name);
+            let is_zero = matches!(inner, Ty::Uuid | Ty::Instant) && code.fixed == Some(Fixed::Int(0));
+            let given = if is_zero { Absent::Zero } else { code.seen().absent };
+            let same = given == had && !matches!(had, Absent::Several | Absent::Unsaid | Absent::Never);
+            if code.ty == Ty::Null || is_zero {
+                if !same {
+                    return stop(e, format!("it looks for `{column}` empty in a way it never is"));
+                }
                 parts.push(format!("{column} is null"));
                 continue;
             }
             if let Ty::Opt(_) = &code.ty {
+                let never = had == Absent::Never
+                    && (given == Absent::Null || matches!(inner, Ty::Uuid | Ty::Instant));
+                if !same && !never {
+                    return stop(
+                        e,
+                        format!("it looks for `{column}` with something that may be empty in another way"),
+                    );
+                }
                 let code = self.fitted(e, &code, &Ty::Opt(Box::new(inner)))?;
                 let place = filter.take(&code);
                 parts.push(format!("{column} is not distinct from {place}"));
                 continue;
             }
             let code = self.fitted(e, &code, &inner)?;
+            filter.one.push(column.clone());
             parts.push(match &code.fixed {
                 Some(Fixed::Bool(on)) => flag(&column, *on),
                 Some(Fixed::Int(number)) => format!("{column} = {number}"),
@@ -380,7 +426,7 @@ impl Body<'_, '_> {
             return Ok(Some(found));
         }
         let fields = match self.hold(e, None)? {
-            Held::Fields(fields) if !fields.unsure => fields,
+            Held::Fields(fields) if fields.sure() => fields,
             Held::Value(code) if code.ty == Ty::Null || is_empty(&code) => Fields::default(),
             _ => return Ok(None),
         };
@@ -419,7 +465,11 @@ impl Body<'_, '_> {
                 _ => None,
             };
             match (column, down, words.next(), e) {
-                (Some((column, _)), Some(down), None, _) => parts.push(format!("{column}{down}")),
+                (Some((column, ty)), Some(down), None, _) => parts.push(match (ty, down) {
+                    (Ty::Opt(_), "") => format!("{column} nulls first"),
+                    (Ty::Opt(_), _) => format!("{column}{down} nulls last"),
+                    _ => format!("{column}{down}"),
+                }),
                 (.., Some(e)) => {
                     return stop(e, "a list is ordered by something the converter does not read");
                 }
