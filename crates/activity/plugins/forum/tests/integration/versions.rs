@@ -60,10 +60,7 @@ async fn whoever_keeps_order_reads_what_a_message_was() {
     assert_eq!(read["edited_by"], json!(null), "by its author");
     edits(&site, message, &site.admin, 2, change(2)).await.ok();
     let read = first(&site, &discussion, &tom.session).await;
-    assert!(
-        read["edited_by"]["name"].is_string(),
-        "and by whom: {read}"
-    );
+    assert!(read["edited_by"]["name"].is_string(), "and by whom: {read}");
     let path = format!("/activity_forum/messages/{message}/versions");
     for session in [&lea.session, &tom.session] {
         assert_eq!(site.get(session, &path).await.status, StatusCode::FORBIDDEN);

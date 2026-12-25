@@ -269,7 +269,10 @@ async fn a_token_gets_from_every_route_only_what_it_carries_or_what_a_visitor_re
     let bearer = format!("Bearer {}", created.body["token"].as_str().unwrap());
 
     let mut open = Vec::new();
-    for (method, path, schema) in operations() {
+    // Whoever runs the site takes away what a token does not find, so what is taken away is asked for at the end.
+    let mut operations = operations();
+    operations.sort_by_key(|(method, ..)| *method == Method::DELETE);
+    for (method, path, schema) in operations {
         let name = format!("{method} {path}");
         let uri = format!("/api/v1{}", filled(&path, &ids));
         let body = body(&name, &ids).or_else(|| (!schema.is_null()).then(|| sample("", &schema, &ids)));
