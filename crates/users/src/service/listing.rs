@@ -157,7 +157,7 @@ impl Users {
         let listed = self.listed(lines, places).await?;
         let rows = sqlx::query(sql(format!(
             "with {named},
-             found as materialized (select * from named where folded like all ($8::text[]))
+             found as materialized (select * from named where folded like all ($6::text[]))
              select t.total, f.key, f.place, f.name
              from (select count(*) as total from found) t
              left join lateral (
@@ -306,10 +306,7 @@ impl Users {
             .map(|(account, name)| (account.as_uuid(), name))
             .collect();
         let spare: Vec<Option<String>> = accounts.iter().map(|a| usernames.get(a).cloned()).collect();
-        let spare_folded = spare
-            .iter()
-            .map(|name| name.as_deref().map(fold))
-            .collect();
+        let spare_folded = spare.iter().map(|name| name.as_deref().map(fold)).collect();
         let places: HashMap<&uuid::Uuid, &String> = places.iter().map(|(key, place)| (key, place)).collect();
         let ahead = keys
             .iter()
