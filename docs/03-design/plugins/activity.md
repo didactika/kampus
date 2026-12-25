@@ -93,6 +93,8 @@ A setting is checked by its kind, wherever it comes from, and the editor draws i
 
 `opens_at`, `due_at`, `cutoff_at` and `closes_at` are instants; `time_limit_seconds` and `attempts` are whole numbers from 0, which is without a limit. `Values::window` says whether a moment is before, inside or after them.
 
+The editor shows them in groups: what the type is about, its dates and its grade, by the names above and `max_grade`, `pass_grade` and `grade_…`. The keys in `more` are those few people change: they wait closed under *More options*, which opens when one of them is not valid.
+
 ### Grades
 
 `grades` names each grade: its number, the setting with its highest grade and the one with the grade that passes. `records` adds them with the course module and keeps them in step with its title and settings (RN-240); the type only sends grades, with `Records::submit_activity_grades_in`, many people in one statement.
@@ -102,7 +104,7 @@ A setting is checked by its kind, wherever it comes from, and the editor draws i
 | Hook | Runs | A type does |
 |---|---|---|
 | `created` | After one was added, also by a copy or an import | Makes the rows its tables need |
-| `updated` | After its title or settings changed | Follows them, and refuses with an error what people did not allow |
+| `updated` | After its title or settings changed | Follows them, and refuses with an error what people did not allow: `before` has the settings as they were |
 | `copied` | After `created`, for a copy | Copies what teachers prepared in its tables, never what people did |
 | `reset` | When a teacher starts it again | Deletes what people did (RN-236) |
 | `deleted` | Before it is removed for good | What a foreign key with `CASCADE` does not reach |
@@ -206,6 +208,8 @@ taking_part: Some(TakingPartDeclaration {
 
 The view is a server component that receives `ActivityProps`: the course, the course module, its settings by key, the state of the person and the language of the reader. What it holds that answers a click is a client component, which asks the routes of the plugin through `@kampus/web/host/client`, where the parts of the client that a type may use are too: the fields, the menu of a row (`ItemMenu`), the way to send files. It draws no title of its own: the page has it. A list of people is shown a page at a time with `usePagedRead`: the server component reads the first page at the address `listAddress` gives, and the client component the others at the same one, with what is searched kept in the address of the page by `useAddress`.
 
+The pages of an activity know every type, so what works in the browser comes with `next/dynamic`, from a client file of the plugin (`web/src/lazy.ts`), and never straight from a server component: with it, the code of a type comes only to the pages that show it. `tools/repo-check` looks at it.
+
 ## Pages of its own
 
 What does not fit in the view goes in a page of its own: what people handed in, the questions of a quiz, its results. A plugin gives them in `pages`, and the client serves each at `/courses/{course}/activities/{module}/{code}`, inside the same frame, as a tab after the one of the activity:
@@ -239,5 +243,6 @@ A type of condition a plugin adds is told to people by the text `<kind>.conditio
 2. Every route of the plugin asks `activities` for the course module as the caller sees it before it answers anything of it, so conditions and visibility hold there too.
 3. What people do in it is exported and erased by its privacy handler.
 4. The view and every page of its own read well empty, for whoever teaches and whoever learns, in light and dark and on a narrow screen.
-5. Its strings exist in every language of the repository: `activity_<name>.name`, `.about`, `.setting.<key>` with its `.hint`, `.choice.<key>.<option>`, `.setting.<rows>.<field>` and `.rule.<rule>`.
-6. `tools/repo-check` is green: folder, package, imports.
+5. What it refuses is told in the words of `activity_<name>.refused.<code>`, without its name in the code (`activity_choice.option_chosen` is `activity_choice.refused.option_chosen`); one of a setting names it as `settings.<key>` and is told under its field too.
+6. Its strings exist in every language of the repository: `activity_<name>.name`, `.about`, `.setting.<key>` with its `.hint`, `.choice.<key>.<option>`, `.setting.<rows>.<field>` and `.rule.<rule>`.
+7. `tools/repo-check` is green: folder, package, imports, and what works in the browser brought apart.

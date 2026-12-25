@@ -21,6 +21,7 @@ Design: [README](../../../03-design/use-cases/handInAssignment/README.md)
 | --- | --- | --- | --- |
 | Assignment service | service | `crates/activity/plugins/assignment/src/service/work.rs`, `crates/activity/plugins/assignment/src/service/rules.rs`, `crates/activity/plugins/assignment/src/service/files.rs` | yes |
 | `GET /api/v1/activity_assignment/assignments/{id}`, `PUT /work` and `POST /work/take-back` | API endpoints | `crates/activity/plugins/assignment/src/http/mod.rs` | yes |
+| Page of the assignment, where work is written and handed in | component | `crates/activity/plugins/assignment/web/src/AssignmentView.tsx`, `crates/activity/plugins/assignment/web/src/WhereYouStand.tsx`, `crates/activity/plugins/assignment/web/src/MyWork.tsx`, `crates/activity/plugins/assignment/web/src/GivenGrade.tsx` | yes |
 
 ## Tests
 
@@ -29,3 +30,4 @@ Design: [README](../../../03-design/use-cases/handInAssignment/README.md)
 | Drafts, handing in, taking back and what is refused | RN-280, RN-282 to RN-284, RN-289, RN-290 | `crates/activity/plugins/assignment/tests/integration/handing.rs` | passing |
 | Dates, more time and late work | RN-281, RN-291 | `crates/activity/plugins/assignment/tests/integration/dates.rs` | passing |
 | Who reads the files | RN-285, RN-286 | `crates/activity/plugins/assignment/tests/integration/files.rs` | passing |
+| Work is written, kept, handed in with a file and taken back, and its grade read, in a browser | Main flow | `web/tests/e2e/assignment.spec.ts` | passing |

@@ -312,6 +312,7 @@ impl Activities {
         let created = self.stored_in(&mut tx, id, false).await?;
         let around = Around {
             course: section.course,
+            before: None,
             actor: principal(actor),
             services,
         };
@@ -444,6 +445,7 @@ impl Activities {
         let updated = self.stored_in(&mut tx, id, false).await?;
         let around = Around {
             course: self.courses.section_in(&mut tx, updated.section).await?.course,
+            before: Some(&stored.settings),
             actor: principal(actor),
             services,
         };

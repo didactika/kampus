@@ -13,6 +13,9 @@ rectangle "Kampus" {
     usecase "Read a folder, or take it whole" as UC_readFolder
     usecase "Open a link of a course" as UC_openLink
   }
+  package "choice" {
+    usecase "Answer a choice" as UC_answerChoice
+  }
   package "assignment" {
     usecase "Hand in an assignment" as UC_handInAssignment
   }
@@ -21,6 +24,7 @@ rectangle "Kampus" {
 A_Student --> UC_viewGrades
 A_Student --> UC_readFolder
 A_Student --> UC_openLink
+A_Student --> UC_answerChoice
 A_Student --> UC_handInAssignment
 
 @enduml

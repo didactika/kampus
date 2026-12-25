@@ -120,6 +120,8 @@ pub struct ModuleChange<'c> {
     pub title: &'c str,
     /// What its type keeps for it, as it stays after the change.
     pub settings: &'c BTreeMap<String, Value>,
+    /// What its type kept for it before the change; none for one that is not changed, as when it is added.
+    pub before: Option<&'c BTreeMap<String, Value>>,
     /// Who does it; none for the platform itself.
     pub actor: Option<Uuid>,
     /// The transaction.
@@ -461,6 +463,8 @@ pub struct ActivityTypeDeclaration {
     /// `time_limit_seconds` and `attempts` are its dates and limits, which the calendar, the exceptions and the page of
     /// the activity read by those names.
     pub settings: &'static [ActivitySetting],
+    /// The keys of the settings few people change, which the editor offers closed under *More options*.
+    pub more: &'static [&'static str],
     /// The grades each of its course modules gives.
     pub grades: &'static [GradeItemDeclaration],
     /// What it does with what it keeps of its own at each moment of their life.
@@ -481,6 +485,7 @@ impl ActivityTypeDeclaration {
         icon: "",
         features: &[],
         settings: &[],
+        more: &[],
         grades: &[],
         hooks: CourseModuleHooks::NONE,
         summarise: None,

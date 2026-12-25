@@ -38,7 +38,7 @@ import { describe, expect, it } from "vitest";
 
 import { problemOf } from "../../src/features/admin/settings/format";
 import { newRow, rowsOf, type RowsKind } from "../../src/features/admin/settings/rows";
-import { groupsOf, rulesOf } from "../../src/features/course/builder/type-settings";
+import { groupsOf, othersOf, rulesOf } from "../../src/features/course/builder/type-settings";
 
 const text = { type: "text", max: 5 } as const;
 const OPTIONS: RowsKind = { type: "rows", max: 2, fields: [{ key: "text", kind: text }, { key: "limit", kind: { type: "integer", min: 0, max: 10 } }] };
@@ -52,6 +52,15 @@ describe("the settings of a type", () => {
       ["grade", ["max_grade"]],
     ]);
     expect(groupsOf([{ key: "content", kind: text }]).map((group) => group.code)).toEqual(["about"]);
+  });
+
+  it("leave those few people change out of the groups", () => {
+    const settings = [
+      { key: "question", kind: text },
+      { key: "words", kind: text, more: true },
+    ];
+    expect(groupsOf(settings).flatMap((group) => group.settings.map((s) => s.key))).toEqual(["question"]);
+    expect(othersOf(settings).map((s) => s.key)).toEqual(["words"]);
   });
 
   it("offer only the rules that go with what it supports", () => {
