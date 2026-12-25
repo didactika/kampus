@@ -357,6 +357,9 @@ impl Access {
     /// (the active grants of a principal, the guest roles of a visitor in its campus, the role of an open "view as"
     /// session) with their values, whether the path is frozen and whether the token carries the permission on it. A
     /// scope that does not exist is left out.
+    ///
+    /// The `offset 0` has the path of each scope read first, which is a few rows. Without it the database may start from
+    /// the roles held and read every scope below each, which is every account of the campus for a role held in the campus.
     async fn facts(
         &self,
         conn: &mut PgConnection,
@@ -397,7 +400,8 @@ impl Access {
              left join lateral (
                  select x.grant_id, x.role_id, x.scope_id, c.depth, t.code = $8 as guest,
                      (select p.value from {own} p where p.role_id = x.role_id and p.permission_code = $2) as own
-                 from held x join {closure} c on c.descendant_id = a.id and c.ancestor_id = x.scope_id
+                 from (select u.ancestor_id, u.depth from {closure} u where u.descendant_id = a.id offset 0) c
+                 join held x on x.scope_id = c.ancestor_id
                  join {role} r on r.id = x.role_id join {template} t on t.id = r.template_id
              ) h on true
              left join lateral (
