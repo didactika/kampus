@@ -37,17 +37,14 @@
 /** What a plugin shows, whose drawing is loaded only by the pages where a plugin shows something. */
 
 import Skeleton from "@mui/material/Skeleton";
-import { lazy, Suspense } from "react";
+import dynamic from "next/dynamic";
+import { memo } from "react";
 
 import type { PluginViewProps } from "./view/PluginView";
 
-const PluginView = lazy(() => import("./view/PluginView").then((module) => ({ default: module.PluginView })));
+const PluginView = dynamic(() => import("./view/PluginView").then((module) => module.PluginView), { loading: () => <Skeleton variant="rounded" height={240} animation="wave" /> });
 
-/** `<LazyPluginView shown={shown} source={source} widget />` */
-export function LazyPluginView(props: PluginViewProps) {
-  return (
-    <Suspense fallback={<Skeleton variant="rounded" height={props.height ?? 240} animation="wave" />}>
-      <PluginView {...props} />
-    </Suspense>
-  );
-}
+/** `<LazyPluginView shown={shown} source={source} widget />`: what the server drew stays while its code comes. */
+export const LazyPluginView = memo(function LazyPluginView(props: PluginViewProps) {
+  return <PluginView {...props} />;
+});
