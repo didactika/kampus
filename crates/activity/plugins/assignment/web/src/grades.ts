@@ -34,7 +34,7 @@
 /** The grades of several people given at once: how each is written, how they are sent and what is said of one not kept. */
 
 import type { Schema } from "@kampus/sdk";
-import { browserApi } from "@kampus/web/host/client";
+import { browserApi, decimalOf } from "@kampus/web/host/client";
 
 /** The grade of a person as it is sent. */
 export interface Quick {
@@ -58,7 +58,7 @@ const AT_ONCE = 100;
 
 /** `gradeOf("7,5", 10)`: a grade as the API takes it, none for an empty one; nothing at all when it is no grade between 0 and the highest. */
 export function gradeOf(text: string, max: string | number): { readonly value: string | null } | null {
-  const value = text.trim().replace(",", ".");
+  const value = decimalOf(text);
   if (value === "") return { value: null };
   return /^\d+(\.\d+)?$/.test(value) && Number(value) <= Number(max) ? { value } : null;
 }

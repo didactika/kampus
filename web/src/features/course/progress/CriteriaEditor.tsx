@@ -54,6 +54,7 @@ import { Button, ChangesBar, Icon, moved, MultiSelectField, OrderButtons, RowLis
 import { browserApi } from "../../../api/browser";
 import { useI18n } from "../../../i18n/I18nProvider";
 import { useCourseSearch } from "../../courses/useCourseSearch";
+import { DecimalField } from "../../shell/DecimalField";
 import { FormDialog } from "../../shell/FormDialog";
 import { useLeaveGuard } from "../../shell/LeaveGuard";
 import { useAction } from "../../shell/useAction";
@@ -87,7 +88,7 @@ function criterionOf(kind: CriterionKind, fields: Fields): CriterionBody | null 
     case "activity":
       return value("module") ? { kind, module: value("module"), required: value("required") === "passed" ? "passed" : "done" } : null;
     case "grade": {
-      const percent = Number(value("percent").replace(",", "."));
+      const percent = Number(value("percent"));
       return value("record") && value("percent") && percent >= 0 && percent <= 100 ? { kind, record: value("record"), min_percent: String(Number(percent.toFixed(4))) } : null;
     }
     case "date":
@@ -265,7 +266,7 @@ export function CriteriaEditor({ campus, course, criteria, prerequisites, module
             {adding.kind === "grade" ? (
               <>
                 <SelectField label={t("tracking.field.record")} value={field("record")} onChange={(value) => set("record", value)} options={[{ value: "", label: t("tracking.field.choose") }, ...records.map((r) => ({ value: r.id, label: r.title }))]} />
-                <TextField label={t("tracking.field.percent")} width="number" inputProps={{ inputMode: "decimal" }} value={field("percent")} onChange={(event) => set("percent", event.target.value)} />
+                <DecimalField label={t("tracking.field.percent")} value={field("percent")} onChange={(value) => set("percent", value)} />
               </>
             ) : null}
             {adding.kind === "date" ? <TextField label={t("tracking.field.date")} type="date" width="medium" value={field("date")} onChange={(event) => set("date", event.target.value)} /> : null}

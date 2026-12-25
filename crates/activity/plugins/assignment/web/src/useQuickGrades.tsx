@@ -80,14 +80,14 @@ function move(event: KeyboardEvent<HTMLElement>) {
 
 /** `const quick = useQuickGrades(module, max, page.items)` */
 export function useQuickGrades(module: string, max: string | number, people: readonly Worker[]): QuickGrades {
-  const { t, number } = useI18n();
+  const { t, number, typed } = useI18n();
   const toast = useToast();
   const viewing = useViewing();
   const { busy, run } = useAction({ refresh: true });
   const [open, setOpen] = useState(false);
   const [writing, setWriting] = useState<ReadonlyMap<string, Writing>>(new Map());
   const [refused, setRefused] = useState<ReadonlyMap<string, Refused>>(new Map());
-  const usual = (one: Worker) => (one.grade ?? "").replace(".", number(0.5).charAt(1));
+  const usual = (one: Worker) => typed(one.grade ?? "");
   const wrong = [...writing.values()].filter(({ text }) => !gradeOf(text, max)).length;
   const guard = useLeaveGuard(writing.size > 0);
 

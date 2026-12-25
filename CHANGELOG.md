@@ -252,6 +252,7 @@ All notable changes to Kampus are recorded here, following [Keep a Changelog](ht
 
 ### Fixed
 
+- Web client: a grade is written as the language of the page writes it (8,5 in Spanish) wherever it is written: when grading, in the grades of the course and what sets them, and in the settings with decimals. A comma and a point are both taken. For developers of plugins: `DecimalField`, and `decimalOf` to read a number from a text.
 - Grading one after another in a course of many people: who comes before and after was found by comparing each person with all the others once a connection had been used a few times. With 20,000 people it takes about 0.1 s, and no longer 0.8 s.
 - Web client: what a person writes in a field while the page is still loading is kept; on a slow connection it was lost once the page was ready.
 - For those who work on Kampus: the tools of the tests of the client have no known faults (`vite` 7.3.8, `jsdom` 29.1.1), and the pipeline looks for advisories in the packages of npm as it did in those of Rust.

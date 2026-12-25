@@ -99,8 +99,8 @@ describe("what is handed in", () => {
 
 describe("the grades of several people", () => {
   it("are read with a point or a comma, and only between 0 and the highest", () => {
-    expect(["7.5", " 7,5 ", "0", "10", ""].map((text) => gradeOf(text, "10")?.value)).toEqual(["7.5", "7.5", "0", "10", null]);
-    for (const text of ["11", "-1", "1e1", "seven", "1.2.3", "7."]) expect(gradeOf(text, "10"), text).toBeNull();
+    expect(["7.5", " 7,5 ", "7,", ",5", "0", "10", ""].map((text) => gradeOf(text, "10")?.value)).toEqual(["7.5", "7.5", "7", "0.5", "0", "10", null]);
+    for (const text of ["11", "-1", "1e1", "seven", "1.2.3", "."]) expect(gradeOf(text, "10"), text).toBeNull();
   });
 
   it("are sent in parts", () => {
