@@ -1,0 +1,29 @@
+@startuml
+!theme plain
+skinparam linetype polyline
+hide empty description
+
+state "Read the results of a survey" as uc {
+  state "Shows how many answered and, for each question, how many chose each option, or its mean an" as S1
+  state "Shows the results of its people" as S2
+  state "Shows them one by one, and in a survey with names the people with whether each answered" as S3
+  state "Notifies those who have not answered" as S4
+  state "Gives a CSV with a response in each line" as S5
+  [*] --> S1 : Opens the results
+  S1 --> S2 : Chooses a group, in a survey with names
+  S2 --> S3 : Opens the responses
+  S3 --> S4 : Sends a reminder
+  S4 --> S5 : Exports the responses
+  S5 --> [*]
+  state "Says so and shows only how many" as A1
+  S1 --> A1 : It is anonymous and fewer than three people answered
+  A1 --> S4
+  state "Offers none and says when the last one was" as A2
+  S4 --> A2 : A reminder was sent that day
+  A2 --> [*]
+  state "Asks, says whether its person may answer again, and deletes it" as A3
+  S3 --> A3 : The teacher deletes a response
+  A3 --> S3
+}
+
+@enduml

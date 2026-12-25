@@ -16,6 +16,9 @@ rectangle "Kampus" {
   package "choice" {
     usecase "Answer a choice" as UC_answerChoice
   }
+  package "survey" {
+    usecase "Answer a survey" as UC_answerSurvey
+  }
   package "assignment" {
     usecase "Hand in an assignment" as UC_handInAssignment
   }
@@ -25,6 +28,7 @@ A_Student --> UC_viewGrades
 A_Student --> UC_readFolder
 A_Student --> UC_openLink
 A_Student --> UC_answerChoice
+A_Student --> UC_answerSurvey
 A_Student --> UC_handInAssignment
 
 @enduml

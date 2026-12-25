@@ -5046,6 +5046,244 @@
       "widgets": []
     },
     {
+      "activity_types": [
+        {
+          "code": "activity_survey",
+          "contract": 1,
+          "features": [
+            "copy",
+            "exceptions",
+            "submissions",
+            "groups"
+          ],
+          "grades": [],
+          "icon": "assignment_turned_in",
+          "kind": "activity",
+          "settings": [
+            {
+              "accepts": {
+                "default": "",
+                "max": 20000,
+                "type": "content"
+              },
+              "key": "about"
+            },
+            {
+              "accepts": {
+                "default": true,
+                "type": "boolean"
+              },
+              "key": "anonymous"
+            },
+            {
+              "accepts": {
+                "default": false,
+                "type": "boolean"
+              },
+              "key": "several"
+            },
+            {
+              "accepts": {
+                "default": true,
+                "type": "boolean"
+              },
+              "key": "change"
+            },
+            {
+              "accepts": {
+                "default": "",
+                "type": "instant"
+              },
+              "key": "opens_at"
+            },
+            {
+              "accepts": {
+                "default": "",
+                "type": "instant"
+              },
+              "key": "closes_at"
+            },
+            {
+              "accepts": {
+                "default": false,
+                "type": "boolean"
+              },
+              "key": "results"
+            },
+            {
+              "accepts": {
+                "default": "",
+                "max": 20000,
+                "type": "content"
+              },
+              "key": "thanks"
+            }
+          ],
+          "summary": "Questions to a group of people, with a name or without one"
+        }
+      ],
+      "commands": [],
+      "condition_kinds": [],
+      "events": [
+        {
+          "audited": false,
+          "code": "activity_survey.answered",
+          "fields": [
+            "module",
+            "course",
+            "account"
+          ],
+          "personal_fields": [
+            "account"
+          ],
+          "summary": "Somebody answered a survey, or changed what they had answered",
+          "version": 1
+        },
+        {
+          "audited": true,
+          "code": "activity_survey.response_deleted",
+          "fields": [
+            "module",
+            "course",
+            "response"
+          ],
+          "personal_fields": [],
+          "summary": "A response of a survey was taken away",
+          "version": 1
+        },
+        {
+          "audited": false,
+          "code": "activity_survey.questions_changed",
+          "fields": [
+            "module",
+            "course",
+            "version"
+          ],
+          "personal_fields": [],
+          "summary": "The questions of a survey changed",
+          "version": 1
+        },
+        {
+          "audited": true,
+          "code": "activity_survey.reminded",
+          "fields": [
+            "module",
+            "course"
+          ],
+          "personal_fields": [],
+          "summary": "Those who had not answered a survey were reminded",
+          "version": 1
+        }
+      ],
+      "field_kinds": [],
+      "file_areas": [],
+      "flags": [],
+      "jobs": [
+        {
+          "code": "activity_survey.remind",
+          "max_attempts": 5,
+          "schedule": null,
+          "summary": "Remind those who did not answer a survey"
+        }
+      ],
+      "menu_kinds": [],
+      "name": "activity_survey",
+      "notification_types": [
+        {
+          "channels": [
+            "inbox",
+            "email"
+          ],
+          "code": "activity_survey.reminder",
+          "required": false,
+          "summary": "A survey waits for your answers"
+        }
+      ],
+      "outlines": [],
+      "page_kinds": [],
+      "permissions": [
+        {
+          "code": "activity_survey.answer",
+          "granted_by": [
+            "learner"
+          ],
+          "kind": "write",
+          "lowest_scope": "activity",
+          "risks": []
+        },
+        {
+          "code": "activity_survey.responses.view",
+          "granted_by": [
+            "campus_administrator",
+            "course_creator",
+            "manager",
+            "non_editing_teacher",
+            "platform_administrator",
+            "teacher"
+          ],
+          "kind": "read",
+          "lowest_scope": "activity",
+          "risks": [
+            "personal_data"
+          ]
+        },
+        {
+          "code": "activity_survey.responses.manage",
+          "granted_by": [
+            "campus_administrator",
+            "course_creator",
+            "manager",
+            "platform_administrator",
+            "teacher"
+          ],
+          "kind": "write",
+          "lowest_scope": "activity",
+          "risks": [
+            "data_loss"
+          ]
+        },
+        {
+          "code": "activity_survey.questions.manage",
+          "granted_by": [
+            "campus_administrator",
+            "course_creator",
+            "manager",
+            "platform_administrator",
+            "teacher"
+          ],
+          "kind": "write",
+          "lowest_scope": "activity",
+          "risks": []
+        },
+        {
+          "code": "activity_survey.templates.manage",
+          "granted_by": [
+            "campus_administrator",
+            "course_creator",
+            "manager",
+            "platform_administrator",
+            "teacher"
+          ],
+          "kind": "write",
+          "lowest_scope": "course",
+          "risks": []
+        }
+      ],
+      "preferences": [],
+      "privacy_handlers": [
+        {
+          "code": "activity_survey.responses",
+          "purpose": "What the person answered with their name and which surveys they took part in, to know what a group thinks and who is missing"
+        }
+      ],
+      "progress_rules": [],
+      "rule_actions": [],
+      "settings": [],
+      "summary": "Questions to a group of people, with a name or without one",
+      "terms": [],
+      "widgets": []
+    },
+    {
       "activity_types": [],
       "commands": [],
       "condition_kinds": [],

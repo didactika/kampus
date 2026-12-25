@@ -69,6 +69,7 @@ kampus-activity-choice = { path = "../activity/plugins/choice" }
 kampus-activity-folder = { path = "../activity/plugins/folder" }
 kampus-activity-label = { path = "../activity/plugins/label" }
 kampus-activity-link = { path = "../activity/plugins/link" }
+kampus-activity-survey = { path = "../activity/plugins/survey" }
 kampus-outline-sections = { path = "../outline/plugins/sections" }
 kampus-widget-catalogue = { path = "../widget/plugins/catalogue" }
 kampus-widget-course-content = { path = "../widget/plugins/course_content" }
