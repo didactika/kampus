@@ -38,4 +38,5 @@ pub mod csv;
 pub mod export;
 pub mod place;
 pub mod read;
+pub mod remove;
 pub mod write;

@@ -7,7 +7,7 @@ info:
     (RN-330). A scope is that of the campus or that of the course. Conventions of DEC-025 and DEC-026.
 paths:
   /api/v1/reports/scopes/{scope}/reports:
-    get: { summary: 'The reports the caller may read there, each with its texts, what it may be narrowed by and its columns, and whether they may take them to a file', responses: { '200': { description: Reports }, '404': { description: 'Neither a campus nor a course (reports.place_unknown), or a course the caller does not enter' } } }
+    get: { summary: 'The reports the caller may read there, each with its texts, what it may be narrowed by and its columns, and whether they may take them to a file', responses: { '200': { description: Reports }, '403': { description: They may read none there }, '404': { description: 'Neither a campus nor a course (reports.place_unknown), or a course the caller does not enter' } } }
   /api/v1/reports/scopes/{scope}/reports/{code}:
     get:
       summary: A page of a report as the caller may read it now
@@ -27,7 +27,7 @@ paths:
   /api/v1/reports/scopes/{scope}/reports/{code}/messages:
     post: { summary: 'Write the same to everybody the report tells of now, each apart (notify.message.many), with the choices and the text in the body', responses: { '200': { description: 'To how many it was sent, and how many were left out' }, '422': { description: 'More than 500 people (reports.too_many_people)' }, '429': { description: 'Too many within the hour (notify.too_many_messages)' } } }
   /api/v1/reports/scopes/{scope}/exports:
-    get: { summary: 'The files the caller asked for there, the latest first, with their state and until when they stay', responses: { '200': { description: Files } } }
+    get: { summary: 'The files the caller asked for there, the latest first, with their state and until when they stay', responses: { '200': { description: Files }, '403': { description: 'Without reports.export, or when they may read no report there' } } }
 components:
   parameters:
     Limit: { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 200, default: 50 } }

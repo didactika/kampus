@@ -36,10 +36,9 @@
 
 use kampus_access::PrincipalId;
 use kampus_common::Result;
-use kampus_files::{FileId, Files};
+use kampus_files::Files;
 use kampus_module::{PrivacyFuture, PrivacyHandlerDeclaration, PrivacyRun};
 use serde_json::{Value, json};
-use uuid::Uuid;
 
 use crate::{Reports, sql};
 
@@ -65,10 +64,12 @@ fn export(run: PrivacyRun<'_>) -> PrivacyFuture<'_> {
 fn erase(run: PrivacyRun<'_>) -> PrivacyFuture<'_> {
     Box::pin(async move {
         let files = run.services.service::<Files>()?;
-        run.services
+        let gone = run
+            .services
             .service::<Reports>()?
-            .erase_personal_data(PrincipalId::from_uuid(run.account), &files)
-            .await
+            .remove_exports_of(PrincipalId::from_uuid(run.account), &files)
+            .await?;
+        Ok(json!({ "erased": { "export": gone } }))
     })
 }
 
@@ -85,21 +86,5 @@ impl Reports {
         .await
         .map_err(kampus_db::classify)?;
         Ok(json!({ "export": rows }))
-    }
-
-    /// Removes what a person asked to take to a file, and the files.
-    async fn erase_personal_data(&self, account: PrincipalId, files: &Files) -> Result<Value> {
-        let gone: Vec<Option<Uuid>> = sqlx::query_scalar(sql(format!(
-            "delete from {} where requested_by = $1 returning file_id",
-            self.table("export")
-        )))
-        .bind(account.as_uuid())
-        .fetch_all(self.db.pool())
-        .await
-        .map_err(kampus_db::classify)?;
-        for file in gone.iter().flatten() {
-            files.remove(FileId::from_uuid(*file)).await.ok();
-        }
-        Ok(json!({ "erased": { "export": gone.len() } }))
     }
 }

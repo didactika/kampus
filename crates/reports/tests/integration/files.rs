@@ -169,7 +169,8 @@ async fn a_file_is_written_with_the_rights_there_are_then_and_one_that_fails_sto
     );
     let refused = w.asked(&manager, None).await.unwrap_err();
     assert_eq!(refused.kind(), ErrorKind::PermissionDenied);
-    assert_eq!(w.reports.exports(&manager, w.campus).await.unwrap(), []);
+    let refused = w.reports.exports(&manager, w.campus).await.unwrap_err();
+    assert_eq!(refused.kind(), ErrorKind::PermissionDenied);
     holds(None).await;
     let theirs = w.reports.exports(&manager, w.campus).await.unwrap();
     assert_eq!(
@@ -245,6 +246,50 @@ async fn a_person_waits_for_five_files_at_most_and_each_goes_after_a_week() {
         .content_for_module(kampus_files::FileId::from_uuid(file))
         .await;
     assert!(gone.is_err());
+    w.drop().await;
+}
+
+#[tokio::test]
+async fn a_file_that_cannot_go_stays_with_what_was_asked_and_holds_no_other() {
+    let w = world().await;
+    for _ in 0..3 {
+        w.asked(&w.admin, None).await.unwrap();
+    }
+    let held = w.written(&w.admin).await[1].file.unwrap();
+    let (reports, files) = (w.db.prefix().schema("reports"), w.db.prefix().schema("files"));
+    let run = async |statement: String| {
+        sqlx::raw_sql(sqlx::AssertSqlSafe(statement))
+            .execute(w.db.pool())
+            .await
+            .unwrap();
+    };
+    run(format!(
+        "update {reports}.export set expires_at = now() - interval '1 second';
+         create function {files}.refuse() returns trigger language plpgsql as $$ begin raise exception 'held'; end $$;
+         create trigger held before delete on {files}.file for each row when (old.id = '{held}')
+         execute function {files}.refuse()"
+    ))
+    .await;
+    assert!(
+        w.reports.expire_exports(&w.services).await.is_err(),
+        "the job is told, and tries again"
+    );
+    let left = || async { w.kept().await.into_values().sum::<i64>() };
+    assert_eq!(left().await, 1, "the others went");
+    assert_ne!(w.content(held).await, "");
+    let erase = || {
+        (kampus_reports::privacy::HANDLERS[0].erase)(PrivacyRun {
+            category: "reports.exports",
+            account: who(&w.admin).as_uuid(),
+            services: &w.services,
+            purge: false,
+        })
+    };
+    assert!(erase().await.is_err(), "nobody is told it was erased");
+    assert_eq!(left().await, 1);
+    run(format!("drop trigger held on {files}.file")).await;
+    let erased = erase().await.unwrap();
+    assert_eq!((erased["erased"]["export"].as_i64(), left().await), (Some(1), 0));
     w.drop().await;
 }
 

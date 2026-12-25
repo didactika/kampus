@@ -233,3 +233,64 @@ async fn what_the_files_of_each_course_take_is_told_the_largest_first() {
     assert_eq!((&rest["rows"], &rest["next"]), (&json!([physics]), &Value::Null));
     site.drop().await;
 }
+
+#[tokio::test]
+async fn a_token_reads_the_reports_of_the_permission_it_carries_and_no_other() {
+    let site = site().await;
+    let admin = site.session("admin").await;
+    let (_, course) = site.open_course(&admin).await;
+    let read = format!("/courses/courses/{course}");
+    let read = site.done(&admin, Method::GET, &read, None).await;
+    let course = read["scope"].as_str().unwrap().to_owned();
+    let campus = site.campus.to_string();
+    let carried = [
+        ("files.quota.manage", &campus),
+        ("activities.visits.view", &course),
+        ("courses.course.view", &course),
+    ];
+    let carried = carried.map(|(permission, scope)| json!({ "permission": permission, "scope": scope }));
+    let made = site
+        .done(
+            &admin,
+            Method::POST,
+            "/identity/me/tokens",
+            Some(json!({ "name": "reader", "scopes": carried })),
+        )
+        .await;
+    let bearer = format!("Bearer {}", made["token"].as_str().unwrap());
+    let ask = async |method: Method, path: &str| {
+        let uri = format!("/api/v1/reports/scopes/{path}");
+        let body = (method == Method::POST).then(|| json!({}));
+        site.call(method, &uri, None, &[("authorization", &bearer)], body)
+            .await
+    };
+    let codes = |offered: &Value| -> Vec<String> {
+        let reports = offered["reports"]
+            .as_array()
+            .unwrap_or_else(|| panic!("{offered}"));
+        reports
+            .iter()
+            .map(|r| r["code"].as_str().unwrap().to_owned())
+            .collect()
+    };
+    let there = ask(Method::GET, &format!("{campus}/reports")).await;
+    assert_eq!(codes(&there.body), ["courses.storage"]);
+    assert_eq!(there.body["exports"], false);
+    let there = ask(Method::GET, &format!("{course}/reports")).await;
+    assert_eq!(codes(&there.body), ["activities.visits", "activities.absent"]);
+    for (path, status) in [
+        (format!("{campus}/reports/courses.storage"), StatusCode::OK),
+        (format!("{campus}/reports/users.absent"), StatusCode::FORBIDDEN),
+        (format!("{course}/reports/activities.visits"), StatusCode::OK),
+        (
+            format!("{course}/reports/progress.completion"),
+            StatusCode::FORBIDDEN,
+        ),
+        (format!("{campus}/exports"), StatusCode::FORBIDDEN),
+    ] {
+        assert_eq!(ask(Method::GET, &path).await.status, status, "{path}");
+    }
+    let taken = ask(Method::POST, &format!("{campus}/reports/courses.storage/exports")).await;
+    assert_eq!(taken.status, StatusCode::FORBIDDEN);
+    site.drop().await;
+}
