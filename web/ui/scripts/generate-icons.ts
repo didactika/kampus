@@ -68,6 +68,8 @@ const NAMES = [
   "calendar_view_week",
   "event_busy",
   "event_repeat",
+  "fact_check",
+  "how_to_vote",
   "policy",
   "rss_feed",
   "today",

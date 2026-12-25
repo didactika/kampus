@@ -1,0 +1,23 @@
+@startsalt
+{+
+  {* Kampus | choice | Search | Help | Account }
+  ==
+  Home > choice > Page of the answers
+  --
+  <b>See who chose what
+  Know what each person chose, and settle what is missing
+  --
+  {
+    1. Opens the answers of the choice | [ Open ]
+    2. Searches a name, or shows those who have no… | [ Search ]
+    3. Marks some and chooses an option for them | [ Mark ]
+    4. Exports the list | [ Export ]
+  }
+  --
+  <&warning> There are not places for all of t…: Says so and changes nobody
+  <&warning> The teacher takes away their answ…: Asks, deletes them and frees their plac…
+  <&warning> The groups are separate and the t…: Shows the people of those groups
+  --
+  [ Export ] | [ Cancel ] | [ ? Help ]
+}
+@endsalt

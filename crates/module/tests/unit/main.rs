@@ -45,4 +45,5 @@ mod context;
 mod modules;
 mod permission;
 mod problem;
+mod value;
 mod widget_size;

@@ -50,6 +50,7 @@ import { ChangesBar, SelectField, TextField } from "@kampus/ui";
 import { browserApi, versioned } from "../../api/browser";
 import type { Me, Profile } from "../../api/types";
 import { useI18n } from "../../i18n/I18nProvider";
+import { zoneChoices } from "../../i18n/moments";
 import { useLeaveGuard } from "../shell/LeaveGuard";
 import { useAction } from "../shell/useAction";
 import { useDraft } from "../shell/useDraft";
@@ -73,7 +74,7 @@ export function ProfileForm({ account, profile }: ProfileFormProps) {
   const { draft, change, dirty, discard, settle } = useDraft(saved);
   const { busy, run, problems, forget } = useAction({ refresh: true, words: { "412": t("profile.conflict") } });
   const [stored, setStored] = useState(0);
-  const zones = useMemo(() => Intl.supportedValuesOf("timeZone"), []);
+  const zones = useMemo(() => zoneChoices(saved.time_zone), [saved.time_zone]);
   const guard = useLeaveGuard(dirty);
   const set = (field: Field) => (value: string) => {
     forget(field);
@@ -134,7 +135,7 @@ export function ProfileForm({ account, profile }: ProfileFormProps) {
                 value={draft.time_zone}
                 error={problems["time_zone"]}
                 onChange={set("time_zone")}
-                options={[{ value: "", label: t("profile.timezone.auto") }, ...zones.map((z) => ({ value: z, label: z.replaceAll("_", " ") }))]}
+                options={[{ value: "", label: t("profile.timezone.auto") }, ...zones]}
               />
             </Grid>
           </Grid>

@@ -32,11 +32,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // ------------------------------------------------------------------------------
 
-//! The values activities gives in the default role templates, version 1: whoever teaches builds.
+//! The values activities gives in the default role templates, version 1: whoever teaches builds, and sees who
+//! was in their courses.
 
 use kampus_module::{RoleTemplateDeclaration, Value};
 
-use super::{CONDITIONS_IGNORE, CONDITIONS_MANAGE, EXCEPTION_MANAGE, MODULE_MANAGE};
+use super::{CONDITIONS_IGNORE, CONDITIONS_MANAGE, EXCEPTION_MANAGE, MODULE_MANAGE, VISITS_VIEW};
 
 /// Managing course modules, allowed.
 const MANAGE: &[(&str, Value)] = &[
@@ -46,27 +47,41 @@ const MANAGE: &[(&str, Value)] = &[
     (CONDITIONS_IGNORE, Value::Allow),
 ];
 
+/// Managing course modules and seeing who opened them, allowed.
+const MANAGE_AND_SEE: &[(&str, Value)] = &[
+    (MODULE_MANAGE, Value::Allow),
+    (EXCEPTION_MANAGE, Value::Allow),
+    (CONDITIONS_MANAGE, Value::Allow),
+    (CONDITIONS_IGNORE, Value::Allow),
+    (VISITS_VIEW, Value::Allow),
+];
+
 /// The values of this module in the role templates.
 pub const TEMPLATES: &[RoleTemplateDeclaration] = &[
     RoleTemplateDeclaration {
         code: "platform_administrator",
         version: 1,
-        values: MANAGE,
+        values: MANAGE_AND_SEE,
     },
     RoleTemplateDeclaration {
         code: "campus_administrator",
         version: 1,
-        values: MANAGE,
+        values: MANAGE_AND_SEE,
     },
     RoleTemplateDeclaration {
         code: "manager",
         version: 1,
-        values: MANAGE,
+        values: MANAGE_AND_SEE,
     },
     RoleTemplateDeclaration {
         code: "teacher",
         version: 1,
-        values: MANAGE,
+        values: MANAGE_AND_SEE,
+    },
+    RoleTemplateDeclaration {
+        code: "non_editing_teacher",
+        version: 1,
+        values: &[(VISITS_VIEW, Value::Allow)],
     },
     RoleTemplateDeclaration {
         code: "section_leader",

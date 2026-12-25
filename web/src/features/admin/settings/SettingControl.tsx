@@ -36,7 +36,7 @@
 
 /**
  * The field of a setting, built from its kind: a switch for on or off, the options side by side for a short choice and
- * a list for a long one, a number with its unit and bounds, a day with its time, a text, and a list of rows with the
+ * a list for a long one or a time zone, a number with its unit and bounds, a day with its time, a text, and a list of rows with the
  * fields of each. Its name and help are written beside it, so the
  * field is named by them.
  */
@@ -54,7 +54,7 @@ import { SelectField } from "@kampus/ui";
 
 import type { ScopeSetting } from "../../../api/types";
 import { useI18n } from "../../../i18n/I18nProvider";
-import { momentInput, momentOf } from "../../../i18n/moments";
+import { momentInput, momentOf, zoneChoices } from "../../../i18n/moments";
 import { componentName, optionName, settingName } from "../../../i18n/names";
 import { ContentEditor, RichTextEditor } from "../../editor/LazyRichTextEditor";
 import { unitOf } from "./format";
@@ -142,6 +142,10 @@ export function SettingControl({ setting, value, onChange, disabled, labelledBy,
         ))}
       </ToggleButtonGroup>
     );
+  }
+  if (kind.type === "time_zone") {
+    const zone = String(value ?? "");
+    return <SelectField label={settingName(t, setting.key, setting.summary)} width="medium" labelHidden value={zone} disabled={disabled} onChange={onChange} options={zoneChoices(zone)} />;
   }
   if (kind.type === "instant") {
     return (

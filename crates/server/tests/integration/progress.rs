@@ -182,5 +182,18 @@ async fn a_learner_opens_a_page_and_the_teacher_follows_their_progress() {
         )
         .await;
     assert_eq!(after.body["state"], "done");
+
+    let visit = format!("/api/v1/activities/courses/{course}/visits");
+    let noted = site.call(Method::POST, &visit, Some(&lea), &[], None).await;
+    assert_eq!(noted.status, StatusCode::NO_CONTENT, "{}", noted.body);
+    let nobody = site.call(Method::POST, &visit, None, &[], None).await;
+    assert_eq!(nobody.status, StatusCode::FORBIDDEN);
+    let last = format!("/api/v1/activities/courses/{course}/last-visits?account={lea_id}");
+    let told = site.call(Method::GET, &last, Some(&admin), &[], None).await;
+    assert_eq!(told.status, StatusCode::OK, "{}", told.body);
+    assert_eq!(told.body["visits"][0]["account"], json!(lea_id));
+    assert!(told.body["since"].is_string());
+    let own = site.call(Method::GET, &last, Some(&lea), &[], None).await;
+    assert_eq!(own.status, StatusCode::FORBIDDEN);
     site.drop().await;
 }

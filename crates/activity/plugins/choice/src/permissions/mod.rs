@@ -23,7 +23,7 @@
 // You should have received a copy of the GNU Affero General Public License along with Kampus.
 // If not, see <https://www.gnu.org/licenses/>.
 //
-// @package   web
+// @package   kampus-activity-choice
 // @copyright 2026 Didactika
 // @author    Hector Arrechea <hectorlazaroarrechea@gmail.com>
 // @license   https://www.gnu.org/licenses/agpl-3.0.html AGPL-3.0-or-later
@@ -32,16 +32,41 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // ------------------------------------------------------------------------------
 
-import { type ComponentType, lazy } from "react";
+//! What may be done in a choice: answer, look at what others chose, and choose for them.
 
-/**
- * A client component whose code comes when it is shown. The pages of every activity share what the build knows of all its
- * types, so a plugin exports its client components this way and the page of another type loads none. The server still
- * draws it, with what is around it.
- */
-export function later<Props extends object>(load: () => Promise<ComponentType<Props>>): (props: Props) => React.JSX.Element {
-  const Part = lazy(async () => ({ default: await load() })) as unknown as ComponentType<Props>;
-  return function Later(props) {
-    return <Part {...props} />;
-  };
-}
+use kampus_module::{PermissionDeclaration, PermissionKind, Risk, ScopeKind};
+
+pub mod templates;
+
+pub use templates::TEMPLATES;
+
+/// Chooses.
+pub const ANSWER: &str = "activity_choice.answer";
+
+/// Looks at who chose what, and takes it to a file.
+pub const ANSWERS_VIEW: &str = "activity_choice.answers.view";
+
+/// Chooses for others, and takes away what they chose.
+pub const ANSWERS_MANAGE: &str = "activity_choice.answers.manage";
+
+/// The permissions of this plugin.
+pub const PERMISSIONS: &[PermissionDeclaration] = &[
+    PermissionDeclaration {
+        code: ANSWER,
+        kind: PermissionKind::Write,
+        risks: &[],
+        lowest_kind: ScopeKind::Activity,
+    },
+    PermissionDeclaration {
+        code: ANSWERS_VIEW,
+        kind: PermissionKind::Read,
+        risks: &[Risk::PersonalData],
+        lowest_kind: ScopeKind::Activity,
+    },
+    PermissionDeclaration {
+        code: ANSWERS_MANAGE,
+        kind: PermissionKind::Write,
+        risks: &[Risk::PersonalData, Risk::DataLoss],
+        lowest_kind: ScopeKind::Activity,
+    },
+];

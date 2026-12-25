@@ -23,6 +23,8 @@
   "customise.setting.name.hint": "How the campus is called at the top of its mail and wherever it names itself.",
   "customise.setting.page_sizes": "Items per page",
   "customise.setting.page_sizes.hint": "The sizes of page offered by lists that set none of their own, separated by commas, such as 12, 24, 48, 96. Only sizes smaller than the list are offered, and All for lists of up to 500 items.",
+  "customise.setting.time_zone": "Time zone",
+  "customise.setting.time_zone.hint": "Whoever has not chosen one in their profile reads dates and times in it, and what is counted by days uses its days.",
   "customise.term.manage.permission": "Rename terms",
   "customise.theme.manage.permission": "Change the theme"
 }

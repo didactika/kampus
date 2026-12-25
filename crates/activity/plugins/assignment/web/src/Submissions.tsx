@@ -40,8 +40,8 @@
  * writes grades in the list too, or in a sheet that goes out and comes back, and takes the work of all in one file.
  */
 
-import MuiLink from "@mui/material/Link";
 import Box from "@mui/material/Box";
+import MuiLink from "@mui/material/Link";
 import Stack from "@mui/material/Stack";
 import Table from "@mui/material/Table";
 import TableBody from "@mui/material/TableBody";
@@ -53,8 +53,8 @@ import Typography from "@mui/material/Typography";
 import Link from "next/link";
 import { useState } from "react";
 
-import { Button, PillSelect, ScrollRegion, StatusBadge, TextField } from "@kampus/ui";
-import { Failure, ItemMenu, type Served, useAddress, useI18n, usePagedRead, useSettled, useViewing } from "@kampus/web/host/client";
+import { Button, ListToolbar, PillSelect, ScrollRegion, SelectField, StatusBadge } from "@kampus/ui";
+import { Failure, ItemMenu, type Served, useAddress, useI18n, usePagedRead, useViewing } from "@kampus/web/host/client";
 
 import { EVERYBODY, ofListAddress, type Rules, SHOWN, STANDING_TONES, standingOf, submissionsAddress, submissionsHref, type Worker, type Workers } from "./assignment";
 import { SheetDialog } from "./SheetDialog";
@@ -88,7 +88,7 @@ function save(address: string) {
 export function Submissions({ list, module, rules, grades, own, people, first, groups }: SubmissionsProps) {
   const { t, date, number } = useI18n();
   const [asked, ask] = useAddress(EVERYBODY);
-  const { page, reading, failure, again, pager } = usePagedRead(submissionsAddress(module, { ...asked, q: useSettled(asked.q) }), people);
+  const { page, reading, failure, again, pager } = usePagedRead(submissionsAddress(module, asked), people);
   const { counts } = page;
   const viewing = useViewing();
   const max = rules.max_grade;
@@ -104,98 +104,113 @@ export function Submissions({ list, module, rules, grades, own, people, first, g
   const contents = (one: Worker) => [one.words ? t("activity_assignment.words", { n: one.words }) : "", one.files ? t("activity_assignment.files.count", { n: one.files }) : ""].filter(Boolean).join(" · ");
   const wide = { display: { xs: "none", md: "table-cell" } } as const;
   return (
-    <Stack spacing={2}>
-      <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5} useFlexGap sx={{ alignItems: { sm: "flex-end" }, flexWrap: "wrap" }}>
-        <TextField label={t("activity_assignment.search")} type="search" width="medium" value={asked.q} onChange={(event) => ask({ q: event.target.value })} />
-        <PillSelect label={t("activity_assignment.show")} icon="filter_list" value={asked.show} onChange={(show) => ask({ show })} options={SHOWN.map((value) => ({ value, label: t(`activity_assignment.show.${value}`) }))} />
-        {groups.length ? (
-          <PillSelect label={t("activity_assignment.group")} icon="group" value={asked.group} onChange={(group) => ask({ group })} options={[{ value: "", label: t("activity_assignment.group.all") }, ...groups.map((group) => ({ value: group.id, label: group.name }))]} />
-        ) : null}
-      </Stack>
-      <Stack direction="row" useFlexGap sx={{ alignItems: "center", flexWrap: "wrap", gap: 1 }}>
-        <Typography variant="body2" color="text.secondary">
-          {t("activity_assignment.counts", { done: number(counts.handed_in), total: number(counts.expected), waiting: number(counts.to_grade) })}
-        </Typography>
-        <Box sx={{ flex: 1 }} />
-        {grading && !quick.open ? (
-          <Button variant="outlined" icon="edit_note" onClick={quick.begin}>
-            {t("activity_assignment.quick")}
-          </Button>
-        ) : null}
-        {first ? (
-          <Button component={Link} href={submissionsHref(list, { show: "to_grade" }, first)} variant="filled" icon="grading">
-            {t("activity_assignment.grade.go")}
-          </Button>
-        ) : null}
-        <ItemMenu
-          label={t("activity_assignment.more")}
-          actions={[
-            counts.handed_in > 0 && { label: t("activity_assignment.archive"), icon: "folder_zip", onSelect: () => save(ofListAddress(module, "archive", asked)) },
-            { label: t("activity_assignment.sheet.out"), icon: "download", onSelect: () => save(ofListAddress(module, "sheet", asked, { decimals })) },
-            grading && { label: t("activity_assignment.sheet.in"), icon: "upload_file", onSelect: () => setBringing(true) },
-          ]}
-        />
-      </Stack>
-      {failure ? <Failure error={failure as Error} onRetry={again} /> : null}
-      <ScrollRegion framed label={t("activity_assignment.submissions")} busy={reading}>
-        <Table size="small" aria-label={t("activity_assignment.submissions")}>
-          <TableHead>
-            <TableRow>
-              <TableCell>{sorted("name", t("activity_assignment.person"))}</TableCell>
-              <TableCell>{t("activity_assignment.standing.column")}</TableCell>
-              <TableCell sx={wide}>{sorted("handed_in", t("activity_assignment.date"))}</TableCell>
-              <TableCell sx={wide}>{t("activity_assignment.contents")}</TableCell>
-              {max ? <TableCell align="right">{t("activity_assignment.grade")}</TableCell> : null}
-            </TableRow>
-          </TableHead>
-          <TableBody>
-            {page.items.map((one) => {
-              const standing = standingOf(one);
-              return (
-                <TableRow key={one.key} hover>
-                  <TableCell component="th" scope="row">
-                    <Stack direction="row" useFlexGap sx={{ flexWrap: "wrap", gap: 1, alignItems: "center" }}>
-                      <MuiLink component={Link} href={submissionsHref(list, asked, one.key)} sx={{ fontWeight: 600, overflowWrap: "anywhere" }}>
-                        {one.name}
-                      </MuiLink>
-                      {one.active ? null : <StatusBadge tone="neutral" label={t("activity_assignment.left.course")} />}
-                    </Stack>
-                  </TableCell>
-                  <TableCell>
-                    <Stack direction="row" useFlexGap sx={{ flexWrap: "wrap", gap: 0.5 }}>
-                      <StatusBadge tone={STANDING_TONES[standing]} label={t(`activity_assignment.standing.${standing}`)} />
-                      {one.late ? <StatusBadge tone="danger" label={t("activity_assignment.late")} /> : null}
-                    </Stack>
-                  </TableCell>
-                  <TableCell sx={wide}>
-                    <Typography variant="body2" color="text.secondary" suppressHydrationWarning>
-                      {one.handed_in_at && one.state === "submitted" ? date(one.handed_in_at) : ""}
-                    </Typography>
-                  </TableCell>
-                  <TableCell sx={wide}>
-                    <Typography variant="body2" color="text.secondary">
-                      {contents(one)}
-                    </Typography>
-                  </TableCell>
-                  {max ? <TableCell align="right">{quick.open && one.account !== own ? quick.field(one) : one.grade ? t("activity_assignment.grade.of", { value: number(one.grade), max: number(max) }) : ""}</TableCell> : null}
-                </TableRow>
-              );
-            })}
-            {page.items.length === 0 ? (
-              <TableRow>
-                <TableCell colSpan={5}>
-                  <Typography color="text.secondary" sx={{ py: 3, textAlign: "center" }}>
-                    {t(asked.show === "to_grade" && !asked.q ? "activity_assignment.none.to_grade" : counts.expected || counts.handed_in ? "activity_assignment.none.found" : "activity_assignment.none")}
-                  </Typography>
-                </TableCell>
-              </TableRow>
+    <Box>
+      <ListToolbar
+        search={asked.q}
+        onSearch={(q) => ask({ q })}
+        searchLabel={t("activity_assignment.search")}
+        filtersLabel={t("activity_assignment.filters")}
+        resetLabel={t("activity_assignment.filters.reset")}
+        onReset={() => ask({ group: "" })}
+        activeFilters={asked.group ? 1 : 0}
+        filters={
+          groups.length ? (
+            <SelectField label={t("activity_assignment.group")} value={asked.group} onChange={(group) => ask({ group })} options={[{ value: "", label: t("activity_assignment.group.all") }, ...groups.map((group) => ({ value: group.id, label: group.name }))]} />
+          ) : null
+        }
+        view={
+          <PillSelect label={t("activity_assignment.show")} icon="filter_list" value={asked.show} onChange={(show) => ask({ show })} options={SHOWN.map((value) => ({ value, label: t(`activity_assignment.show.${value}`) }))} />
+        }
+        actions={
+          <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
+            {first ? (
+              <Button component={Link} href={submissionsHref(list, { show: "to_grade" }, first)} variant="filled" icon="grading">
+                {t("activity_assignment.grade.go")}
+              </Button>
             ) : null}
-          </TableBody>
-        </Table>
-      </ScrollRegion>
-      {pager}
-      {max ? quick.bar : null}
-      {max && grading ? <SheetDialog module={module} max={max} open={bringing} onClose={() => setBringing(false)} /> : null}
-    </Stack>
+            <ItemMenu
+              label={t("activity_assignment.more")}
+              actions={[
+                counts.handed_in > 0 && { label: t("activity_assignment.archive"), icon: "folder_zip", onSelect: () => save(ofListAddress(module, "archive", asked)) },
+                { label: t("activity_assignment.sheet.out"), icon: "download", onSelect: () => save(ofListAddress(module, "sheet", asked, { decimals })) },
+                grading && { label: t("activity_assignment.sheet.in"), icon: "upload_file", onSelect: () => setBringing(true) },
+              ]}
+            />
+          </Stack>
+        }
+      />
+      <Stack spacing={2}>
+        <Stack direction="row" useFlexGap sx={{ alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 1 }}>
+          <Typography variant="body2" color="text.secondary">
+            {t("activity_assignment.counts", { done: number(counts.handed_in), total: number(counts.expected), waiting: number(counts.to_grade) })}
+          </Typography>
+          {grading && !quick.open ? (
+            <Button variant="text" icon="edit_note" onClick={quick.begin}>
+              {t("activity_assignment.quick")}
+            </Button>
+          ) : null}
+        </Stack>
+        {failure ? <Failure error={failure as Error} onRetry={again} /> : null}
+        <ScrollRegion framed label={t("activity_assignment.submissions")} busy={reading}>
+          <Table size="small" aria-label={t("activity_assignment.submissions")}>
+            <TableHead>
+              <TableRow>
+                <TableCell>{sorted("name", t("activity_assignment.person"))}</TableCell>
+                <TableCell>{t("activity_assignment.standing.column")}</TableCell>
+                <TableCell sx={wide}>{sorted("handed_in", t("activity_assignment.date"))}</TableCell>
+                <TableCell sx={wide}>{t("activity_assignment.contents")}</TableCell>
+                {max ? <TableCell align="right">{t("activity_assignment.grade")}</TableCell> : null}
+              </TableRow>
+            </TableHead>
+            <TableBody>
+              {page.items.map((one) => {
+                const standing = standingOf(one);
+                return (
+                  <TableRow key={one.key} hover>
+                    <TableCell component="th" scope="row">
+                      <Stack direction="row" useFlexGap sx={{ flexWrap: "wrap", gap: 1, alignItems: "center" }}>
+                        <MuiLink component={Link} href={submissionsHref(list, asked, one.key)} sx={{ fontWeight: 600, overflowWrap: "anywhere" }}>
+                          {one.name}
+                        </MuiLink>
+                        {one.active ? null : <StatusBadge tone="neutral" label={t("activity_assignment.left.course")} />}
+                      </Stack>
+                    </TableCell>
+                    <TableCell>
+                      <Stack direction="row" useFlexGap sx={{ flexWrap: "wrap", gap: 0.5 }}>
+                        <StatusBadge tone={STANDING_TONES[standing]} label={t(`activity_assignment.standing.${standing}`)} />
+                        {one.late ? <StatusBadge tone="danger" label={t("activity_assignment.late")} /> : null}
+                      </Stack>
+                    </TableCell>
+                    <TableCell sx={wide}>
+                      <Typography variant="body2" color="text.secondary" suppressHydrationWarning>
+                        {one.handed_in_at && one.state === "submitted" ? date(one.handed_in_at) : ""}
+                      </Typography>
+                    </TableCell>
+                    <TableCell sx={wide}>
+                      <Typography variant="body2" color="text.secondary">
+                        {contents(one)}
+                      </Typography>
+                    </TableCell>
+                    {max ? <TableCell align="right">{quick.open && one.account !== own ? quick.field(one) : one.grade ? t("activity_assignment.grade.of", { value: number(one.grade), max: number(max) }) : ""}</TableCell> : null}
+                  </TableRow>
+                );
+              })}
+              {page.items.length === 0 ? (
+                <TableRow>
+                  <TableCell colSpan={5}>
+                    <Typography color="text.secondary" sx={{ py: 3, textAlign: "center" }}>
+                      {t(asked.show === "to_grade" && !asked.q ? "activity_assignment.none.to_grade" : counts.expected || counts.handed_in ? "activity_assignment.none.found" : "activity_assignment.none")}
+                    </Typography>
+                  </TableCell>
+                </TableRow>
+              ) : null}
+            </TableBody>
+          </Table>
+        </ScrollRegion>
+        {pager}
+        {max ? quick.bar : null}
+        {max && grading ? <SheetDialog module={module} max={max} open={bringing} onClose={() => setBringing(false)} /> : null}
+      </Stack>
+    </Box>
   );
 }

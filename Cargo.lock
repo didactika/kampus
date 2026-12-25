@@ -2287,6 +2287,7 @@ dependencies = [
 name = "kampus-activities"
 version = "0.1.0"
 dependencies = [
+ "async-trait",
  "axum",
  "bytes",
  "kampus-access",
@@ -2389,6 +2390,36 @@ dependencies = [
  "kampus-module",
  "serde_json",
  "sqlx",
+ "uuid",
+]
+
+[[package]]
+name = "kampus-activity-choice"
+version = "0.1.0"
+dependencies = [
+ "axum",
+ "http-body-util",
+ "kampus-access",
+ "kampus-activities",
+ "kampus-activity",
+ "kampus-common",
+ "kampus-courses",
+ "kampus-db",
+ "kampus-events",
+ "kampus-files",
+ "kampus-identity",
+ "kampus-module",
+ "kampus-progress",
+ "kampus-server",
+ "kampus-users",
+ "schemars 1.2.3",
+ "serde",
+ "serde_json",
+ "sqlx",
+ "tempfile",
+ "time",
+ "tokio",
+ "tower",
  "uuid",
 ]
 
@@ -2802,6 +2833,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "kampus-local-traps"
+version = "1.0.0"
+dependencies = [
+ "kampus-access",
+ "kampus-common",
+ "kampus-courses",
+ "kampus-db",
+ "kampus-local",
+ "kampus-module",
+ "serde_json",
+ "sqlx",
+ "uuid",
+]
+
+[[package]]
 name = "kampus-macros"
 version = "0.1.0"
 dependencies = [
@@ -2837,6 +2883,7 @@ version = "0.1.0"
 dependencies = [
  "async-trait",
  "axum",
+ "jiff 1.1.1",
  "kampus-common",
  "kampus-db",
  "rust_decimal",
@@ -3046,6 +3093,7 @@ dependencies = [
  "tempfile",
  "time",
  "tokio",
+ "tracing",
  "uuid",
 ]
 
@@ -3187,6 +3235,7 @@ dependencies = [
  "kampus-activities",
  "kampus-activity",
  "kampus-activity-assignment",
+ "kampus-activity-choice",
  "kampus-activity-folder",
  "kampus-activity-label",
  "kampus-activity-link",
@@ -3800,6 +3849,7 @@ dependencies = [
  "kampus-identity",
  "kampus-local-keys",
  "kampus-local-loans",
+ "kampus-local-traps",
  "kampus-module",
  "kampus-notify",
  "kampus-server",

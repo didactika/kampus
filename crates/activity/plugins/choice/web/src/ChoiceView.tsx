@@ -23,7 +23,7 @@
 // You should have received a copy of the GNU Affero General Public License along with Kampus.
 // If not, see <https://www.gnu.org/licenses/>.
 //
-// @package   kampus-activity-assignment
+// @package   kampus-activity-choice
 // @copyright 2026 Didactika
 // @author    Hector Arrechea <hectorlazaroarrechea@gmail.com>
 // @license   https://www.gnu.org/licenses/agpl-3.0.html AGPL-3.0-or-later
@@ -32,21 +32,29 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // ------------------------------------------------------------------------------
 
-"use client";
+/** What a choice shows inside the page the campus gives it: what its teacher asks, and its options. */
 
-/** The parts of an assignment that run in the browser, each loaded when it is shown: the page of another type loads none. */
+import Card from "@mui/material/Card";
+import CardContent from "@mui/material/CardContent";
+import Stack from "@mui/material/Stack";
 
-import { later } from "@kampus/web/host/client";
+import { type ActivityProps, Content, serverApi } from "@kampus/web/host";
 
-/** See `GivenGrade.tsx`. */
-export const GivenGrade = later(() => import("./GivenGrade").then((part) => part.GivenGrade));
-/** See `HowTheyStand.tsx`. */
-export const HowTheyStand = later(() => import("./HowTheyStand").then((part) => part.HowTheyStand));
-/** See `MyWork.tsx`. */
-export const MyWork = later(() => import("./MyWork").then((part) => part.MyWork));
-/** See `Review.tsx`. */
-export const Review = later(() => import("./Review").then((part) => part.Review));
-/** See `Submissions.tsx`. */
-export const Submissions = later(() => import("./Submissions").then((part) => part.Submissions));
-/** See `WhereYouStand.tsx`. */
-export const WhereYouStand = later(() => import("./WhereYouStand").then((part) => part.WhereYouStand));
+import type { Choice } from "./choice";
+import { Options } from "./lazy";
+
+/** Reads the choice as the person finds it. */
+export async function ChoiceView({ module, settings }: ActivityProps) {
+  const choice = await serverApi<Choice>(`/activity_choice/choices/${module.id}`);
+  const about = typeof settings["about"] === "string" ? settings["about"].trim() : "";
+  return (
+    <Card>
+      <CardContent sx={{ p: { xs: 2.5, md: 4 }, "&:last-child": { pb: { xs: 2.5, md: 4 } } }}>
+        <Stack spacing={3}>
+          {about ? <Content html={about} sx={{ maxInlineSize: "75ch", overflowWrap: "anywhere" }} /> : null}
+          <Options module={module.id} choice={choice} />
+        </Stack>
+      </CardContent>
+    </Card>
+  );
+}

@@ -41,7 +41,7 @@ import { activityHref, type ActivityPageProps, currentAccount, EmptyState, optio
 import { askedOf, TABLE_SIZE } from "@kampus/web/host/lists";
 
 import { type Around, type Assignment, EVERYBODY, ofListAddress, type Reviewing, submissionsAddress, type Workers } from "./assignment";
-import { Review, Submissions } from "./parts";
+import { Review, Submissions } from "./lazy";
 
 /** Where it is when nothing is around it, such as when the filter of the address does not say anything. */
 const ALONE: Around = { previous: null, next: null, place: null, total: 0 };

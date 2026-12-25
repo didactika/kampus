@@ -10,6 +10,7 @@ package "kampus-identity" {
     email
     status
     kind : person | service
+    last_seen_at
     pseudonym (when deleted)
   }
   class Credential {

@@ -262,7 +262,8 @@ async fn a_sheet_goes_out_with_the_grades_and_tells_what_it_would_change_when_it
     assert_eq!(lines[0], "id;name;state;handed_in_at;late;grade;max_grade");
     assert_eq!(lines.len(), 4, "{sheet}");
     assert!(
-        lines[2].starts_with(&format!("{};bea;submitted;2", people[1].id)) && lines[2].ends_with(";\"4,5\";10"),
+        lines[2].starts_with(&format!("{};bea;submitted;2", people[1].id))
+            && lines[2].ends_with(";\"4,5\";10"),
         "{sheet}"
     );
 

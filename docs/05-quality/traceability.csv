@@ -65,5 +65,7 @@ RF-052,UC-062,manageFolder,docs/02-analysis/use-cases/manageFolder,docs/03-desig
 RF-052,UC-063,readFolder,docs/02-analysis/use-cases/readFolder,docs/03-design/use-cases/readFolder,crates/activity/plugins/folder/src/service/archive.rs,crates/activity/plugins/folder/tests
 RF-052,UC-064,openLink,docs/02-analysis/use-cases/openLink,docs/03-design/use-cases/openLink,crates/activity/plugins/link/src/service/mod.rs,crates/activity/plugins/link/tests
 RF-052,UC-065,allowEmbeddedSites,docs/02-analysis/use-cases/allowEmbeddedSites,docs/03-design/use-cases/allowEmbeddedSites,crates/activity/plugins/link/src/settings/campus.rs,crates/activity/plugins/link/tests
+RF-052,UC-067,answerChoice,docs/02-analysis/use-cases/answerChoice,docs/03-design/use-cases/answerChoice,crates/activity/plugins/choice/src/service/answer.rs,crates/activity/plugins/choice/tests
+RF-052,UC-068,reviewChoice,docs/02-analysis/use-cases/reviewChoice,docs/03-design/use-cases/reviewChoice,crates/activity/plugins/choice/src/service/people.rs,crates/activity/plugins/choice/tests
 RF-052,UC-080,handInAssignment,docs/02-analysis/use-cases/handInAssignment,docs/03-design/use-cases/handInAssignment,crates/activity/plugins/assignment/src/service/work.rs,crates/activity/plugins/assignment/tests
 RF-052,UC-081,gradeAssignment,docs/02-analysis/use-cases/gradeAssignment,docs/03-design/use-cases/gradeAssignment,crates/activity/plugins/assignment/src/service/grade.rs,crates/activity/plugins/assignment/tests

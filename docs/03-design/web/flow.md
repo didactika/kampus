@@ -45,7 +45,7 @@ Every page of a course has the head of the course, small, with where it is in th
 | --- | --- | --- | --- |
 | Course | `/courses/{course}` | whoever enters it | The content and the blocks its teachers arranged |
 | Settings | `/courses/{course}/settings` | `courses.course.update` | Its details, and the settings set in it |
-| Participants | `/courses/{course}/participants` | `enrol.enrolment.read` | The people, the ways in, the requests and the groups |
+| Participants | `/courses/{course}/participants` | `enrol.enrolment.read` | The people, with their last visit for whoever has `activities.visits.view`, the ways in, the requests and the groups |
 | Grades | `/courses/{course}/grades` | `records.view_all`: the grades of everyone; `records.view_own`: one's own | The report, the records, the scales and the exports; or the own grades |
 | Activities | `/courses/{course}/activities` | whoever enters it | Every activity and material by type, with its section and one's own state |
 | Progress | `/courses/{course}/progress` | `progress.view_all` or `progress.manage`: that of everyone; `progress.view_own`: one's own | The report and what completes the course; or the own progress |

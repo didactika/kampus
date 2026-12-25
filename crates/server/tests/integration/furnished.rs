@@ -110,8 +110,8 @@ async fn referenced(site: &Site, admin: &str, objects: &[(&str, &str)]) {
     }
 }
 
-/// A course module of each plugin with routes of its own: a link shown inside its page, a folder with a folder in it, and an
-/// assignment somebody handed work in to.
+/// A course module of each plugin with routes of its own: a link shown inside its page, a folder with a folder in it, a choice
+/// whose only option somebody chose, and an assignment they handed work in to.
 async fn plugins(site: &Site, (admin, section, author): (&str, &str, &str)) -> Vec<(&'static str, String)> {
     let sites = format!(
         "/api/v1/settings/scopes/{}/activity_link.embed_sites",
@@ -138,6 +138,21 @@ async fn plugins(site: &Site, (admin, section, author): (&str, &str, &str)) -> V
     let folder = made(site, admin, &place, folder).await;
     let entries = format!("/activity_folder/folders/{folder}/entries");
     let inside = made(site, admin, &entries, json!({ "name": "Unit 1" })).await;
+    let option = "018f0000-0000-7000-8000-000000000001";
+    let choice = json!({
+        "type": "activity_choice",
+        "title": "Which day?",
+        "settings": { "options": [{ "id": option, "text": "Monday", "places": 0 }] },
+    });
+    let choice = made(site, admin, &place, choice).await;
+    let schema = site.db.prefix().schema("activity_choice");
+    sqlx::raw_sql(sqlx::AssertSqlSafe(format!(
+        "insert into {schema}.\"answer\" (id, course_module_id, option_id, account_id)
+         values (gen_random_uuid(), '{choice}', '{option}', '{author}')"
+    )))
+    .execute(site.db.pool())
+    .await
+    .unwrap();
     let assignment = json!({ "type": "activity_assignment", "title": "My summer" });
     let assignment = made(site, admin, &place, assignment).await;
     let schema = site.db.prefix().schema("activity_assignment");
@@ -152,6 +167,8 @@ async fn plugins(site: &Site, (admin, section, author): (&str, &str, &str)) -> V
         ("links", link),
         ("folders", folder),
         ("entry", inside),
+        ("choices", choice),
+        ("option", option.to_owned()),
         ("assignments", assignment),
         ("work", author.to_owned()),
     ]
@@ -225,6 +242,12 @@ pub(crate) async fn furnished(site: &Site, admin: &str) -> BTreeMap<&'static str
     let groups = format!("/courses/courses/{course}/groups");
     let group = made(site, admin, &groups, json!({ "name": "Morning" })).await;
     let instance = site.enrol(admin, &course, &account, "learner").await;
+    site.context
+        .service::<kampus_activities::Activities>()
+        .unwrap()
+        .note_visit(course.parse().unwrap(), None, account.parse().unwrap())
+        .await
+        .unwrap();
     done(
         site,
         admin,

@@ -36,7 +36,7 @@
 //! Kampus the row names its course module, and goes with it.
 
 use super::{Context, schema};
-use crate::model::{Column, ColumnKind, Note, Origin, Reference, Step, Table};
+use crate::model::{Column, ColumnKind, Emptied, Note, Origin, Reference, Step, Table};
 
 /// The module and the table of course modules.
 const MODULE: (&str, &str) = ("activities", "course_module");
@@ -95,6 +95,7 @@ pub(super) fn tie(context: &mut Context<'_>, tables: &mut [Table], steps: &mut [
                 cascade: true,
             }),
             origin: Origin::Row,
+            emptied: Emptied::Null,
         },
     );
     table.unique.insert(0, vec![COLUMN.to_owned()]);
