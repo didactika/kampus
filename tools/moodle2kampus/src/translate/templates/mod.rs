@@ -160,12 +160,16 @@ pub(super) fn read(context: &mut Context<'_>, texts: &mut Texts) -> Vec<View> {
 
 /// What the comment of a template says: what it shows, and an example of its data.
 fn said(template: &Template) -> (String, Option<serde_json::Value>) {
-    let example = template.comment.find('{').and_then(|start| {
-        let end = template.comment.rfind('}')?;
-        serde_json::from_str(template.comment.get(start..=end)?).ok()
+    let comment = &template.comment;
+    let example = comment.rfind("Example context").and_then(|at| {
+        let after = &comment[at..];
+        let read = after[after.find('{')?..].trim_start();
+        serde_json::Deserializer::from_str(read).into_iter().next()?.ok()
     });
-    let summary = template
-        .comment
+    let said = comment
+        .rsplit_once("If not, see")
+        .map_or(comment.as_str(), |(_, after)| after);
+    let summary = said
         .lines()
         .map(str::trim)
         .find(|l| {
