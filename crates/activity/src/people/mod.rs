@@ -43,7 +43,7 @@ use kampus_activities::{Activities, Opened};
 use kampus_common::{Cursor, PageRequest, Result};
 use kampus_courses::{Courses, GroupId};
 use kampus_module::ServiceContext;
-use kampus_users::{Beside, Line, Users};
+use kampus_users::{Beside, Line, Placed, Users};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
@@ -65,6 +65,16 @@ pub struct Asked {
     pub group: Option<GroupId>,
     /// Those who took part, or those who are expected to and did not; both without it.
     pub took_part: Option<bool>,
+}
+
+/// The people of a list that a type sorts in its own way, which only it knows how.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct Sorted<'l> {
+    /// Those to list, instead of the ones who took part or did not.
+    pub among: Option<&'l [Uuid]>,
+    /// The places of those who do not go by their name, such as the moment each handed something in: who has none comes after
+    /// all of them.
+    pub places: &'l [Placed],
 }
 
 /// A person of an activity.
@@ -128,13 +138,18 @@ impl Roster {
         page: &PageRequest,
         services: &ServiceContext,
     ) -> Result<Participants> {
-        self.page_among(actor, (opened, took_part), (asked, None), page, services)
-            .await
+        self.page_among(
+            actor,
+            (opened, took_part),
+            (asked, Sorted::default()),
+            page,
+            services,
+        )
+        .await
     }
 
-    /// As [`Roster::page`], and with some people given those of them instead of the ones who took part or did not: a type
-    /// that sorts people in its own way, such as those whose work waits for a grade, knows who they are. How many are
-    /// expected and did is still told of all.
+    /// As [`Roster::page`], of the people and in the places a type gives: one that sorts people in its own way, such as those
+    /// whose work waits for a grade, knows who they are. How many are expected and did is still told of all.
     ///
     /// # Errors
     ///
@@ -143,7 +158,7 @@ impl Roster {
         &self,
         actor: &Actor,
         (opened, took_part): (&Opened, &[Uuid]),
-        (asked, among): (&Asked, Option<&[Uuid]>),
+        (asked, sorted): (&Asked, Sorted<'_>),
         page: &PageRequest,
         services: &ServiceContext,
     ) -> Result<Participants> {
@@ -153,11 +168,11 @@ impl Roster {
             expected,
             did,
         } = self
-            .found(actor, (opened, took_part), (asked, among), services)
+            .found(actor, (opened, took_part), (asked, sorted.among), services)
             .await?;
         let named = services
             .service::<Users>()?
-            .page_by_name(&lines, asked.search.as_deref(), page)
+            .page_by_place(&lines, sorted.places, asked.search.as_deref(), page)
             .await?;
         Ok(Participants {
             people: named
@@ -190,16 +205,17 @@ impl Roster {
         &self,
         actor: &Actor,
         (opened, took_part): (&Opened, &[Uuid]),
-        (asked, among): (&Asked, Option<&[Uuid]>),
+        (asked, sorted): (&Asked, Sorted<'_>),
         who: PrincipalId,
         services: &ServiceContext,
     ) -> Result<Beside> {
         let found = self
-            .found(actor, (opened, took_part), (asked, among), services)
+            .found(actor, (opened, took_part), (asked, sorted.among), services)
             .await?;
+        let who = (who.as_uuid(), who);
         services
             .service::<Users>()?
-            .beside_by_name(&found.lines, asked.search.as_deref(), (who.as_uuid(), who))
+            .beside_by_place(&found.lines, sorted.places, asked.search.as_deref(), who)
             .await
     }
 

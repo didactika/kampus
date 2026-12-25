@@ -720,6 +720,42 @@ async fn a_list_of_people_is_read_by_name_a_page_at_a_time() {
             "{search:?} {who}"
         );
     }
+    let places = [
+        (lines[4].0, "1".to_owned()),
+        (lines[1].0, "2".to_owned()),
+        (lines[0].0, "2".to_owned()),
+    ];
+    let mut shown = Vec::new();
+    let mut after: Option<String> = None;
+    loop {
+        let page = PageRequest::new(Some(2), after.as_deref()).unwrap();
+        let page = w.users.page_by_place(&lines, &places, None, &page).await.unwrap();
+        shown.extend(page.lines.into_iter().map(|line| line.name));
+        after = page.next.map(|cursor| cursor.encode());
+        if after.is_none() {
+            break;
+        }
+    }
+    assert_eq!(
+        shown,
+        [
+            "100% Real",
+            "ana Pérez",
+            "Óscar Núñez",
+            "Ana Pérez",
+            "d3@example.org"
+        ],
+        "a place goes before the name, and who has none comes last"
+    );
+    let beside = w
+        .users
+        .beside_by_place(&lines, &places, None, lines[0])
+        .await
+        .unwrap();
+    assert_eq!(
+        (name_of(&beside.previous), name_of(&beside.next), beside.place),
+        ("ana Pérez".to_owned(), "Ana Pérez".to_owned(), Some(3))
+    );
     let empty = w
         .users
         .page_by_name(&[], None, &PageRequest::default())

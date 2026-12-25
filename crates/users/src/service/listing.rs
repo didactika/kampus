@@ -57,6 +57,10 @@ pub struct NamedLine {
     pub name: String,
 }
 
+/// Where a list puts a line of its own: before those of a greater place, whatever the names, and before all that have none.
+/// Of two in one place, the name decides.
+pub type Placed = (uuid::Uuid, String);
+
 /// A page of a list of people in the order of their names.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct NamedPage {
@@ -93,9 +97,14 @@ struct Listed {
     spare_names: Vec<String>,
     /// The same, folded.
     spare_folded: Vec<String>,
+    /// The lines the list puts in a place of its own.
+    placed: Vec<uuid::Uuid>,
+    /// Those places.
+    places: Vec<String>,
 }
 
-/// The place of a line in the list: the name of its person, folded, and what the list knows it by.
+/// The place of a line in the list: the one the list gave it with the name of its person, folded, and what the list knows it
+/// by.
 type Place = (String, uuid::Uuid);
 
 /// The place a page starts after.
@@ -129,18 +138,34 @@ impl Users {
         search: Option<&str>,
         page: &PageRequest,
     ) -> Result<NamedPage> {
+        self.page_by_place(lines, &[], search, page).await
+    }
+
+    /// As [`Users::page_by_name`], with the lines of a list that has an order of its own in the places it gives, such as
+    /// the moment something was handed in.
+    ///
+    /// # Errors
+    ///
+    /// Those of [`Users::page_by_name`].
+    pub async fn page_by_place(
+        &self,
+        lines: &[Line],
+        places: &[Placed],
+        search: Option<&str>,
+        page: &PageRequest,
+    ) -> Result<NamedPage> {
         let after = place(page)?;
-        let listed = self.listed(lines).await?;
+        let listed = self.listed(lines, places).await?;
         let rows = sqlx::query(sql(format!(
             "with {named},
-             found as materialized (select * from named where folded like all ($6::text[]))
-             select t.total, f.key, f.folded, f.name
+             found as materialized (select * from named where folded like all ($8::text[]))
+             select t.total, f.key, f.place, f.name
              from (select count(*) as total from found) t
              left join lateral (
-                 select * from found where $7::text is null or (folded, key) > ($7::text collate \"C\", $8::uuid)
-                 order by folded, key limit $9
+                 select * from found where $9::text is null or (place, key) > ($9::text collate \"C\", $10::uuid)
+                 order by place, key limit $11
              ) f on true
-             order by f.folded, f.key",
+             order by f.place, f.key",
             named = self.named()
         )))
         .bind(&listed.keys)
@@ -148,6 +173,8 @@ impl Users {
         .bind(&listed.spare)
         .bind(&listed.spare_names)
         .bind(&listed.spare_folded)
+        .bind(&listed.placed)
+        .bind(&listed.places)
         .bind(patterns(search))
         .bind(after.as_ref().map(|(name, _)| name.as_str()))
         .bind(after.as_ref().map(|(_, key)| *key))
@@ -160,7 +187,7 @@ impl Users {
             .iter()
             .filter_map(|r| {
                 r.get::<Option<uuid::Uuid>, _>("key")
-                    .map(|key| ((r.get("folded"), key), r.get("name")))
+                    .map(|key| ((r.get("place"), key), r.get("name")))
             })
             .collect();
         let limit = usize::try_from(page.limit()).unwrap_or(usize::MAX);
@@ -189,29 +216,45 @@ impl Users {
     ///
     /// `unavailable` when the database fails.
     pub async fn beside_by_name(&self, lines: &[Line], search: Option<&str>, who: Line) -> Result<Beside> {
+        self.beside_by_place(lines, &[], search, who).await
+    }
+
+    /// As [`Users::beside_by_name`], in a list as that of [`Users::page_by_place`]: whoever is no longer in it is where its
+    /// places put them, so these have them too.
+    ///
+    /// # Errors
+    ///
+    /// Those of [`Users::beside_by_name`].
+    pub async fn beside_by_place(
+        &self,
+        lines: &[Line],
+        places: &[Placed],
+        search: Option<&str>,
+        who: Line,
+    ) -> Result<Beside> {
         let listed: Vec<uuid::Uuid> = lines.iter().map(|(key, _)| *key).collect();
         let mut lines = lines.to_vec();
         if !listed.contains(&who.0) {
             lines.push(who);
         }
-        let named = self.listed(&lines).await?;
+        let named = self.listed(&lines, places).await?;
         let row = sqlx::query(sql(format!(
             "with {all},
-             found as materialized (select * from named where folded like all ($6::text[]) and key = any($7)),
-             here as (select folded, key from named where key = $8)
+             found as materialized (select * from named where folded like all ($8::text[]) and key = any($9)),
+             here as (select place, key from named where key = $10)
              select t.total, t.earlier, t.listed, p.key as previous, p.name as previous_name, n.key as next, n.name as next_name
              from (
-                 select count(*) as total, count(*) filter (where (f.folded, f.key) < (h.folded, h.key)) as earlier,
+                 select count(*) as total, count(*) filter (where (f.place, f.key) < (h.place, h.key)) as earlier,
                         coalesce(bool_or(f.key = h.key), false) as listed
                  from found f left join here h on true
              ) t
              left join lateral (
-                 select f.key, f.name from found f join here h on (f.folded, f.key) < (h.folded, h.key)
-                 order by f.folded desc, f.key desc limit 1
+                 select f.key, f.name from found f join here h on (f.place, f.key) < (h.place, h.key)
+                 order by f.place desc, f.key desc limit 1
              ) p on true
              left join lateral (
-                 select f.key, f.name from found f join here h on (f.folded, f.key) > (h.folded, h.key)
-                 order by f.folded, f.key limit 1
+                 select f.key, f.name from found f join here h on (f.place, f.key) > (h.place, h.key)
+                 order by f.place, f.key limit 1
              ) n on true",
             all = self.named()
         )))
@@ -220,6 +263,8 @@ impl Users {
         .bind(&named.spare)
         .bind(&named.spare_names)
         .bind(&named.spare_folded)
+        .bind(&named.placed)
+        .bind(&named.places)
         .bind(patterns(search))
         .bind(&listed)
         .bind(who.0)
@@ -243,7 +288,7 @@ impl Users {
     }
 
     /// Some lines with what their names are read from, without those of deleted accounts.
-    async fn listed(&self, lines: &[Line]) -> Result<Listed> {
+    async fn listed(&self, lines: &[Line], places: &[Placed]) -> Result<Listed> {
         let accounts: Vec<AccountId> = lines.iter().map(|(_, account)| *account).collect();
         let deleted = self.identity.deleted_among(&accounts).await?;
         let (keys, accounts): (Vec<uuid::Uuid>, Vec<uuid::Uuid>) = lines
@@ -266,26 +311,34 @@ impl Users {
             .map(|(account, name)| (account.as_uuid(), name))
             .unzip();
         let spare_folded = spare_names.iter().map(|name| fold(name)).collect();
+        let (own, places) = places.iter().cloned().unzip();
         Ok(Listed {
             keys,
             accounts,
             spare,
             spare_names,
             spare_folded,
+            placed: own,
+            places,
         })
     }
 
-    /// The query, named `named`, of the lines of a list with the names they show and are ordered by; its first five values
-    /// are those of [`Listed`].
+    /// The query, named `named`, of the lines of a list with the names they show and are ordered by; its first seven values
+    /// are those of [`Listed`]. With places, a line without one comes after all that have it.
     fn named(&self) -> String {
         format!(
-            "named as (
+            "called as (
                  select l.key, coalesce(nullif(p.search_name, ''), s.folded, '') collate \"C\" as folded,
                         case when p.search_name <> '' then {SHOWN} else coalesce(s.name, '') end as name
                  from unnest($1::uuid[], $2::uuid[]) as l (key, account_id)
                  left join {} p on p.account_id = l.account_id
                  left join unnest($3::uuid[], $4::text[], $5::text[]) as s (account_id, name, folded)
                      on s.account_id = l.account_id
+             ),
+             named as (
+                 select c.*, (coalesce(w.place || ' ', case when cardinality($6::uuid[]) > 0 then chr(127) else '' end)
+                              || c.folded) collate \"C\" as place
+                 from called c left join unnest($6::uuid[], $7::text[]) as w (key, place) on w.key = c.key
              )",
             self.table("profile")
         )
