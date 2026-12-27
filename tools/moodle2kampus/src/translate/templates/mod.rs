@@ -37,7 +37,7 @@
 
 mod read;
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use super::{Context, texts::Texts};
 use crate::model::{Element, Note, View, name};
@@ -155,7 +155,36 @@ pub(super) fn read(context: &mut Context<'_>, texts: &mut Texts) -> Vec<View> {
             example: example.map(renamed),
         });
     }
+    set_apart(&mut found);
     found
+}
+
+/// Gives another name to a view whose file would have that of a view before it, but for the case of its letters: there are
+/// systems that keep only one of the two.
+fn set_apart(views: &mut [View]) {
+    let file = |name: &str| name.replace('_', "");
+    let (mut taken, mut names) = (BTreeSet::new(), BTreeSet::new());
+    let mut others = BTreeMap::new();
+    for view in &mut *views {
+        let was = view.name.clone();
+        let mut number = 2;
+        while !taken.insert(file(&view.name)) {
+            view.name = format!("{was}_{number}");
+            number += 1;
+        }
+        if names.insert(was.clone()) && view.name != was {
+            others.insert(was, view.name.clone());
+        }
+    }
+    for element in views.iter_mut().flat_map(|view| &mut view.root) {
+        element.visit_mut(&mut |e| {
+            if let Element::View { name } = e
+                && let Some(other) = others.get(name)
+            {
+                name.clone_from(other);
+            }
+        });
+    }
 }
 
 /// What the comment of a template says: what it shows, and an example of its data.
