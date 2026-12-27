@@ -67,10 +67,14 @@ serde.workspace = true
 serde_json.workspace = true
 sqlx.workspace = true
 time.workspace = true
+tracing.workspace = true
 uuid.workspace = true
 
 [dev-dependencies]
+kampus-enrol = { path = "../enrol" }
 kampus-events = { path = "../events" }
+kampus-progress = { path = "../progress" }
+kampus-records = { path = "../records" }
 kampus-storage.workspace = true
 kampus-storage-opendal = { path = "../storage/adapters/opendal" }
 tempfile.workspace = true

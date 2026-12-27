@@ -422,6 +422,9 @@ pub struct TakingPartAsk<'c> {
     pub services: &'c ServiceContext,
 }
 
+/// Everybody who took part in a course module, with when they last did.
+pub type WhoTookPart = HashMap<Uuid, Timestamp>;
+
 /// How a type tells who took part in one of its course modules, which only it knows: whoever handed in, answered or
 /// wrote, and not whoever only opened it. Of a type without it, what is told is who opened it.
 #[derive(Clone, Copy)]
@@ -430,8 +433,8 @@ pub struct TakingPartDeclaration {
     pub review: &'static str,
     /// The permission to take part, whose holders in the course are expected to.
     pub take_part: &'static str,
-    /// Everybody who took part, with when they last did.
-    pub read: for<'c> fn(TakingPartAsk<'c>) -> ActivityFuture<'c, HashMap<Uuid, Timestamp>>,
+    /// Everybody who took part, with when they last did; nothing when in this one they were promised that nobody is told.
+    pub read: for<'c> fn(TakingPartAsk<'c>) -> ActivityFuture<'c, Option<WhoTookPart>>,
 }
 
 impl fmt::Debug for TakingPartDeclaration {

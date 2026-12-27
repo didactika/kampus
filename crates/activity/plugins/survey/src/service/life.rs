@@ -34,8 +34,10 @@
 
 //! What goes with the course module of a survey: its questions, and what people answered when it goes with them.
 
-use kampus_activity::rows::{Follows, Holds, Instance, KeptColumn, KeptRows, KeptTable};
-use kampus_activity::{ActivityFuture, Identities, ModuleChange, ModuleImport, ModuleReset};
+use kampus_activity::rows::{Follows, Holds, Instance, KeptColumn, KeptRows, KeptTable, TookPart};
+use kampus_activity::{
+    ActivityFuture, Identities, ModuleChange, ModuleImport, ModuleReset, TakingPartAsk, WhoTookPart,
+};
 use kampus_common::{Error, FieldError, Result};
 use kampus_db::Database;
 use serde_json::Value;
@@ -117,6 +119,34 @@ pub(crate) const KEPT: KeptRows = KeptRows {
         starts: &[],
     }),
 };
+
+/// Whoever sent an answer.
+const ANSWERED: TookPart = TookPart {
+    table: "participation",
+    account: "account_id",
+    at: "last_at",
+    only: None,
+};
+
+/// Who answered a survey with names, and when; nothing of an anonymous one, which only says how many they are.
+pub(crate) fn took_part(ask: TakingPartAsk<'_>) -> ActivityFuture<'_, Option<WhoTookPart>> {
+    Box::pin(async move {
+        let db = ask.services.service::<Database>()?;
+        let named: Option<bool> = sqlx::query_scalar(sql(format!(
+            "select not anonymous from {} where course_module_id = $1",
+            tables(&db).0
+        )))
+        .bind(ask.module)
+        .fetch_optional(db.pool())
+        .await
+        .map_err(kampus_db::classify)?;
+        if named == Some(true) {
+            KEPT.took_part(&ANSWERED, ask).await
+        } else {
+            Ok(None)
+        }
+    })
+}
 
 /// Follows the settings, but whether it is anonymous once somebody answered: what was promised to them stays.
 pub(crate) fn updated(change: ModuleChange<'_>) -> ActivityFuture<'_, ()> {

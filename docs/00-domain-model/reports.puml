@@ -25,8 +25,18 @@ class "Report export" as Reportexport {
   File
   until
 }
+class "Report schedule" as Reportschedule {
+  Account
+  scope
+  choices
+  week or month
+  Account receives it
+  next
+}
 
 Reportfilter "*" --> "1" Report
 Reportcolumn "1..*" --> "1" Report
 Reportexport "*" --> "1" Report
+Reportschedule "*" --> "1" Report
+Reportexport "*" --> "0..1" Reportschedule : sent by
 @enduml

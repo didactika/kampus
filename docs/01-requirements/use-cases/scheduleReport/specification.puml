@@ -1,0 +1,30 @@
+@startuml
+!theme plain
+skinparam linetype polyline
+hide empty description
+
+state "Send a report by email each week or month" as uc {
+  state "Asks how often and to whom, and finds only those who may read the report and take it to a…" as S1
+  state "Keeps it with what the report is narrowed by, and says when it goes next" as S2
+  state "On that day writes a file for each person, with their own rights, of the week or the mont…" as S3
+  state "Shows it with its file, which is kept for a week" as S4
+  [*] --> S1 : Narrows the report and presses Send by email
+  S1 --> S2 : Chooses each Monday or the first of each month, and the people
+  S2 --> S3 : Goes on with something else
+  S3 --> S4 : Receives the email and opens the report
+  S4 --> [*]
+  state "Refuses it and says so" as A1
+  S2 --> A1 : Somebody chosen may no longer read the report, or there are more than fifty
+  A1 --> S2
+  state "Sends them nothing, sends it to the others, and tells whoever arranged it who was left out" as A2
+  S3 --> A2 : Somebody who receives it may no longer read it
+  A2 --> S4
+  state "Sends it no more, and tells them" as A3
+  S3 --> A3 : Whoever arranged it may no longer read it
+  A3 --> [*]
+  state "Keeps the change, or sends it no more" as A4
+  S1 --> A4 : The person changes or stops one they arranged
+  A4 --> [*]
+}
+
+@enduml

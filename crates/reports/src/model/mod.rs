@@ -34,10 +34,14 @@
 
 //! What reports tells of itself: the reports somebody may read in a place and the files they asked for.
 
+mod schedule;
+
 use kampus_common::Timestamp;
 use kampus_module::{ReportChoices, ReportColumn, ReportFilter, ReportPlace};
 use serde::Serialize;
 use uuid::Uuid;
+
+pub use schedule::{Every, Reader, Schedule, ScheduleId};
 
 kampus_common::define_id! {
     /// Identifies a report taken to a file.
@@ -111,6 +115,8 @@ pub struct Export {
     pub report: String,
     /// What it was narrowed by.
     pub choices: ReportChoices,
+    /// Whether it is of a report that is sent to the person.
+    pub sent: bool,
     /// Where it stands.
     pub state: ExportState,
     /// How many rows it has.
