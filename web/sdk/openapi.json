@@ -11994,6 +11994,21 @@
         ],
         "type": "object"
       },
+      "ReportEvery": {
+        "description": "How often a report is sent.",
+        "oneOf": [
+          {
+            "const": "week",
+            "description": "Each Monday, with the week before.",
+            "type": "string"
+          },
+          {
+            "const": "month",
+            "description": "The first of each month, with the month before.",
+            "type": "string"
+          }
+        ]
+      },
       "ReportExport": {
         "description": "A report somebody took to a file.",
         "properties": {
@@ -12054,6 +12069,10 @@
               "null"
             ]
           },
+          "sent": {
+            "description": "Whether it is of a report that is sent to the person.",
+            "type": "boolean"
+          },
           "state": {
             "$ref": "#/components/schemas/ReportExportState",
             "description": "Where it stands."
@@ -12063,6 +12082,7 @@
           "id",
           "report",
           "choices",
+          "sent",
           "state",
           "rows",
           "file",
@@ -12324,6 +12344,25 @@
           }
         ]
       },
+      "ReportReader": {
+        "description": "Somebody a report is sent to, or may be.",
+        "properties": {
+          "account": {
+            "description": "The person.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "name": {
+            "description": "Their name, empty for whoever gave none.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "account",
+          "name"
+        ],
+        "type": "object"
+      },
       "ReportRow": {
         "description": "The grades of one person in a report.",
         "properties": {
@@ -12353,6 +12392,49 @@
           "name",
           "active",
           "grades"
+        ],
+        "type": "object"
+      },
+      "ReportSchedule": {
+        "description": "A report that is sent each week or each month.",
+        "properties": {
+          "choices": {
+            "$ref": "#/components/schemas/ReportChoices",
+            "description": "What it is narrowed by."
+          },
+          "every": {
+            "$ref": "#/components/schemas/ReportEvery",
+            "description": "How often it is sent."
+          },
+          "id": {
+            "description": "The arrangement.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "next_at": {
+            "description": "When it is sent next.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "people": {
+            "description": "Who receives it, by name.",
+            "items": {
+              "$ref": "#/components/schemas/ReportReader"
+            },
+            "type": "array"
+          },
+          "report": {
+            "description": "The report.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "report",
+          "choices",
+          "every",
+          "next_at",
+          "people"
         ],
         "type": "object"
       },
@@ -50777,6 +50859,517 @@
         ]
       }
     },
+    "/reports/scopes/{scope}/reports/{code}/readers": {
+      "get": {
+        "operationId": "get_reports_scopes_scope_reports_code_readers",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "scope",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "code",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ReportReader"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "Those a report may be sent to, by name, twenty at most (query `search`)",
+        "tags": [
+          "reports"
+        ]
+      }
+    },
+    "/reports/scopes/{scope}/reports/{code}/schedules": {
+      "post": {
+        "operationId": "post_reports_scopes_scope_reports_code_schedules",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "scope",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "code",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Any value; a request that changes something with a session cookie must carry it.",
+            "in": "header",
+            "name": "x-kampus",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "description": "What somebody arranges about a report that is sent.",
+                "properties": {
+                  "choices": {
+                    "additionalProperties": false,
+                    "default": {},
+                    "description": "What the report is narrowed by; its period is that of each sending.",
+                    "properties": {
+                      "activity": {
+                        "description": "An activity.",
+                        "format": "uuid",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "days": {
+                        "description": "How many days must have gone by.",
+                        "format": "uint16",
+                        "maximum": 65535,
+                        "minimum": 0,
+                        "type": [
+                          "integer",
+                          "null"
+                        ]
+                      },
+                      "from": {
+                        "description": "The first day.",
+                        "format": "date",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "group": {
+                        "description": "A group.",
+                        "format": "uuid",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "search": {
+                        "description": "Words of a name.",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "show": {
+                        "description": "Which rows are shown.",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "to": {
+                        "description": "The last day.",
+                        "format": "date",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      }
+                    },
+                    "type": "object"
+                  },
+                  "every": {
+                    "description": "How often it is sent.",
+                    "oneOf": [
+                      {
+                        "const": "week",
+                        "description": "Each Monday, with the week before.",
+                        "type": "string"
+                      },
+                      {
+                        "const": "month",
+                        "description": "The first of each month, with the month before.",
+                        "type": "string"
+                      }
+                    ]
+                  },
+                  "people": {
+                    "description": "Who receives it.",
+                    "items": {
+                      "format": "uuid",
+                      "type": "string"
+                    },
+                    "type": "array"
+                  }
+                },
+                "required": [
+                  "every",
+                  "people"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportSchedule"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "Have a report sent each week or each month to people who may read it, each with their own rights",
+        "tags": [
+          "reports"
+        ]
+      }
+    },
+    "/reports/scopes/{scope}/schedules": {
+      "get": {
+        "operationId": "get_reports_scopes_scope_schedules",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "scope",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ReportSchedule"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "The reports the caller has sent in a campus or a course, the next to be sent first",
+        "tags": [
+          "reports"
+        ]
+      }
+    },
+    "/reports/scopes/{scope}/schedules/{schedule}": {
+      "delete": {
+        "operationId": "delete_reports_scopes_scope_schedules_schedule",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "scope",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "schedule",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Any value; a request that changes something with a session cookie must carry it.",
+            "in": "header",
+            "name": "x-kampus",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Done, with nothing to answer"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "Stop sending a report",
+        "tags": [
+          "reports"
+        ]
+      },
+      "put": {
+        "operationId": "put_reports_scopes_scope_schedules_schedule",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "scope",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "schedule",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Any value; a request that changes something with a session cookie must carry it.",
+            "in": "header",
+            "name": "x-kampus",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "description": "What somebody arranges about a report that is sent.",
+                "properties": {
+                  "choices": {
+                    "additionalProperties": false,
+                    "default": {},
+                    "description": "What the report is narrowed by; its period is that of each sending.",
+                    "properties": {
+                      "activity": {
+                        "description": "An activity.",
+                        "format": "uuid",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "days": {
+                        "description": "How many days must have gone by.",
+                        "format": "uint16",
+                        "maximum": 65535,
+                        "minimum": 0,
+                        "type": [
+                          "integer",
+                          "null"
+                        ]
+                      },
+                      "from": {
+                        "description": "The first day.",
+                        "format": "date",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "group": {
+                        "description": "A group.",
+                        "format": "uuid",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "search": {
+                        "description": "Words of a name.",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "show": {
+                        "description": "Which rows are shown.",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "to": {
+                        "description": "The last day.",
+                        "format": "date",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      }
+                    },
+                    "type": "object"
+                  },
+                  "every": {
+                    "description": "How often it is sent.",
+                    "oneOf": [
+                      {
+                        "const": "week",
+                        "description": "Each Monday, with the week before.",
+                        "type": "string"
+                      },
+                      {
+                        "const": "month",
+                        "description": "The first of each month, with the month before.",
+                        "type": "string"
+                      }
+                    ]
+                  },
+                  "people": {
+                    "description": "Who receives it.",
+                    "items": {
+                      "format": "uuid",
+                      "type": "string"
+                    },
+                    "type": "array"
+                  }
+                },
+                "required": [
+                  "every",
+                  "people"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportSchedule"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "Change how often a report is sent, to whom or what it is narrowed by",
+        "tags": [
+          "reports"
+        ]
+      }
+    },
     "/settings/scopes/{scope}": {
       "get": {
         "operationId": "get_settings_scopes_scope",
@@ -53204,7 +53797,7 @@
       "name": "calendar"
     },
     {
-      "description": "Reports: those the modules offer, read a page at a time and put in a file",
+      "description": "Reports: those the modules offer, read a page at a time, put in a file and sent by email",
       "name": "reports"
     },
     {

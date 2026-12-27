@@ -50,7 +50,8 @@ pub use descriptor::ROW_ID;
 pub use descriptor::{
     ACTIVITY_CONTRACT, ActivityFuture, ActivitySummary, CourseModuleHooks, GradeItemDeclaration, Identities,
     ModuleChange, ModuleCopy, ModuleExport, ModuleImport, ModuleReset, OwnWork, PeopleExport, PeopleHooks,
-    PeoplePart, Reviewed, SummaryAsk, SummaryDeclaration, TakingPartAsk, TakingPartDeclaration, feature,
+    PeoplePart, Reviewed, SummaryAsk, SummaryDeclaration, TakingPartAsk, TakingPartDeclaration, WhoTookPart,
+    feature,
 };
 pub use descriptor::{
     ActivityKind, ActivitySetting, ActivityTypeDeclaration, ConditionCheck, ConditionFuture,

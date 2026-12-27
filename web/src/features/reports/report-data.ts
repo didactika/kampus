@@ -44,7 +44,7 @@ import { askedOf } from "../lists/address";
 import { TABLE_SIZE } from "../lists/pages";
 import type { Served } from "../lists/usePagedRead";
 import { filterOf, reportAddress, type ReportRows, rowsOf, usualOf, waits } from "./asked";
-import type { OfferedReports, Report, ReportExport, ReportPage } from "./types";
+import type { OfferedReports, Report, ReportExport, ReportPage, ReportSchedule } from "./types";
 
 /** Nothing to read. */
 const NONE: OfferedReports = { reports: [], exports: false, writes: false };
@@ -68,6 +68,8 @@ export interface ReportData {
   readonly served: Served<ReportRows> | null;
   /** The files of it the person asked for. */
   readonly files: readonly ReportExport[];
+  /** The ways it is sent that the person arranged. */
+  readonly schedules: readonly ReportSchedule[];
   readonly groups: readonly { readonly id: string; readonly name: string }[];
   readonly activities: readonly ActivityChoice[];
 }
@@ -89,11 +91,12 @@ export async function reportData(scope: string, code: string, params: Readonly<R
   if (!report) return null;
   const asked = askedOf(usualOf(report), params);
   const address = reportAddress(scope, report, asked)(TABLE_SIZE);
-  const [page, files, groups, activities] = await Promise.all([
+  const [page, files, schedules, groups, activities] = await Promise.all([
     waits(report, asked) ? null : optional<ReportPage>(address, { rows: [], next: null, total: 0 }),
     exports ? optional<ReportExport[]>(`/reports/scopes/${scope}/exports`, []) : [],
+    exports ? optional<ReportSchedule[]>(`/reports/scopes/${scope}/schedules`, []) : [],
     course && filterOf(report, "group") ? optional<{ readonly id: string; readonly name: string }[]>(`/courses/courses/${course}/groups`, []) : [],
     course && filterOf(report, "activity") ? activitiesOf(course) : [],
   ]);
-  return { report, exports, writes: writes && report.writes_to, served: page && { address, page: rowsOf(page) }, files: files.filter((file) => file.report === code), groups: groups.map(({ id, name }) => ({ id, name })), activities };
+  return { report, exports, writes: writes && report.writes_to, served: page && { address, page: rowsOf(page) }, files: files.filter((file) => file.report === code), schedules: schedules.filter((one) => one.report === code), groups: groups.map(({ id, name }) => ({ id, name })), activities };
 }

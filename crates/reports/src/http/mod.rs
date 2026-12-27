@@ -35,6 +35,8 @@
 //! The HTTP routes of reports: those somebody may read in a campus or a course, a page of one, and the files they asked
 //! for.
 
+mod schedules;
+
 use axum::extract::{Path, Query, State};
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
@@ -53,7 +55,7 @@ use crate::Reports;
 use crate::permissions::EXPORT;
 
 /// The operations of the routes, one list per file of routes.
-pub const OPERATIONS: &[&[Operation]] = &[REPORTS];
+pub const OPERATIONS: &[&[Operation]] = &[REPORTS, schedules::SCHEDULES];
 
 /// The operations of reports.
 const REPORTS: &[Operation] = &[
@@ -101,6 +103,7 @@ pub fn routes(context: &ServiceContext) -> Router {
         .route("/scopes/{scope}/reports/{code}/exports", post(request_export))
         .route("/scopes/{scope}/reports/{code}/messages", post(write))
         .route("/scopes/{scope}/exports", get(exports))
+        .merge(schedules::routes())
         .with_state(shared)
 }
 
@@ -121,6 +124,13 @@ impl Shared {
         self.reports
             .as_ref()
             .ok_or_else(|| Error::internal("reports.service_missing"))
+    }
+
+    /// Identity.
+    fn identity(&self) -> Result<&Identity> {
+        self.identity
+            .as_ref()
+            .ok_or_else(|| Error::internal("reports.identity_missing"))
     }
 }
 
@@ -210,11 +220,7 @@ async fn request_export(
     Body(choices): Body<ReportChoices>,
 ) -> ApiResult<Response> {
     let scope: ScopeId = id(&scope)?;
-    let identity = shared
-        .identity
-        .as_ref()
-        .ok_or_else(|| Error::internal("reports.identity_missing"))?;
-    let actor = caller.acting(identity, EXPORT, scope).await?;
+    let actor = caller.acting(shared.identity()?, EXPORT, scope).await?;
     let asked = shared
         .reports()?
         .request_export(actor, (scope, &code), &choices)

@@ -4245,6 +4245,15 @@
           "summary": "Write the files of the reports that were asked for"
         },
         {
+          "code": "reports.send",
+          "max_attempts": 3,
+          "schedule": {
+            "cron": "*/15 * * * *",
+            "time_zone": "UTC"
+          },
+          "summary": "Begin to send the reports that are due"
+        },
+        {
           "code": "reports.export_expire",
           "max_attempts": 3,
           "schedule": {
@@ -4256,7 +4265,33 @@
       ],
       "menu_kinds": [],
       "name": "reports",
-      "notification_types": [],
+      "notification_types": [
+        {
+          "channels": [
+            "inbox",
+            "email"
+          ],
+          "code": "reports.sent",
+          "required": false,
+          "summary": "A report that is sent to you is ready"
+        },
+        {
+          "channels": [
+            "inbox"
+          ],
+          "code": "reports.not_sent",
+          "required": false,
+          "summary": "A report you have sent did not reach everybody"
+        },
+        {
+          "channels": [
+            "inbox"
+          ],
+          "code": "reports.stopped",
+          "required": false,
+          "summary": "A report you had sent is no longer sent"
+        }
+      ],
       "outlines": [],
       "page_kinds": [],
       "permissions": [
@@ -4280,14 +4315,14 @@
       "privacy_handlers": [
         {
           "code": "reports.exports",
-          "purpose": "The reports a person took to a file, for a week"
+          "purpose": "The reports a person took to a file, for a week, and those they have sent or are sent"
         }
       ],
       "progress_rules": [],
       "reports": [],
       "rule_actions": [],
       "settings": [],
-      "summary": "Reports: those the modules offer, read a page at a time and put in a file",
+      "summary": "Reports: those the modules offer, read a page at a time, put in a file and sent by email",
       "terms": [],
       "widgets": []
     },
@@ -5622,7 +5657,7 @@
             }
           ],
           "summary": "Questions to a group of people, with a name or without one",
-          "tells_who_took_part": false
+          "tells_who_took_part": true
         }
       ],
       "commands": [],

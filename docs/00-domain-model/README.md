@@ -30,7 +30,7 @@ The business concepts of Kampus, module by module. Each module has its own docum
 | `kampus-calendar`: entries, activity dates, subscriptions | [calendar.md](./calendar.md) | accepted |
 | `kampus-settings`: declared settings resolved by scope | [settings.md](./settings.md) | accepted |
 | `kampus-tasks`: jobs and schedules | [tasks.md](./tasks.md) | accepted |
-| `kampus-reports`: the reports of modules and their files | [reports.md](./reports.md) | accepted |
+| `kampus-reports`: the reports of modules, their files and those sent by email | [reports.md](./reports.md) | accepted |
 | `kampus-privacy`: data requests, retention, policies | [privacy.md](./privacy.md) | accepted |
 | `kampus-i18n`: messages, language packs, language resolution | [languages.md](./languages.md) | accepted |
 | `kampus-api`: API clients, OAuth, webhooks | [integrations.md](./integrations.md) | accepted |

@@ -92,6 +92,7 @@ sourceOfTruth: model
 | UC-100 | [Read a report](./use-cases/readReport/README.md) | Teacher, Manager | reports | RF-082 | [card](../02-analysis/use-cases/readReport/README.md) | [card](../03-design/use-cases/readReport/README.md) | [card](../04-implementation/use-cases/readReport/README.md) | accepted |
 | UC-101 | [Take a report to a file](./use-cases/exportReport/README.md) | Teacher, Manager | reports | RF-083 | [card](../02-analysis/use-cases/exportReport/README.md) | [card](../03-design/use-cases/exportReport/README.md) | [card](../04-implementation/use-cases/exportReport/README.md) | accepted |
 | UC-102 | [Write to the people of a report](./use-cases/writeToReport/README.md) | Teacher, Manager | reports | RF-084 | [card](../02-analysis/use-cases/writeToReport/README.md) | [card](../03-design/use-cases/writeToReport/README.md) | [card](../04-implementation/use-cases/writeToReport/README.md) | accepted |
+| UC-103 | [Send a report by email each week or month](./use-cases/scheduleReport/README.md) | Teacher, Manager | reports | RF-085 | [card](../02-analysis/use-cases/scheduleReport/README.md) | [card](../03-design/use-cases/scheduleReport/README.md) | [card](../04-implementation/use-cases/scheduleReport/README.md) | accepted |
 
 ### Use-case diagram
 

@@ -43,11 +43,12 @@ pub const NAME: &str = "reports";
 pub const MODULE: Module = Module {
     name: NAME,
     manifest: kampus_common::manifest!(),
-    summary: "Reports: those the modules offer, read a page at a time and put in a file",
+    summary: "Reports: those the modules offer, read a page at a time, put in a file and sent by email",
     steps: crate::db::STEPS,
     permissions: crate::permissions::PERMISSIONS,
     templates: crate::permissions::TEMPLATES,
     file_areas: crate::settings::files::AREAS,
+    notification_types: crate::settings::notifications::TYPES,
     strings: &[
         ("en", include_str!("../web/strings/en.json")),
         ("es", include_str!("../web/strings/es.json")),

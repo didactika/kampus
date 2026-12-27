@@ -81,7 +81,7 @@ test("two people accept their invitations, come into a course by its door, talk,
     await ana.page.getByRole("button", { name: t("messages.new"), exact: true }).click();
     const dialog = ana.page.getByRole("dialog", { name: t("messages.new") });
     await dialog.getByRole("textbox", { name: t("messages.new.find") }).fill(luis.name);
-    await dialog.getByRole("list", { name: t("messages.new.people") }).getByRole("button", { name: luis.name }).click(SOON);
+    await dialog.getByRole("list", { name: t("people.found") }).getByRole("button", { name: luis.name }).click(SOON);
     await dialog.getByRole("button", { name: t("messages.new.open") }).click();
     await expect(dialog).toBeHidden(SOON);
     await ana.page.getByPlaceholder(t("messages.write")).fill("Shall we do the exercise together?");
