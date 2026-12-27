@@ -37,6 +37,7 @@
 /** The activities a person has not done yet as a card, each with the way to it, when it is due and whether it is late. */
 
 import List from "@mui/material/List";
+import ListItem from "@mui/material/ListItem";
 import ListItemButton from "@mui/material/ListItemButton";
 import ListItemIcon from "@mui/material/ListItemIcon";
 import ListItemText from "@mui/material/ListItemText";
@@ -68,29 +69,31 @@ export function UnfinishedCard({ left, icons, places }: UnfinishedCardProps) {
       ) : (
         <List dense disablePadding>
           {left.activities.map(({ course, course_module, type, title, due_at }) => (
-            <ListItemButton key={course_module} component={Link} href={activityHref(course, course_module)} disableGutters>
-              <ListItemIcon sx={{ minInlineSize: 40, color: "primary.main" }}>
-                <Icon name={icons[type] ?? "description"} />
-              </ListItemIcon>
-              <ListItemText
-                primary={title}
-                secondary={
-                  <>
-                    {places?.[course]}
-                    {places?.[course] && due_at ? " · " : null}
-                    {due_at ? (
-                      <Stack component="span" direction="row" spacing={1} sx={{ alignItems: "center", display: "inline-flex" }} suppressHydrationWarning>
-                        <span>
-                          {t("widget_unfinished.due")} <time dateTime={due_at}>{date(due_at)}</time>
-                        </span>
-                        {new Date(due_at).getTime() < Date.now() ? <StatusBadge tone="warning" label={t("widget_unfinished.late")} /> : null}
-                      </Stack>
-                    ) : null}
-                  </>
-                }
-                slotProps={{ secondary: { component: "div" } }}
-              />
-            </ListItemButton>
+            <ListItem key={course_module} disablePadding>
+              <ListItemButton component={Link} href={activityHref(course, course_module)} disableGutters>
+                <ListItemIcon sx={{ minInlineSize: 40, color: "primary.main" }}>
+                  <Icon name={icons[type] ?? "description"} />
+                </ListItemIcon>
+                <ListItemText
+                  primary={title}
+                  secondary={
+                    <>
+                      {places?.[course]}
+                      {places?.[course] && due_at ? " · " : null}
+                      {due_at ? (
+                        <Stack component="span" direction="row" spacing={1} sx={{ alignItems: "center", display: "inline-flex" }} suppressHydrationWarning>
+                          <span>
+                            {t("widget_unfinished.due")} <time dateTime={due_at}>{date(due_at)}</time>
+                          </span>
+                          {new Date(due_at).getTime() < Date.now() ? <StatusBadge tone="warning" label={t("widget_unfinished.late")} /> : null}
+                        </Stack>
+                      ) : null}
+                    </>
+                  }
+                  slotProps={{ secondary: { component: "div" } }}
+                />
+              </ListItemButton>
+            </ListItem>
           ))}
         </List>
       )}
