@@ -120,6 +120,12 @@ const COURSES: &[Operation] = &[
     )
     .returns::<Vec<crate::CourseAdvance>>(),
     Operation::get(
+        "/unfinished",
+        "What the caller has left to do in some courses, what is due first: query `course`, once for each, up to a hundred, \
+         and `limit`, ten when it is not said and fifty at most",
+    )
+    .returns::<crate::Unfinished>(),
+    Operation::get(
         "/courses/{id}/states/{account}",
         "Where a person stands in every course module of a course",
     )
@@ -215,6 +221,7 @@ pub fn routes(context: &ServiceContext) -> Router {
     let personal = Router::new()
         .route("/course-modules/{id}/views", post(view))
         .route("/my-courses", get(my_advances))
+        .route("/unfinished", get(unfinished))
         .route_layer(axum::middleware::from_fn(kampus_access::http::person_only));
     Router::new()
         .route("/course-modules/{id}/rules", get(rules).put(define_rules))
@@ -639,6 +646,26 @@ async fn my_advances(
 ) -> ApiResult<Response> {
     let courses = kampus_courses::support::asked::asked_courses(&pairs)?;
     let found = shared.progress()?.my_advances(&caller.actor, &courses).await?;
+    Ok(Json(found).into_response())
+}
+
+/// What the caller has left to do in some courses.
+async fn unfinished(
+    State(shared): State<Shared>,
+    Extension(caller): Extension<Caller>,
+    Query(pairs): Query<Vec<(String, String)>>,
+) -> ApiResult<Response> {
+    let courses = kampus_courses::support::asked::asked_courses(&pairs)?;
+    let limit = pairs
+        .iter()
+        .find(|(name, _)| name == "limit")
+        .and_then(|(_, limit)| limit.parse().ok())
+        .unwrap_or(10_usize)
+        .clamp(1, 50);
+    let found = shared
+        .progress()?
+        .unfinished(&caller.actor, &courses, limit, &shared.context)
+        .await?;
     Ok(Json(found).into_response())
 }
 

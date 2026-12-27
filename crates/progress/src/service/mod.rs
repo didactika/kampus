@@ -50,6 +50,7 @@ pub mod recalc;
 pub mod report;
 pub mod rule;
 pub mod type_rule;
+pub mod unfinished;
 pub mod visibility;
 
 use kampus_access::{Actor, PrincipalId};

@@ -45,6 +45,20 @@ use crate::permissions::{TRACKED, VIEW_OWN};
 use crate::{CourseAdvance, Progress, sql};
 
 impl Progress {
+    /// The courses, among those given and in their order, where progress follows the actor and they may see their own.
+    pub(super) async fn followed_among(&self, actor: &Actor, courses: &[CourseId]) -> Result<Vec<CourseId>> {
+        let joined = self.courses.joined_among(actor, courses).await?;
+        let scopes: Vec<ScopeId> = joined.values().copied().collect();
+        let followed = self.access.allowed_among(actor, TRACKED, &scopes).await?;
+        let read = self.access.allowed_among(actor, VIEW_OWN, &scopes).await?;
+        let asked = |course: &&CourseId| {
+            joined
+                .get(*course)
+                .is_some_and(|scope| followed.contains(scope) && read.contains(scope))
+        };
+        Ok(courses.iter().filter(asked).copied().collect())
+    }
+
     /// How far the actor has gone through each of some courses, in the order given: of the course modules they see that
     /// ask for something, how many they have done. A course progress does not follow them in, or whose progress they may
     /// not see, is left out. The number of queries does not grow with how many courses there are.
@@ -56,16 +70,7 @@ impl Progress {
         let Some(account) = principal(actor) else {
             return Ok(Vec::new());
         };
-        let joined = self.courses.joined_among(actor, courses).await?;
-        let scopes: Vec<ScopeId> = joined.values().copied().collect();
-        let followed = self.access.allowed_among(actor, TRACKED, &scopes).await?;
-        let read = self.access.allowed_among(actor, VIEW_OWN, &scopes).await?;
-        let asked: HashSet<CourseId> = joined
-            .iter()
-            .filter(|(_, scope)| followed.contains(scope) && read.contains(scope))
-            .map(|(course, _)| *course)
-            .collect();
-        let courses: Vec<CourseId> = courses.iter().filter(|c| asked.contains(c)).copied().collect();
+        let courses = self.followed_among(actor, courses).await?;
         let modules = self.activities.modules_of_courses(actor, &courses).await?;
         let ids: Vec<uuid::Uuid> = modules.iter().map(|(_, m)| m.as_uuid()).collect();
         let counted: HashMap<uuid::Uuid, bool> = sqlx::query_as(sql(format!(
