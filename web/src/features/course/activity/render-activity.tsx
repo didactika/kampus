@@ -67,7 +67,7 @@ async function contained(type: string, render: () => ReactNode | Promise<ReactNo
 }
 
 /** `renderActivity(registry, props, t)`: the view of an activity. */
-export async function renderActivity(registry: Registry, props: ActivityProps, t: Translate): Promise<ReactNode> {
+export async function renderActivity(registry: Registry, props: ActivityPageProps, t: Translate): Promise<ReactNode> {
   const plugin = registry[props.module.type];
   if (!plugin) return <EmptyState icon="extension" message={t("activity.missing")} />;
   return contained(props.module.type, () => plugin.render(props), t);
