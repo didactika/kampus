@@ -37,9 +37,12 @@
 //! its `web/` folder renders it.
 
 pub mod db;
+pub mod events;
 pub mod http;
+pub mod jobs;
 pub mod model;
 pub mod module;
+pub mod observers;
 pub mod permissions;
 pub mod privacy;
 pub mod service;
