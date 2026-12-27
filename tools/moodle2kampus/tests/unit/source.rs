@@ -35,7 +35,7 @@
 //! How a plugin is read from a folder or a zip.
 
 use std::fs;
-use std::io::Write as _;
+use std::io::{Cursor, Write as _};
 use std::path::Path;
 
 use moodle2kampus::source::{Limits, Source};
@@ -146,6 +146,74 @@ fn the_same_path_twice_is_refused() {
         &[("sample/version.php", VERSION), ("sample\\version.php", VERSION)],
     );
     assert!(Source::read(&zip, Limits::default()).is_err());
+}
+
+#[test]
+fn a_zip_in_memory_gives_what_its_file_gives() {
+    let folder = tempfile::tempdir().unwrap();
+    let zip = zipped(folder.path(), &[("version.php", VERSION), ("lib.php", "<?php")]);
+    let read = Source::read(&zip, Limits::default()).unwrap();
+    let sent = Source::from_zip("sent", &fs::read(&zip).unwrap(), Limits::default()).unwrap();
+    assert_eq!(read.files, sent.files);
+    assert_eq!(sent.name, "sent");
+    let failure = Source::from_zip("sent", b"not a zip", Limits::default()).unwrap_err();
+    assert!(failure.to_string().starts_with("sent: "), "{failure}");
+}
+
+#[test]
+fn a_link_of_a_zip_is_left_out_and_said() {
+    let mut writer = zip::ZipWriter::new(Cursor::new(Vec::new()));
+    let options = SimpleFileOptions::default();
+    writer.start_file("sample/version.php", options).unwrap();
+    writer.write_all(VERSION.as_bytes()).unwrap();
+    writer
+        .add_symlink("sample/link.txt", "/etc/hostname", options)
+        .unwrap();
+    let zip = writer.finish().unwrap().into_inner();
+    let source = Source::from_zip("sent", &zip, Limits::default()).unwrap();
+    assert_eq!(paths(&source), ["version.php"]);
+    assert_eq!(source.skipped, ["sample/link.txt: it is a link"]);
+}
+
+#[test]
+fn a_name_that_is_not_utf_8_is_refused() {
+    let folder = tempfile::tempdir().unwrap();
+    let zip = zipped(
+        folder.path(),
+        &[("sample/version.php", VERSION), ("sample/caf\u{e9}.txt", "x")],
+    );
+    let mut bytes = fs::read(zip).unwrap();
+    let mut changed = 0;
+    for at in 0..bytes.len() - 1 {
+        if bytes[at..at + 2] == *"\u{e9}".as_bytes() {
+            bytes[at..at + 2].copy_from_slice(&[0xff, 0xfe]);
+            changed += 1;
+        }
+    }
+    assert_eq!(changed, 2);
+    assert!(Source::from_zip("sent", &bytes, Limits::default()).is_err());
+}
+
+#[test]
+fn a_small_zip_that_holds_a_lot_is_refused_before_it_is_read_whole() {
+    let mut writer = zip::ZipWriter::new(Cursor::new(Vec::new()));
+    let options = SimpleFileOptions::default();
+    writer.start_file("sample/version.php", options).unwrap();
+    writer.write_all(VERSION.as_bytes()).unwrap();
+    let zeros = vec![0; 1024 * 1024];
+    for part in 0..16 {
+        writer.start_file(format!("sample/{part}.bin"), options).unwrap();
+        writer.write_all(&zeros).unwrap();
+    }
+    let zip = writer.finish().unwrap().into_inner();
+    assert!(zip.len() < 64 * 1024, "{}", zip.len());
+    let limits = Limits {
+        file: 1024 * 1024,
+        total: 4 * 1024 * 1024,
+        ..Limits::default()
+    };
+    let failure = Source::from_zip("sent", &zip, limits).unwrap_err();
+    assert_eq!(failure.to_string(), "it holds more than 4194304 bytes");
 }
 
 #[test]

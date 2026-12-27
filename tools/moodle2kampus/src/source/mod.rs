@@ -38,6 +38,7 @@
 mod archive;
 mod folder;
 
+use std::io::Cursor;
 use std::path::Path;
 
 use crate::failure::{Failure, Result};
@@ -127,6 +128,16 @@ impl Source {
             return Err(Failure::at(path.display(), "there is nothing there"));
         };
         Self::rooted(name, gathered)
+    }
+
+    /// Reads a plugin from a zip in memory; it takes the name when the zip has no folder for it.
+    ///
+    /// # Errors
+    ///
+    /// When it is not a zip, breaks a limit or holds no plugin.
+    pub fn from_zip(name: &str, zip: &[u8], limits: Limits) -> Result<Self> {
+        let gathered = archive::read_from(Cursor::new(zip), name, limits)?;
+        Self::rooted(name.to_owned(), gathered)
     }
 
     /// A plugin from files in memory.

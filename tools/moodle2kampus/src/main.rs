@@ -34,7 +34,7 @@
 
 //! The command line of the converter.
 
-use std::io::Write as _;
+use std::io::{Read as _, Write as _};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::time::Duration;
@@ -48,7 +48,7 @@ use moodle2kampus::source::{Limits, Source};
 use moodle2kampus::suite;
 use moodle2kampus::work::{self, Outcome};
 use moodle2kampus::write::Form;
-use moodle2kampus::{translate, write};
+use moodle2kampus::{report, translate, write};
 use time::macros::format_description;
 use time::{Date, OffsetDateTime};
 
@@ -109,11 +109,14 @@ struct Suite {
 /// What a conversion takes.
 #[derive(Debug, Args)]
 struct Convert {
-    /// The folder or the zip of the plugin.
+    /// The folder or the zip of the plugin; `-` reads a zip from the standard input.
     plugin: PathBuf,
     /// The folder to write: the plugin in `plugin` and the report in `report`.
-    #[arg(long)]
-    out: PathBuf,
+    #[arg(long, required_unless_present = "zip")]
+    out: Option<PathBuf>,
+    /// Writes a zip in the standard output in place of a folder, and the report as Markdown in the standard error.
+    #[arg(long, conflicts_with = "out")]
+    zip: bool,
     /// Writes a plugin that a running campus installs, in place of a crate that is built with it.
     #[arg(long)]
     installable: bool,
@@ -171,9 +174,28 @@ enum Format {
     Json,
 }
 
+/// What the program answers.
+#[derive(Debug, Default)]
+struct Answer {
+    /// What goes to its standard output.
+    output: Vec<u8>,
+    /// What goes to its standard error.
+    beside: String,
+}
+
+impl From<String> for Answer {
+    fn from(text: String) -> Self {
+        Self {
+            output: text.into_bytes(),
+            beside: String::new(),
+        }
+    }
+}
+
 /// Runs the command.
-fn run(arguments: Arguments) -> Result<String> {
-    match arguments.command {
+fn run(arguments: Arguments) -> Result<Answer> {
+    let text = match arguments.command {
+        Command::Convert(chosen) => return convert(&chosen),
         Command::Analyse { plugin, format } => {
             let parsed = Parsed::new(Source::read(&plugin, Limits::default())?);
             let analysis = analysis::analyse(&parsed, &Table::load()?)?;
@@ -184,15 +206,15 @@ fn run(arguments: Arguments) -> Result<String> {
                     .map_err(|e| Failure::at("the analysis", e)),
             }
         }
-        Command::Convert(chosen) => convert(&chosen),
         Command::Finish(chosen) => finish(chosen),
         Command::Offers { names } => work::offers(&names),
         Command::Suite(chosen) => suite(chosen),
-    }
+    };
+    text.map(Answer::from)
 }
 
 /// Converts a plugin, and says what was done and what to do now.
-fn convert(chosen: &Convert) -> Result<String> {
+fn convert(chosen: &Convert) -> Result<Answer> {
     let date = chosen.date.unwrap_or_else(|| OffsetDateTime::now_utc().date());
     let options = conversion::Options {
         translate: translate::Options { from: chosen.from },
@@ -207,9 +229,36 @@ fn convert(chosen: &Convert) -> Result<String> {
             publisher: chosen.publisher.clone(),
         },
     };
-    let done = conversion::convert(&chosen.plugin, &options)?;
-    let plugin = done.save(&chosen.out)?;
-    Ok(said(&done, options.write.form, &plugin, &chosen.out))
+    let done = if chosen.plugin.as_os_str() == "-" {
+        conversion::convert_zip("the standard input", &sent()?, &options)?
+    } else {
+        conversion::convert(&chosen.plugin, &options)?
+    };
+    let Some(out) = &chosen.out else {
+        return Ok(Answer {
+            output: done.zip()?,
+            beside: report::markdown(&done.report),
+        });
+    };
+    let plugin = done.save(out)?;
+    Ok(said(&done, options.write.form, &plugin, out).into())
+}
+
+/// The zip of the standard input, never larger than what a plugin may hold.
+fn sent() -> Result<Vec<u8>> {
+    let most = Limits::default().total;
+    let mut zip = Vec::new();
+    std::io::stdin()
+        .take(most.saturating_add(1))
+        .read_to_end(&mut zip)
+        .map_err(|e| Failure::at("the standard input", e))?;
+    if zip.len() as u64 > most {
+        return Err(Failure::at(
+            "the standard input",
+            format!("it holds more than {most} bytes"),
+        ));
+    }
+    Ok(zip)
 }
 
 /// Tries the plugins of a folder, and answers the table of what is known.
@@ -309,9 +358,15 @@ fn work(out: &Path) -> String {
 /// Runs the converter.
 fn main() -> ExitCode {
     match run(Arguments::parse()) {
-        Ok(text) => {
-            let _ = std::io::stdout().write_all(text.as_bytes());
-            ExitCode::SUCCESS
+        Ok(answer) => {
+            let written = std::io::stdout()
+                .write_all(&answer.output)
+                .and_then(|()| std::io::stderr().write_all(answer.beside.as_bytes()));
+            if written.is_ok() {
+                ExitCode::SUCCESS
+            } else {
+                ExitCode::FAILURE
+            }
         }
         Err(failure) => {
             let _ = writeln!(std::io::stderr(), "{failure}");

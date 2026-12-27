@@ -35,7 +35,7 @@
 //! Reads a plugin from a zip: what it says of its sizes is not believed, so each file is read up to its limit.
 
 use std::fs::File;
-use std::io::Read as _;
+use std::io::{Read, Seek};
 use std::path::Path;
 
 use zip::ZipArchive;
@@ -45,9 +45,15 @@ use crate::failure::{Failure, Result};
 
 /// Reads every file of a zip.
 pub(super) fn read(package: &Path, limits: Limits) -> Result<Gathered> {
-    let file = File::open(package).map_err(|e| Failure::at(package.display(), e))?;
-    let mut archive = ZipArchive::new(file)
-        .map_err(|e| Failure::at(package.display(), format!("it is not a folder nor a zip ({e})")))?;
+    let name = package.display().to_string();
+    let file = File::open(package).map_err(|e| Failure::at(&name, e))?;
+    read_from(file, &name, limits)
+}
+
+/// Reads every file of a zip wherever it is; failures call it by the name.
+pub(super) fn read_from(package: impl Read + Seek, name: &str, limits: Limits) -> Result<Gathered> {
+    let mut archive = ZipArchive::new(package)
+        .map_err(|e| Failure::at(name, format!("it is not a folder nor a zip ({e})")))?;
     let mut meter = Meter::new(limits);
     if archive.len() > limits.files.saturating_mul(2) {
         return Err(Failure::new(format!("it holds more than {} files", limits.files)));
@@ -57,21 +63,16 @@ pub(super) fn read(package: &Path, limits: Limits) -> Result<Gathered> {
         skipped: Vec::new(),
     };
     for index in 0..archive.len() {
-        let entry = archive
-            .by_index(index)
-            .map_err(|e| Failure::at(package.display(), e))?;
-        let written = entry
-            .name()
-            .map_err(|e| Failure::at(package.display(), e))?
-            .into_owned();
+        let entry = archive.by_index(index).map_err(|e| Failure::at(name, e))?;
+        let written = entry.name().map_err(|e| Failure::at(name, e))?.into_owned();
         if entry.is_dir() || ignored(&written) {
             continue;
         }
         let Some(path) = safe_path(&written) else {
-            return Err(Failure::new(format!(
-                "{}: the path {written:?} leaves the plugin",
-                package.display()
-            )));
+            return Err(Failure::at(
+                name,
+                format!("the path {written:?} leaves the plugin"),
+            ));
         };
         if entry.is_symlink() {
             gathered.skipped.push(format!("{path}: it is a link"));
@@ -99,10 +100,7 @@ pub(super) fn read(package: &Path, limits: Limits) -> Result<Gathered> {
     let mut paths: Vec<&str> = gathered.files.iter().map(|f| f.path.as_str()).collect();
     paths.sort_unstable();
     if paths.windows(2).any(|pair| pair.first() == pair.get(1)) {
-        return Err(Failure::new(format!(
-            "{}: it holds the same file twice",
-            package.display()
-        )));
+        return Err(Failure::at(name, "it holds the same file twice"));
     }
     Ok(gathered)
 }

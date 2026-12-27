@@ -34,7 +34,11 @@
 
 //! The whole conversion of a plugin: read, translated, written and reported, in memory first and then in a folder.
 
+use std::io::{Cursor, Write as _};
 use std::path::{Path, PathBuf};
+
+use zip::ZipWriter;
+use zip::write::SimpleFileOptions;
 
 use crate::analysis::{self, Analysis, Parsed};
 use crate::equivalence::Table;
@@ -82,8 +86,22 @@ pub struct Conversion {
 ///
 /// When it cannot be read, or is not a plugin.
 pub fn convert(plugin: &Path, options: &Options) -> Result<Conversion> {
+    converted(Source::read(plugin, Limits::default())?, options)
+}
+
+/// Converts a plugin from a zip in memory, which failures call by the name.
+///
+/// # Errors
+///
+/// When it is not a zip, breaks a limit or is not a plugin.
+pub fn convert_zip(name: &str, zip: &[u8], options: &Options) -> Result<Conversion> {
+    converted(Source::from_zip(name, zip, Limits::default())?, options)
+}
+
+/// Converts a plugin that was read.
+fn converted(source: Source, options: &Options) -> Result<Conversion> {
     let equivalences = Table::load()?;
-    let parsed = Parsed::new(Source::read(plugin, Limits::default())?);
+    let parsed = Parsed::new(source);
     let analysis = analysis::analyse(&parsed, &equivalences)?;
     let model = translate::translate(&parsed, &analysis, &equivalences, &options.translate)?;
     let written = write::write(&model, &options.write)?;
@@ -140,5 +158,33 @@ impl Conversion {
         self.reports()?.save(&out.join(REPORT))?;
         self.work.save(&out.join(work::WORK))?;
         Ok(plugin)
+    }
+
+    /// The same files as [`Self::save`] writes, in a zip; the same conversion always gives the same bytes.
+    ///
+    /// # Errors
+    ///
+    /// When it cannot be written.
+    pub fn zip(&self) -> Result<Vec<u8>> {
+        let failed = |e: zip::result::ZipError| Failure::at("the zip of the conversion", e);
+        let reports = self.reports()?;
+        let parts = [
+            (format!("{PLUGIN}/"), &self.written.plugin),
+            (String::new(), &self.written.beside),
+            (format!("{REPORT}/"), &reports),
+            (format!("{}/", work::WORK), &self.work),
+        ];
+        let mut writer = ZipWriter::new(Cursor::new(Vec::new()));
+        for (folder, files) in parts {
+            for (path, text) in files.iter() {
+                writer
+                    .start_file(format!("{folder}{path}"), SimpleFileOptions::default())
+                    .map_err(failed)?;
+                writer
+                    .write_all(text.as_bytes())
+                    .map_err(|e| Failure::at(path, e))?;
+            }
+        }
+        Ok(writer.finish().map_err(failed)?.into_inner())
     }
 }
