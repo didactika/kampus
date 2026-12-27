@@ -53,9 +53,11 @@ kampus-activity.workspace = true
 kampus-common.workspace = true
 kampus-courses = { path = "../../../courses" }
 kampus-db.workspace = true
+kampus-events = { path = "../../../events" }
 kampus-files = { path = "../../../files" }
 kampus-identity = { path = "../../../identity" }
 kampus-module.workspace = true
+kampus-notify = { path = "../../../notify" }
 kampus-progress = { path = "../../../progress" }
 kampus-records = { path = "../../../records" }
 kampus-settings = { path = "../../../settings" }
@@ -70,7 +72,6 @@ uuid.workspace = true
 
 [dev-dependencies]
 http-body-util.workspace = true
-kampus-events = { path = "../../../events" }
 kampus-server = { path = "../../../server" }
 tempfile.workspace = true
 tokio.workspace = true

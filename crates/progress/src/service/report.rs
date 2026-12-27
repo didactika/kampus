@@ -85,7 +85,8 @@ impl Progress {
     /// A page of the progress report of a course in the order of the names of the people, found by words of those names;
     /// needs `progress.view_all`. It has everyone progress follows there and those who no longer take part and keep
     /// their progress, each with where they stand in the course and their states on the course modules the actor sees,
-    /// how a course module ended shown only when the grade it depends on is.
+    /// how a course module ended shown only when the grade it depends on is. In separate groups, without
+    /// `courses.groups.access_all`, it has only the members of the groups of the actor.
     ///
     /// # Errors
     ///
@@ -117,6 +118,9 @@ impl Progress {
                 self.courses.participants_of(course).await?.into_iter().collect();
             let kept = self.with_progress(course, &modules).await?;
             people.extend(kept.into_iter().filter(|p| !taking_part.contains(p)));
+        }
+        if let Some(kept) = self.activities.kept_to(actor, course, found.scope).await? {
+            people.retain(|p| kept.contains(p));
         }
         if let Some(wanted) = filter.completed {
             let completed = self.completed_among(course, &people).await?;

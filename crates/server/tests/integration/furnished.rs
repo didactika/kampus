@@ -322,6 +322,8 @@ pub(crate) async fn furnished(site: &Site, admin: &str) -> BTreeMap<&'static str
     .unwrap();
     let groups = format!("/courses/courses/{course}/groups");
     let group = made(site, admin, &groups, json!({ "name": "Morning" })).await;
+    let sets = format!("/courses/courses/{course}/group-sets");
+    let set = made(site, admin, &sets, json!({ "name": "Shifts" })).await;
     let instance = site.enrol(admin, &course, &account, "learner").await;
     site.context
         .service::<kampus_activities::Activities>()
@@ -561,6 +563,7 @@ pub(crate) async fn furnished(site: &Site, admin: &str) -> BTreeMap<&'static str
         ("exceptions", first(site, "activities", "exception").await),
         ("groups", group.clone()),
         ("group", group),
+        ("group-sets", set),
         ("enrolment-instances", instance),
         ("enrolments", enrolment),
         ("saved-searches", search),

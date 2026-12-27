@@ -35,7 +35,7 @@
 //! Exceptions: a teacher decides the state of a person on a course module, with a reason; the decision wins
 //! over the rules until it is removed, and what the rules would say is kept, so removing it brings that back.
 
-use kampus_access::{Actor, PrincipalId};
+use kampus_access::{Actor, PrincipalId, ScopeId};
 use kampus_activities::ModuleId;
 use kampus_common::{Error, FieldError, Result, Timestamp};
 use sqlx::Row;
@@ -65,6 +65,7 @@ impl Progress {
     ) -> Result<ActivityState> {
         let scope = self.activities.scope_of(module).await?;
         self.access.require(actor, EXCEPTION, scope).await?;
+        self.require_reaching(actor, (module, scope), account).await?;
         let reason = reason.trim();
         if reason.is_empty() || reason.chars().count() > REASON_LIMIT {
             return Err(Error::validation(
@@ -113,6 +114,7 @@ impl Progress {
     ) -> Result<ActivityState> {
         let scope = self.activities.scope_of(module).await?;
         self.access.require(actor, EXCEPTION, scope).await?;
+        self.require_reaching(actor, (module, scope), account).await?;
         let mut tx = self.db.begin().await?;
         let removed = sqlx::query(sql(format!(
             "delete from {} where course_module_id = $1 and account_id = $2",
@@ -142,7 +144,21 @@ impl Progress {
         Ok(found)
     }
 
-    /// The decisions about a course module; needs `progress.exception` or `progress.view_all` in it.
+    /// Fails unless a person is among those an actor looks at in a course module.
+    async fn require_reaching(
+        &self,
+        actor: &Actor,
+        (module, scope): (ModuleId, ScopeId),
+        account: PrincipalId,
+    ) -> Result<()> {
+        let course = self.activities.course_of_module(module).await?;
+        self.activities
+            .require_kept_to(actor, (course, scope), &[account])
+            .await
+    }
+
+    /// The decisions about a course module, or in separate groups those about the members of the groups of the actor;
+    /// needs `progress.exception` or `progress.view_all` in it.
     ///
     /// # Errors
     ///
@@ -152,12 +168,19 @@ impl Progress {
         if !self.access.check(actor, VIEW_ALL, scope).await?.allowed {
             self.access.require_while_frozen(actor, EXCEPTION, scope).await?;
         }
+        let course = self.activities.course_of_module(module).await?;
+        let kept_to: Option<Vec<uuid::Uuid>> = self
+            .activities
+            .kept_to(actor, course, scope)
+            .await?
+            .map(|kept| kept.iter().map(PrincipalId::as_uuid).collect());
         let rows = sqlx::query(sql(format!(
             "select course_module_id, account_id, state, reason, author, at from {}
-             where course_module_id = $1 order by at, account_id",
+             where course_module_id = $1 and ($2::uuid[] is null or account_id = any($2)) order by at, account_id",
             self.table("activity_exception")
         )))
         .bind(module.as_uuid())
+        .bind(kept_to)
         .fetch_all(self.db.pool())
         .await
         .map_err(kampus_db::classify)?;

@@ -56,8 +56,10 @@ import { useState } from "react";
 import { Button, ListToolbar, PillSelect, ScrollRegion, SelectField, StatusBadge } from "@kampus/ui";
 import { Failure, ItemMenu, type Served, useAddress, useI18n, usePagedRead, useViewing } from "@kampus/web/host/client";
 
-import { EVERYBODY, ofListAddress, type Rules, SHOWN, STANDING_TONES, standingOf, submissionsAddress, submissionsHref, type Worker, type Workers } from "./assignment";
+import { type Dates, EVERYBODY, ofListAddress, type Rules, SHOWN, STANDING_TONES, standingOf, submissionsAddress, submissionsHref, type Worker, type Workers } from "./assignment";
+import { OwnDatesNote } from "./OwnDatesNote";
 import { SheetDialog } from "./SheetDialog";
+import { useOwnDates } from "./useOwnDates";
 import { useQuickGrades } from "./useQuickGrades";
 
 /** The props of `Submissions`. */
@@ -68,6 +70,9 @@ export interface SubmissionsProps {
   readonly rules: Rules;
   /** Whether they grade. */
   readonly grades: boolean;
+  /** The dates of the assignment itself, and whether they may give somebody others. */
+  readonly dates: Dates;
+  readonly moves: boolean;
   /** Who looks at it, who grades no work of their own. */
   readonly own: string | null;
   /** The first page of the people the address asks for. */
@@ -85,7 +90,7 @@ function save(address: string) {
 }
 
 /** `<Submissions list={address} module={id} rules={rules} grades own={account} people={{ address, page }} first={key} groups={groups} />` */
-export function Submissions({ list, module, rules, grades, own, people, first, groups }: SubmissionsProps) {
+export function Submissions({ list, module, rules, grades, dates, moves, own, people, first, groups }: SubmissionsProps) {
   const { t, date, number } = useI18n();
   const [asked, ask] = useAddress(EVERYBODY);
   const { page, reading, failure, again, pager } = usePagedRead(submissionsAddress(module, asked), people);
@@ -93,6 +98,7 @@ export function Submissions({ list, module, rules, grades, own, people, first, g
   const viewing = useViewing();
   const max = rules.max_grade;
   const quick = useQuickGrades(module, max ?? 0, page.items);
+  const others = useOwnDates(module, dates, moves);
   const [bringing, setBringing] = useState(false);
   const grading = grades && Boolean(max) && !viewing;
   const decimals = number(0.5).includes(",") ? "comma" : "point";
@@ -160,6 +166,7 @@ export function Submissions({ list, module, rules, grades, own, people, first, g
                 <TableCell sx={wide}>{sorted("handed_in", t("activity_assignment.date"))}</TableCell>
                 <TableCell sx={wide}>{t("activity_assignment.contents")}</TableCell>
                 {max ? <TableCell align="right">{t("activity_assignment.grade")}</TableCell> : null}
+                {moves && !viewing ? <TableCell padding="checkbox" aria-label={t("activity_assignment.actions")} /> : null}
               </TableRow>
             </TableHead>
             <TableBody>
@@ -180,6 +187,7 @@ export function Submissions({ list, module, rules, grades, own, people, first, g
                         <StatusBadge tone={STANDING_TONES[standing]} label={t(`activity_assignment.standing.${standing}`)} />
                         {one.late ? <StatusBadge tone="danger" label={t("activity_assignment.late")} /> : null}
                       </Stack>
+                      <OwnDatesNote own={one.own_dates} />
                     </TableCell>
                     <TableCell sx={wide}>
                       <Typography variant="body2" color="text.secondary" suppressHydrationWarning>
@@ -192,12 +200,17 @@ export function Submissions({ list, module, rules, grades, own, people, first, g
                       </Typography>
                     </TableCell>
                     {max ? <TableCell align="right">{quick.open && one.account !== own ? quick.field(one) : one.grade ? t("activity_assignment.grade.of", { value: number(one.grade), max: number(max) }) : ""}</TableCell> : null}
+                    {moves && !viewing ? (
+                      <TableCell padding="checkbox">
+                        <ItemMenu label={t("activity_assignment.actions.of", { name: one.name })} actions={others.actions(one)} />
+                      </TableCell>
+                    ) : null}
                   </TableRow>
                 );
               })}
               {page.items.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={5}>
+                  <TableCell colSpan={6}>
                     <Typography color="text.secondary" sx={{ py: 3, textAlign: "center" }}>
                       {t(asked.show === "to_grade" && !asked.q ? "activity_assignment.none.to_grade" : counts.expected || counts.handed_in ? "activity_assignment.none.found" : "activity_assignment.none")}
                     </Typography>
@@ -208,6 +221,7 @@ export function Submissions({ list, module, rules, grades, own, people, first, g
           </Table>
         </ScrollRegion>
         {pager}
+        {others.dialog}
         {max ? quick.bar : null}
         {max && grading ? <SheetDialog module={module} max={max} open={bringing} onClose={() => setBringing(false)} /> : null}
       </Stack>

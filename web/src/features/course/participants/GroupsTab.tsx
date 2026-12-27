@@ -36,9 +36,9 @@
 "use client";
 
 /**
- * The groups of a course with their members, and the sets that gather them: a group is created, a participant joins
- * it by dragging them onto it or choosing them, a member added by hand is taken out, and a group goes in or out of a
- * set.
+ * The groups of a course with their members, and the sets that gather them: either is created, changed and deleted, a
+ * participant joins a group by dragging them onto it or choosing them, a member added by hand is taken out, and a group
+ * goes in or out of a set.
  */
 
 import Box from "@mui/material/Box";
@@ -47,14 +47,15 @@ import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
 import { useState } from "react";
 
-import { Button, Icon, SectionCard, SelectField, TextField } from "@kampus/ui";
+import { Button, ConfirmDialog, Icon, SectionCard, SelectField, TextField } from "@kampus/ui";
 
-import { browserApi } from "../../../api/browser";
+import { browserApi, versioned } from "../../../api/browser";
 import { useI18n } from "../../../i18n/I18nProvider";
-import { FormDialog } from "../../shell/FormDialog";
+import { ItemMenu } from "../../shell/ItemMenu";
 import { useAction } from "../../shell/useAction";
 import { type Served, usePagedRead } from "../../lists/usePagedRead";
 import { useSettled } from "../../shell/useRead";
+import { GroupDialog } from "./GroupDialog";
 import { MembersDialog } from "./MembersDialog";
 import { EVERYONE, type GroupSetView, type GroupView, once, peopleAddress, type PeoplePage } from "./types";
 
@@ -64,12 +65,18 @@ const DRAGGED = "application/x-kampus-participant";
 /** How many members a group shows until the others are asked for. */
 const SHOWN = 30;
 
+/** What something is being done with: a group or a set there is, by its id, or a new one. */
+interface Asked {
+  readonly kind: "group" | "set";
+  readonly id?: string;
+}
+
 /** `<GroupsTab course={id} groups={groups} sets={sets} people={{ address, page }} />` */
 export function GroupsTab({ course, groups, sets, people: served }: { readonly course: string; readonly groups: readonly GroupView[]; readonly sets: readonly GroupSetView[]; readonly people: Served<PeoplePage> }) {
   const { t } = useI18n();
-  const { busy, run, problems, forget } = useAction({ refresh: true, words: { "courses.member_owned": t("participants.groups.member.owned") }, otherwise: t("participants.groups.failed") });
-  const [creating, setCreating] = useState<"group" | "set" | null>(null);
-  const [name, setName] = useState("");
+  const { busy, run } = useAction({ refresh: true, words: { "courses.member_owned": t("participants.groups.member.owned"), "courses.group_in_use": t("participants.groups.used") }, stale: t("participants.groups.stale"), otherwise: t("participants.groups.failed") });
+  const [naming, setNaming] = useState<Asked | null>(null);
+  const [deleting, setDeleting] = useState<Asked | null>(null);
   const [over, setOver] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [adding, setAdding] = useState<string | null>(null);
@@ -79,6 +86,28 @@ export function GroupsTab({ course, groups, sets, people: served }: { readonly c
 
   const act = (change: () => Promise<unknown>, done: string) => run(change, { done });
   const taken = (name: string) => ({ deleteIcon: <Icon name="close" size="small" label={t("list.remove.of", { name })} /> });
+
+  const find = (asked: Asked | null) => (asked?.kind === "set" ? sets : groups).find((one) => one.id === asked?.id);
+  const doomed = find(deleting);
+  const drop = async () => {
+    if (!deleting || !doomed) return;
+    const group = deleting.kind === "group" ? groups.find((one) => one.id === doomed.id) : undefined;
+    await act(
+      () => (group ? browserApi(`/courses/groups/${group.id}`, { method: "DELETE", headers: versioned(group.version) }) : browserApi(`/courses/group-sets/${doomed.id}`, { method: "DELETE" })),
+      t(group ? "participants.groups.deleted" : "participants.sets.deleted"),
+    );
+    setDeleting(null);
+  };
+  const menuOf = (kind: Asked["kind"], { id, name }: { readonly id: string; readonly name: string }) => (
+    <ItemMenu
+      label={t("builder.actions.of", { name })}
+      disabled={busy}
+      actions={[
+        { label: t(kind === "group" ? "participants.groups.edit" : "participants.sets.edit"), icon: "edit", onSelect: () => setNaming({ kind, id }) },
+        { label: t(kind === "group" ? "participants.groups.delete" : "participants.sets.delete"), icon: "delete", danger: true, onSelect: () => setDeleting({ kind, id }) },
+      ]}
+    />
+  );
 
   const join = (group: GroupView, accounts: readonly string[]) => {
     const inside = new Set(group.members.map((m) => m.account));
@@ -92,10 +121,10 @@ export function GroupsTab({ course, groups, sets, people: served }: { readonly c
   return (
     <Stack spacing={2.5}>
       <Stack direction="row" useFlexGap spacing={1} sx={{ flexWrap: "wrap" }}>
-        <Button variant="filled" icon="group_add" onClick={() => setCreating("group")}>
+        <Button variant="filled" icon="group_add" onClick={() => setNaming({ kind: "group" })}>
           {t("participants.groups.add")}
         </Button>
-        <Button variant="outlined" icon="workspaces" onClick={() => setCreating("set")}>
+        <Button variant="outlined" icon="workspaces" onClick={() => setNaming({ kind: "set" })}>
           {t("participants.sets.add")}
         </Button>
       </Stack>
@@ -138,8 +167,14 @@ export function GroupsTab({ course, groups, sets, people: served }: { readonly c
               }}
               sx={{ borderRadius: "var(--k-shape-large)", outline: over === group.id ? 2 : 0, outlineStyle: "dashed", outlineColor: "primary.main" }}
             >
-              <SectionCard title={group.name} lead={t("participants.groups.members", { n: new Set(group.members.map((m) => m.account)).size })}>
+              <SectionCard title={group.name} lead={t("participants.groups.members", { n: new Set(group.members.map((m) => m.account)).size })} actions={menuOf("group", group)}>
                 <Stack spacing={1.5}>
+                  {group.description ? <Typography sx={{ overflowWrap: "anywhere", whiteSpace: "pre-line" }}>{group.description}</Typography> : null}
+                  {group.visibility === "everyone" ? null : (
+                    <Typography variant="body2" color="text.secondary">
+                      {t("participants.groups.seen", { who: t(`participants.groups.visibility.${group.visibility}`) })}
+                    </Typography>
+                  )}
                   <Stack direction="row" useFlexGap spacing={1} sx={{ flexWrap: "wrap" }} role="group" aria-label={t("participants.groups.members.of", { name: group.name })}>
                     {(whole.has(group.id) ? group.members : group.members.slice(0, SHOWN)).map((member) => (
                       <Chip
@@ -167,7 +202,7 @@ export function GroupsTab({ course, groups, sets, people: served }: { readonly c
           ))}
           {groups.length ? null : <Typography color="text.secondary">{t("participants.groups.none")}</Typography>}
           {sets.map((set) => (
-            <SectionCard key={set.id} icon="workspaces" title={set.name} lead={t("participants.sets.lead")}>
+            <SectionCard key={set.id} icon="workspaces" title={set.name} lead={t("participants.sets.lead")} actions={menuOf("set", set)}>
               <Stack spacing={1.5}>
                 <Stack direction="row" useFlexGap spacing={1} sx={{ flexWrap: "wrap" }}>
                   {set.groups.map((id) => (
@@ -187,28 +222,27 @@ export function GroupsTab({ course, groups, sets, people: served }: { readonly c
         </Stack>
       </Box>
       <MembersDialog course={course} group={groups.find((group) => group.id === adding) ?? null} busy={busy} onAdd={join} onClose={() => setAdding(null)} />
-      <FormDialog
-        open={creating !== null}
-        title={creating === "set" ? t("participants.sets.add") : t("participants.groups.add")}
-        submit={t("participants.groups.create")}
-        icon="add"
-        maxWidth="xs"
-        busy={busy}
-        ready={Boolean(name.trim())}
-        onSubmit={() =>
-          void act(
-            async () => {
-              await browserApi(`/courses/courses/${course}/${creating === "set" ? "group-sets" : "groups"}`, { method: "POST", body: { name: name.trim() } });
-              setCreating(null);
-              setName("");
-            },
-            creating === "set" ? t("participants.sets.added") : t("participants.groups.added"),
-          )
-        }
-        onClose={() => setCreating(null)}
-      >
-        <TextField label={t("participants.groups.name")} required autoFocus value={name} error={problems["name"]} onChange={(event) => (forget("name"), setName(event.target.value))} />
-      </FormDialog>
+      {naming ? (
+        <GroupDialog
+          key={naming.id ?? naming.kind}
+          course={course}
+          named={naming.kind === "set" ? { kind: "set", one: sets.find((one) => one.id === naming.id) } : { kind: "group", one: groups.find((one) => one.id === naming.id) }}
+          onClose={() => setNaming(null)}
+        />
+      ) : null}
+      {deleting && doomed ? (
+        <ConfirmDialog
+          open
+          title={t(deleting.kind === "set" ? "participants.sets.delete" : "participants.groups.delete")}
+          confirmLabel={t(deleting.kind === "set" ? "participants.sets.delete" : "participants.groups.delete")}
+          cancelLabel={t("action.cancel")}
+          busy={busy}
+          onClose={() => setDeleting(null)}
+          onConfirm={() => void drop()}
+        >
+          {t(deleting.kind === "set" ? "participants.sets.delete.lead" : "participants.groups.delete.lead", { name: doomed.name })}
+        </ConfirmDialog>
+      ) : null}
     </Stack>
   );
 }

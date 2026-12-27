@@ -20,7 +20,9 @@ Requirements: [README](../../../01-requirements/use-cases/gradeAssignment/README
 | Class | Stereotype | Responsibility |
 | --- | --- | --- |
 | Submissions of the assignment, `/assignments/{id}/submissions` | boundary | List the people and show the work of each |
-| Assignment service | control | Apply RN-285 to RN-291 and RN-293 to RN-296 |
+| Assignment service | control | Apply RN-285 to RN-291 and RN-293 to RN-298 |
+| Activities service | control | Keep the dates of one person as their exception |
+| Notifications service | control | Tell the author, and whoever grades |
 | Records service | control | Keep the grade that counts |
 | Work, grade, history | entity | Persisted state |
 

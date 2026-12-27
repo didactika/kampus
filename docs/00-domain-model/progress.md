@@ -28,7 +28,7 @@ Module `kampus-progress` (level 5, [architecture](../03-design/architecture.md#m
 
 | ID | Rule |
 | --- | --- |
-| RN-115 | Progress states are an enumeration enforced by the database; how a state is **shown** (for example a failed state hidden while the grade is hidden) is decided at read time through the records visibility service, never stored (RN-103). |
+| RN-115 | Progress states are an enumeration enforced by the database; how a state is **shown** (for example a failed state hidden while the grade is hidden) is decided at read time through the records visibility service, never stored (RN-103). In separate groups the progress of others is read, decided and approved only for the members of one's own groups (RN-056). The completion of a course is told as it is: a course that keeps a grade hidden does not set a criterion on it, or its completion would let the grade be deduced. |
 | RN-116 | Activity progress is **re-evaluated by listeners** of the events that can change it (views, submissions, grades, exceptions, rule changes); every change of state publishes an event. |
 | RN-117 | Progress rule defaults are settings inherited down the scopes (DEC-008) and applied by the creation service for every path (RN-078). |
 | RN-118 | Changing a course module's progress rules starts a recalculation job for that course module; records made by people (manual ticks, progress exceptions) are kept, never deleted. |
