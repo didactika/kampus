@@ -48,10 +48,14 @@ import { browserApi } from "../../api/browser";
 const EVERY = 1500;
 const TIMES = 8;
 
-/** `<FileThumbnail file={id} name="report.pdf" size={64} />` */
-export function FileThumbnail({ file, name, size = 56 }: { readonly file: string; readonly name: string; readonly size?: number }) {
+/** The types a thumbnail is made of. Of any other, none is asked for: the API would refuse. */
+const PICTURED: ReadonlySet<string> = new Set(["image/png", "image/jpeg", "image/gif", "image/webp"]);
+
+/** `<FileThumbnail file={file.id} type={file.media_type} name="photo.png" size={64} />` */
+export function FileThumbnail({ file, type, name, size = 56 }: { readonly file: string; readonly type: string; readonly name: string; readonly size?: number }) {
   const [url, setUrl] = useState<string | null>(null);
   useEffect(() => {
+    if (!PICTURED.has(type)) return undefined;
     let current = true;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const ask = (left: number) => {
@@ -68,7 +72,7 @@ export function FileThumbnail({ file, name, size = 56 }: { readonly file: string
       current = false;
       if (timer) clearTimeout(timer);
     };
-  }, [file]);
+  }, [file, type]);
   return (
     <Box sx={{ inlineSize: size, blockSize: size, borderRadius: "var(--k-shape-borderRadius)", overflow: "hidden", display: "grid", placeItems: "center", bgcolor: "action.hover", flexShrink: 0 }}>
       {url ? <Box component="img" src={url} alt={name} sx={{ inlineSize: "100%", blockSize: "100%", objectFit: "cover" }} /> : <Icon name="description" />}

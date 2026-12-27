@@ -258,6 +258,8 @@ All notable changes to Kampus are recorded here, following [Keep a Changelog](ht
 
 ### Fixed
 
+- Web client: on a narrow screen the rows of a list show their name and what they say of it whole, instead of cut.
+- Web client: a thumbnail is asked for only of the files that have one, so opening a document no longer leaves an error in the console of the browser. For developers of plugins, `FileThumbnail` takes the `type` of the file.
 - Web client: a short list in the bar of a list, such as the groups of a report, takes at most the width there is, and a name that does not fit is cut and read whole when it opens. A long one pushed the page out of a narrow window.
 - Web client: a grade is written as the language of the page writes it (8,5 in Spanish) wherever it is written: when grading, in the grades of the course and what sets them, and in the settings with decimals. A comma and a point are both taken. For developers of plugins: `DecimalField`, and `decimalOf` to read a number from a text.
 - The settings of a scope, which every page of the client asks for, are listed with one query of permissions, and no longer with one for each module that has settings.
