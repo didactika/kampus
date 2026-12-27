@@ -146,6 +146,7 @@ The look and behaviour of every screen, its principles (Didactika prevails, late
 | Reading in the browser | `useRead(address)`: the answer to an earlier question never shows under a later one; `useSettled` waits until the person stops typing |
 | Changing | `useAction()`: whether it runs, what the API says of each field, the message at its end and reading the page again. The words of each failure are said once, in `explain`; a place adds only those of the failures it expects, by code. The same change of several goes through `each`, a few at a time, and says which failed |
 | Forms over what the server keeps | `useDraft(saved)`: follows the server field by field without losing what the person is changing |
+| Numbers with decimals | `DecimalField` (or `useDecimal`, for an input of another kind) shows a number with the decimal mark of the language of the page, takes a comma or a point and gives it as the API writes it; an input of the type `number` follows the language of the browser and is only for whole numbers |
 | Asking again | `usePolling`: only while the page is in sight and connected, less often while it fails. The messages ask every ten seconds and the count of the bell every minute, until live updates replace them |
 | The API through the client | The browser asks `/api/…` of the same origin; bodies pass as they arrive, so an upload of any size takes no memory of the server of the client |
 | Repeated actions | Mutations carry an `Idempotency-Key`, so a double click never creates twice |

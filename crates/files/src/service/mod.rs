@@ -35,6 +35,7 @@
 //! The service API of files, one file per area, and what they share: reading files from their rows, the
 //! principal behind an actor, publishing, and the areas modules declare.
 
+pub mod archive;
 pub mod attach;
 pub mod convert;
 pub mod copy;

@@ -60,6 +60,7 @@ import { browserApi } from "../../../api/browser";
 import { useI18n } from "../../../i18n/I18nProvider";
 import { useAddress } from "../../lists/useAddress";
 import { type Served, usePagedRead } from "../../lists/usePagedRead";
+import { DecimalField } from "../../shell/DecimalField";
 import { Failure } from "../../shell/Failure";
 import { FormDialog } from "../../shell/FormDialog";
 import { useAction } from "../../shell/useAction";
@@ -205,8 +206,8 @@ export function GraderReport({ course, records, people, showing }: GraderReportP
         submit={t("grades.override.save")}
         busy={busy}
         maxWidth="xs"
-        ready={Boolean(override.value.trim())}
-        onSubmit={() => void saveOverride({ method: "PUT", body: { value: override.value.trim().replace(",", "."), feedback: override.feedback.trim() || null } }, t("grades.override.saved"))}
+        ready={Boolean(override.value)}
+        onSubmit={() => void saveOverride({ method: "PUT", body: { value: override.value, feedback: override.feedback.trim() || null } }, t("grades.override.saved"))}
         onClose={() => setOverriding(null)}
         actions={
           overriding?.grade.overridden ? (
@@ -219,7 +220,7 @@ export function GraderReport({ course, records, people, showing }: GraderReportP
         {items.length ? (
           <SelectField label={t("grades.override.value")} width="medium" value={override.value} onChange={(value) => setOverride({ ...override, value })} options={items.map((item, index) => ({ value: String(index + 1), label: item }))} />
         ) : (
-          <TextField label={t("grades.override.value")} width="number" value={override.value} onChange={(event) => setOverride({ ...override, value: event.target.value })} inputProps={{ inputMode: "decimal" }} />
+          <DecimalField label={t("grades.override.value")} value={override.value} onChange={(value) => setOverride({ ...override, value })} />
         )}
         <TextField label={t("grades.override.feedback")} multiline minRows={2} value={override.feedback} onChange={(event) => setOverride({ ...override, feedback: event.target.value })} />
       </FormDialog>

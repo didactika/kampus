@@ -45,9 +45,10 @@ import Typography from "@mui/material/Typography";
 import { useEffect, useRef, useState } from "react";
 
 import { Button, SectionCard, TextField } from "@kampus/ui";
-import { browserApi, FormDialog, RichText, RichTextEditor, UploadField, useAction, useDraft, useGo, useI18n, useLeaveGuard, useViewing, versioned } from "@kampus/web/host/client";
+import { browserApi, DecimalField, FormDialog, RichText, RichTextEditor, UploadField, useAction, useDraft, useGo, useI18n, useLeaveGuard, useViewing, versioned } from "@kampus/web/host/client";
 
 import type { HandedFile, Reviewing, Rules } from "./assignment";
+import { gradeOf } from "./grades";
 import { HandedFiles } from "./HandedFiles";
 
 /** The props of `GradeForm`. */
@@ -97,7 +98,7 @@ export function GradeForm({ module, scope, rules, grades, own, reviewing, next, 
     },
   });
   const max = rules.max_grade;
-  const wrong = draft.value !== "" && !(Number(draft.value) >= 0 && Number(draft.value) <= Number(max ?? 0));
+  const wrong = gradeOf(draft.value, max ?? 0) === null;
   const ready = grades && !viewing && !busy && sending === 0 && !wrong;
   const address = `/activity_assignment/assignments/${module}/submissions/${key}`;
 
@@ -177,17 +178,14 @@ export function GradeForm({ module, scope, rules, grades, own, reviewing, next, 
       <Stack component="form" method="post" noValidate spacing={2} onSubmit={(event) => (event.preventDefault(), void onward())}>
         {elsewhere}
         {max ? (
-          <TextField
+          <DecimalField
             label={t("activity_assignment.grade.field", { max: number(max) })}
-            type="number"
             inputRef={field}
-            width="number"
             value={draft.value}
-            inputProps={{ min: 0, max: Number(max), step: "any", inputMode: "decimal" }}
             error={wrong ? t("activity_assignment.failed.grade.range", { max: number(max) }) : problems["value"]}
-            onChange={(event) => {
+            onChange={(value) => {
               forget("value");
-              change((now) => ({ ...now, value: event.target.value }));
+              change((now) => ({ ...now, value }));
             }}
           />
         ) : null}
