@@ -35,7 +35,6 @@
 /** The second factors of somebody else: seen by whoever reads accounts, taken away only after asking. */
 
 import { act } from "react";
-import { createRoot } from "react-dom/client";
 import { beforeEach, expect, it, vi } from "vitest";
 
 import { ToastProvider } from "@kampus/ui";
@@ -43,7 +42,7 @@ import { ToastProvider } from "@kampus/ui";
 import { ApiError } from "../../src/api/problem";
 import type { SecondFactor } from "../../src/api/types";
 import { FactorsOf } from "../../src/features/admin/people/FactorsOf";
-import "./support/render";
+import { rootIn } from "./support/render";
 
 const router = vi.hoisted(() => ({ refresh: vi.fn() }));
 const api = vi.hoisted(() => vi.fn());
@@ -58,7 +57,7 @@ const text = () => document.body.textContent ?? "";
 const buttons = (name: string) => [...document.querySelectorAll("button")].filter((button) => button.textContent?.includes(name));
 const draw = (factors: readonly SecondFactor[], resets: boolean) =>
   act(async () =>
-    createRoot(document.body.appendChild(document.createElement("div"))).render(
+    rootIn(document.body.appendChild(document.createElement("div"))).render(
       <ToastProvider closeLabel="Close">
         <FactorsOf account="lea" name="Lea" factors={factors} resets={resets} />
       </ToastProvider>,
