@@ -1,0 +1,29 @@
+@startuml
+!theme plain
+skinparam linetype polyline
+hide empty description
+
+state "Answer in a discussion" as uc {
+  state "Offers a text and files under it" as S1
+  state "Gives it the next number of the discussion, keeps it once, counts that they took part and " as S2
+  [*] --> S1 : Answers the discussion, or a message in it
+  S1 --> S2 : Writes it and sends it
+  S2 --> [*]
+  state "Says who will read it, and keeps it for the two of them" as A1
+  S1 --> A1 : Whoever teaches answers one person alone
+  A1 --> S2
+  state "Shows the answers of the others from then on" as A2
+  S2 --> A2 : It is a question
+  A2 --> [*]
+  state "Lets them for some minutes, and to delete it while nobody answered" as A3
+  S2 --> A3 : The person changes or deletes what they wrote
+  A3 --> [*]
+  state "Offers nothing and says so" as A4
+  S1 --> A4 : The discussion or the forum is closed
+  A4 --> [*]
+  state "Says so and keeps what they wrote" as A5
+  S2 --> A5 : The message they answer was deleted meanwhile
+  A5 --> S1
+}
+
+@enduml

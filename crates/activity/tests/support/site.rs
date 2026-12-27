@@ -280,6 +280,13 @@ impl Site {
         self.send(request, Some(session), Some(body)).await
     }
 
+    /// Deletes what is at a path of which a version was read.
+    pub(crate) async fn delete_version(&self, session: &str, path: &str, version: u32) -> Answer {
+        let request =
+            Request::delete(format!("/api/v1{path}")).header(header::IF_MATCH, format!("\"{version}\""));
+        self.send(request, Some(session), None).await
+    }
+
     /// Sends a request already addressed.
     async fn send(
         &self,
