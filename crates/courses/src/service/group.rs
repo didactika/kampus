@@ -114,6 +114,15 @@ fn section_of_course(error: Error) -> Error {
     }
 }
 
+/// Something of a group that is not to be lost answered as a conflict.
+fn in_use(error: Error) -> Error {
+    if error.code() == "db.foreign_key_violation" {
+        Error::conflict("courses.group_in_use")
+    } else {
+        error
+    }
+}
+
 impl Courses {
     /// Creates a group in a course, limited to one of its sections when given; needs
     /// `courses.groups.manage` in the course.
@@ -246,12 +255,14 @@ impl Courses {
         Ok(group(&row))
     }
 
-    /// Deletes a group with its memberships; needs `courses.groups.manage` in its course.
+    /// Deletes a group with its memberships and what other modules keep only for it, such as its exceptions or its
+    /// events; needs `courses.groups.manage` in its course.
     ///
     /// # Errors
     ///
-    /// `permission_denied` without the permission, `precondition_failed` when it changed since it was
-    /// read.
+    /// `permission_denied` without the permission, `precondition_failed` when it changed since it was read,
+    /// `conflict` (`courses.group_in_use`) while a module keeps something of the group that is not to be lost, such as
+    /// what its members did together.
     pub async fn delete_group(
         &self,
         actor: &Actor,
@@ -269,7 +280,8 @@ impl Courses {
             .bind(id.as_uuid())
             .execute(&mut *tx)
             .await
-            .map_err(kampus_db::classify)?;
+            .map_err(kampus_db::classify)
+            .map_err(in_use)?;
         tx.commit().await.map_err(kampus_db::classify)
     }
 

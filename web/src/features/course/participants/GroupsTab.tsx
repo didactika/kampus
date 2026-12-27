@@ -74,7 +74,7 @@ interface Asked {
 /** `<GroupsTab course={id} groups={groups} sets={sets} people={{ address, page }} />` */
 export function GroupsTab({ course, groups, sets, people: served }: { readonly course: string; readonly groups: readonly GroupView[]; readonly sets: readonly GroupSetView[]; readonly people: Served<PeoplePage> }) {
   const { t } = useI18n();
-  const { busy, run } = useAction({ refresh: true, words: { "courses.member_owned": t("participants.groups.member.owned") }, stale: t("participants.groups.stale"), otherwise: t("participants.groups.failed") });
+  const { busy, run } = useAction({ refresh: true, words: { "courses.member_owned": t("participants.groups.member.owned"), "courses.group_in_use": t("participants.groups.used") }, stale: t("participants.groups.stale"), otherwise: t("participants.groups.failed") });
   const [naming, setNaming] = useState<Asked | null>(null);
   const [deleting, setDeleting] = useState<Asked | null>(null);
   const [over, setOver] = useState<string | null>(null);
