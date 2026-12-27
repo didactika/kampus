@@ -52,6 +52,7 @@ import { PolicyDialog } from "../privacy/PolicyDialog";
 import { type Policy, type PrivacyRequest, stateTone } from "../privacy/types";
 import { FormDialog } from "../shell/FormDialog";
 import { useAction } from "../shell/useAction";
+import { ShownOnline } from "./ShownOnline";
 
 /** The states of a request that is still being answered. */
 const OPEN: readonly string[] = ["pending", "awaiting_approval", "held"];
@@ -61,10 +62,12 @@ export interface PrivacyPanelProps {
   readonly me: string;
   readonly requests: readonly PrivacyRequest[];
   readonly policies: readonly Policy[];
+  /** Whether they are told among the people online; nothing where the campus does not tell who is. */
+  readonly online?: boolean | undefined;
 }
 
-/** `<PrivacyPanel me={account.id} requests={requests} policies={policies} />` */
-export function PrivacyPanel({ me, requests, policies }: PrivacyPanelProps) {
+/** `<PrivacyPanel me={account.id} requests={requests} policies={policies} online={true} />` */
+export function PrivacyPanel({ me, requests, policies, online }: PrivacyPanelProps) {
   const { t, day } = useI18n();
   const { busy, run, problems, forget } = useAction({ refresh: true });
   const [reason, setReason] = useState<string | null>(null);
@@ -133,6 +136,7 @@ export function PrivacyPanel({ me, requests, policies }: PrivacyPanelProps) {
           <Typography color="text.secondary">{t("privacy.requests.none")}</Typography>
         )}
       </SectionCard>
+      {online === undefined ? null : <ShownOnline shown={online} />}
       {policies.length ? (
         <SectionCard icon="verified" title={t("privacy.policies")} lead={t("privacy.policies.lead")}>
           <RowList label={t("privacy.policies")}>

@@ -1,0 +1,9 @@
+{
+  "widget_online.about": "The people who are in the {courses.course} now, for whoever may see its list of people",
+  "widget_online.more.one": "And one more",
+  "widget_online.more.other": "And {n} more",
+  "widget_online.name": "People online",
+  "widget_online.none": "Nobody else is online",
+  "widget_online.setting.limit": "People shown",
+  "widget_online.within": "In the last {n} minutes"
+}

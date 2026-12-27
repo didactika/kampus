@@ -52,6 +52,7 @@ rectangle "Kampus" {
     usecase "Copy or move an activity" as UC_copyActivity
     usecase "Delete and restore an activity" as UC_deleteActivity
     usecase "Start an activity again" as UC_resetActivity
+    usecase "See who is in the course now" as UC_seePeopleOnline
   }
   package "records" {
     usecase "Receive a grade from an activity" as UC_receiveGrade
@@ -63,6 +64,7 @@ rectangle "Kampus" {
     usecase "Track activity progress" as UC_trackActivityProgress
     usecase "Configure course progress" as UC_configureCourseProgress
     usecase "Set a progress exception" as UC_setProgressException
+    usecase "See what is left to do" as UC_seeWhatIsLeft
   }
   package "files" {
     usecase "Upload a file" as UC_uploadFile
@@ -252,5 +254,7 @@ A_Teacher --> UC_writeToReport
 A_Manager --> UC_writeToReport
 A_Teacher --> UC_scheduleReport
 A_Manager --> UC_scheduleReport
+A_Teacher --> UC_seePeopleOnline
+A_Student --> UC_seeWhatIsLeft
 
 @enduml

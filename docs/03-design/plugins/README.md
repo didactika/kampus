@@ -34,7 +34,7 @@ The folder `plugins/` has the same name in every type. Adapters of the ports are
 
 | Type | Crate | Extension point | Plugins in the repository | State |
 | --- | --- | --- | --- | --- |
-| [Widget](./widget.md) | `kampus-widget` | Pages arranged as grids: the home, the page of a course (DEC-090) | welcome, text, catalogue, notifications, course content, course summary, course progress, course grades, upcoming | built |
+| [Widget](./widget.md) | `kampus-widget` | Pages arranged as grids: the home, the page of a course (DEC-090) | welcome, text, catalogue, my courses, notifications, course content, course summary, course progress, course grades, upcoming, people online, left to do | built |
 | [Outline](./outline.md) | `kampus-outline` | How the content of a course presents its sections and activities; the page of a course renders the outline the course chooses and gives it to the content widget (DEC-092) | sections (standard) | built |
 | [Activity](./activity.md) | `kampus-activity` | What a course holds, something people do or read; the client opens each in a page with the same frame, and its plugin gives the view | — (the page of text and the file are of `activities`) | built |
 | [Local](./local.md) | `kampus-local` | Listeners, jobs, routes, commands and rule actions with no place of their own on a page | — | built |

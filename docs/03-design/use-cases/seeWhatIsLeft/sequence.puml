@@ -1,0 +1,21 @@
+@startuml
+!theme plain
+skinparam linetype polyline
+skinparam responseMessageBelowArrow true
+
+actor "Student" as a
+participant "Web client" as web
+participant "Courses" as courses
+participant "Progress" as svc
+participant "Activities" as acts
+database "progress schema" as db
+
+a -> web : open the home
+web -> courses : the courses in progress
+web -> svc : unfinished(actor, courses, limit)
+svc -> svc : the courses where their progress is followed
+svc -> db : the activities with a rule and not done
+svc -> acts : which of them they may open now, with their dates
+svc --> web : those due first, and how many there are
+web --> a : the card, each with its way
+@enduml

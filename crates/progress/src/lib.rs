@@ -61,6 +61,7 @@ use kampus_users::Users;
 pub use model::{
     Abilities, ActivityState, CourseAdvance, CourseCriteria, CourseProgress, Criterion, CriterionState,
     Exception, ModuleRules, OwnMark, ProgressReport, ProgressRow, ReportFilter, RuleKind, Source, State,
+    Unfinished, UnfinishedActivity,
 };
 pub use module::MODULE;
 pub use service::prerequisite::{PrerequisiteGate, Prerequisites};

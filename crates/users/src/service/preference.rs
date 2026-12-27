@@ -42,6 +42,7 @@ use kampus_identity::permissions::ACCOUNT_READ;
 use kampus_module::PreferenceDeclaration;
 use serde_json::Value;
 use sqlx::Row;
+use std::collections::HashSet;
 
 use crate::permissions::{PROFILE_UPDATE_ANY, PROFILE_UPDATE_OWN};
 use crate::service::profile::is_self;
@@ -137,6 +138,31 @@ impl Users {
             )
             .with_param("key", key)),
         }
+    }
+
+    /// The accounts, among those given, that chose a value of a preference themselves, for a module that respects what each
+    /// of the people of a list prefers.
+    ///
+    /// # Errors
+    ///
+    /// `unavailable` when the database fails.
+    pub async fn choosing(
+        &self,
+        key: &str,
+        value: &Value,
+        among: &[AccountId],
+    ) -> Result<HashSet<AccountId>> {
+        let found: Vec<uuid::Uuid> = sqlx::query_scalar(sql(format!(
+            "select account_id from {} where account_id = any($1) and key = $2 and value = $3",
+            self.table("preference")
+        )))
+        .bind(among.iter().map(AccountId::as_uuid).collect::<Vec<_>>())
+        .bind(key)
+        .bind(value)
+        .fetch_all(self.db.pool())
+        .await
+        .map_err(kampus_db::classify)?;
+        Ok(found.into_iter().map(AccountId::from_uuid).collect())
     }
 
     /// The declaration of a key.

@@ -21,6 +21,8 @@ paths:
   /api/v1/progress/course-modules/{course_module_id}/exceptions/{account_id}:
     put: { summary: 'Decide a state with a reason (RN-119)', responses: { '200': { description: Decided } } }
     delete: { summary: Remove the decision; the rules apply again, responses: { '204': { description: Removed } } }
+  /api/v1/progress/unfinished:
+    get: { summary: 'What the caller has left to do in some courses, what is due first (RN-338)', parameters: [{ name: course, in: query, description: 'Once for each course, up to a hundred', schema: { type: array, items: { type: string, format: uuid } } }, { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 50, default: 10 } }], responses: { '200': { description: 'The first activities, and how many there are' } } }
   /api/v1/progress/courses/{course_id}/states/{account_id}:
     get: { summary: The states of a person in a course as the caller may see them, responses: { '200': { description: States } } }
   /api/v1/progress/courses/{course_id}/my-progress:

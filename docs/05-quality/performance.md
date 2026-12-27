@@ -60,6 +60,19 @@ What the query plans led to:
 - Three days in the past read the visits from the newest backwards until those days, because the cursor and the period were two conditions of which the index used one. The upper end of both is now one bound, and days in the past take what the newest take.
 - Who opened an activity is looked for in the whole course only when the report is narrowed to those who did or did not, and by the key alone.
 
+## What the widgets of a page ask
+
+Date: 2026-12-27. The same course and the same machine, with other builds running; the median of twenty after one that warms up. In 13 courses there are 780 activities that ask for something, and 1.15 million states of them.
+
+| Widget | Asks | Median | 95th percentile |
+| --- | --- | --- | --- |
+| People online | 930 people in the course within five minutes, of 20,000 | 28 ms | 33 ms |
+| People online | 19,200 at once, such as an examination of everybody | 158 to 187 ms | 290 to 530 ms |
+| Left to do | One course with 60 activities | 27 to 46 ms | 30 to 114 ms |
+| Left to do | 13 courses with 780 activities, all of them left | 114 to 130 ms | 127 to 214 ms |
+
+Only whoever may read the people of a course asks who is online, so the second row is what one teacher waits for, not what 20,000 people ask at once. What is left to do costs as much as the activities of the courses in progress of one person, and not as the people of those courses: the state of each activity is one read of its key.
+
 ## Who may do something, of 20,000 people
 
 Date: 2026-12-27. The list of an assignment, the reports and the progress of a course ask who of its people may hand in, or take part, which is one query of the permissions for all of them. It answers with the roles of each person, so nearly the same answer 20,000 times over. Now the people with the same roles that say something of the permission are put together first, and each set of roles is decided once.

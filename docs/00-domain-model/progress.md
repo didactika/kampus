@@ -39,6 +39,7 @@ Module `kampus-progress` (level 5, [architecture](../03-design/architecture.md#m
 | RN-123 | The tracked population is the same for every rule: active participants (RN-060) with `progress.tracked`. |
 | RN-124 | Progress survives the end of a participation (DEC-043). |
 | RN-125 | Notifications about progress are listeners configured per course; only criteria that can be met are offered. |
+| RN-338 | What a person has **left to do** in some courses are the activities that ask for something to be done, that they may open now and that they have not done. What is hidden from them, waits for a condition, is not open yet or takes nothing more is not in it. What is due first comes first, late or not, and then what has no date, in the order of the course. Of a course where their progress is not followed (RN-123) nothing is told. |
 
 ## Main flows
 
@@ -58,7 +59,7 @@ Module `kampus-progress` (level 5, [architecture](../03-design/architecture.md#m
 
 | Kind | Items |
 | --- | --- |
-| Service API | `state_of`, `states_for` (visibility-aware), `mark`, `set_exception`, `define_rules`, `define_criteria`, `course_progress`, `recalculate` |
+| Service API | `state_of`, `states_for` (visibility-aware), `mark`, `set_exception`, `define_rules`, `define_criteria`, `course_progress`, `unfinished`, `recalculate` |
 | Events | `progress.activity_changed`, `progress.course_completed`, `progress.course_revoked`, `progress.rules_changed`, `progress.exception_changed` |
 | API | [progress.openapi.yaml](../03-design/api/progress.openapi.yaml) |
 | Permissions | `progress.tracked`, `progress.view_own`, `progress.view_all`, `progress.mark_own`, `progress.exception`, `progress.manage` |

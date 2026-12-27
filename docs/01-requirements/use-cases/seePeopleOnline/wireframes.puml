@@ -1,0 +1,12 @@
+@startsalt
+{+
+  <b>People online
+  In the last 5 minutes
+  --
+  Ana Lopez
+  Luis Perez
+  Marta Example
+  --
+  And 9 more
+}
+@endsalt

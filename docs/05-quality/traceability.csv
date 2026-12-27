@@ -80,3 +80,5 @@ RF-052,UC-072,readForum,docs/02-analysis/use-cases/readForum,docs/03-design/use-
 RF-052,UC-073,startDiscussion,docs/02-analysis/use-cases/startDiscussion,docs/03-design/use-cases/startDiscussion,crates/activity/plugins/forum/src/service/write.rs,crates/activity/plugins/forum/tests
 RF-052,UC-074,answerDiscussion,docs/02-analysis/use-cases/answerDiscussion,docs/03-design/use-cases/answerDiscussion,crates/activity/plugins/forum/src/service/write.rs,crates/activity/plugins/forum/tests
 RF-052,UC-075,keepForumInOrder,docs/02-analysis/use-cases/keepForumInOrder,docs/03-design/use-cases/keepForumInOrder,crates/activity/plugins/forum/src/service/manage.rs,crates/activity/plugins/forum/tests
+RF-086,UC-104,seePeopleOnline,docs/02-analysis/use-cases/seePeopleOnline,docs/03-design/use-cases/seePeopleOnline,crates/activities/src/service/online.rs,crates/server/tests/integration/widgets.rs
+RF-087,UC-105,seeWhatIsLeft,docs/02-analysis/use-cases/seeWhatIsLeft,docs/03-design/use-cases/seeWhatIsLeft,crates/progress/src/service/unfinished.rs,crates/server/tests/integration/widgets.rs

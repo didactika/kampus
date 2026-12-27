@@ -47,6 +47,7 @@ pub const MODULE: Module = Module {
     steps: crate::db::STEPS,
     permissions: crate::permissions::PERMISSIONS,
     templates: crate::permissions::TEMPLATES,
+    preferences: crate::settings::PREFERENCES,
     settings: crate::settings::SETTINGS,
     terms: crate::settings::customise::TERMS,
     file_areas: crate::settings::files::FILE_AREAS,

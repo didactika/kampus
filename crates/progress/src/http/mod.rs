@@ -42,7 +42,7 @@ use axum::routing::{get, post, put};
 use axum::{Extension, Json, Router};
 use kampus_access::{Actor, PrincipalId};
 use kampus_activities::{Activities, ModuleId};
-use kampus_common::{Error, ErrorKind, PageRequest, Result};
+use kampus_common::{Error, ErrorKind, FieldError, PageRequest, Result};
 use kampus_identity::Identity;
 use kampus_identity::http::Caller;
 use kampus_module::http::{ApiResult, Body, id};
@@ -119,6 +119,12 @@ const COURSES: &[Operation] = &[
          where progress does not follow the caller is left out",
     )
     .returns::<Vec<crate::CourseAdvance>>(),
+    Operation::get(
+        "/unfinished",
+        "What the caller has left to do in some courses, what is due first: query `course`, once for each, up to a hundred, \
+         and `limit`, ten when it is not said and fifty at most",
+    )
+    .returns::<crate::Unfinished>(),
     Operation::get(
         "/courses/{id}/states/{account}",
         "Where a person stands in every course module of a course",
@@ -215,6 +221,7 @@ pub fn routes(context: &ServiceContext) -> Router {
     let personal = Router::new()
         .route("/course-modules/{id}/views", post(view))
         .route("/my-courses", get(my_advances))
+        .route("/unfinished", get(unfinished))
         .route_layer(axum::middleware::from_fn(kampus_access::http::person_only));
     Router::new()
         .route("/course-modules/{id}/rules", get(rules).put(define_rules))
@@ -639,6 +646,34 @@ async fn my_advances(
 ) -> ApiResult<Response> {
     let courses = kampus_courses::support::asked::asked_courses(&pairs)?;
     let found = shared.progress()?.my_advances(&caller.actor, &courses).await?;
+    Ok(Json(found).into_response())
+}
+
+/// How many activities are told at most of what somebody has left to do.
+const MOST_UNFINISHED: usize = 50;
+
+/// What the caller has left to do in some courses.
+async fn unfinished(
+    State(shared): State<Shared>,
+    Extension(caller): Extension<Caller>,
+    Query(pairs): Query<Vec<(String, String)>>,
+) -> ApiResult<Response> {
+    let courses = kampus_courses::support::asked::asked_courses(&pairs)?;
+    let limit = match pairs.iter().find(|(name, _)| name == "limit") {
+        Some((_, limit)) => limit
+            .parse()
+            .ok()
+            .filter(|limit| (1..=MOST_UNFINISHED).contains(limit))
+            .ok_or_else(|| {
+                let field = vec![FieldError::new("limit", "range")];
+                Error::validation("common.page_invalid", field).with_param("max", MOST_UNFINISHED.to_string())
+            })?,
+        None => 10,
+    };
+    let found = shared
+        .progress()?
+        .unfinished(&caller.actor, &courses, limit, &shared.context)
+        .await?;
     Ok(Json(found).into_response())
 }
 

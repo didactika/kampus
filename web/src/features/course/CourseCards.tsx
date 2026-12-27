@@ -65,7 +65,7 @@ import { gradeText } from "./grades/show";
  * A card with a heading and an icon. A heading set by a widget is written in place while its page is arranged; the
  * fallback is the title the card has otherwise.
  */
-function SideCard({ heading, fallback, editable = false, icon, children }: { readonly heading?: unknown; readonly fallback: string; readonly editable?: boolean; readonly icon: string; readonly children: ReactNode }) {
+export function SideCard({ heading, fallback, editable = false, icon, children }: { readonly heading?: unknown; readonly fallback: string; readonly editable?: boolean; readonly icon: string; readonly children: ReactNode }) {
   const id = useId();
   return (
     <Card component="section" aria-labelledby={id}>

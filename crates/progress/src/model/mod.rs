@@ -318,6 +318,31 @@ pub struct CourseAdvance {
     pub completed: bool,
 }
 
+/// An activity somebody has left to do.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
+pub struct UnfinishedActivity {
+    /// Its course.
+    pub course: CourseId,
+    /// The course module.
+    pub course_module: ModuleId,
+    /// Its type.
+    #[serde(rename = "type")]
+    pub type_code: String,
+    /// Its title.
+    pub title: String,
+    /// When it is due for them, when it has a date.
+    pub due_at: Option<Timestamp>,
+}
+
+/// What somebody has left to do in some courses.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, schemars::JsonSchema)]
+pub struct Unfinished {
+    /// How many activities they are.
+    pub total: u32,
+    /// The first of them, those due first.
+    pub activities: Vec<UnfinishedActivity>,
+}
+
 /// A course module a person marks done themselves, and whether they marked it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, schemars::JsonSchema)]
 pub struct OwnMark {

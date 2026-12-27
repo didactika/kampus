@@ -62,6 +62,7 @@ Module `kampus-activities` (level 4, [architecture](../03-design/architecture.md
 | RN-321 | The day of a visit is the one of the time zone of the campus (RN-325), whatever the zone of the person who came in or of the one who reads it. |
 | RN-322 | Whoever has `activities.visits.view` in a course sees when others were in it; in separate groups, without `courses.groups.access_all`, only those of their own groups. Visits are counted since the version that brought them: of whoever has none, the campus says that nothing is recorded since that day, and never that they did not come in. |
 | RN-323 | Each campus keeps visits as long as it says (`activities.visit_retention_days`, a year from the start; with 0 they are not removed for their age), and a daily job removes the older ones. The last time a person was in a course stays while they take part in it; once they do not, it goes too when it is older than that. Deleting an account deletes all its visits. |
+| RN-337 | Whoever sees the people of a course (`enrol.enrolment.read`) sees who is in it **now**: those who take part in it and opened something of it within the last five minutes, by name, without themselves and, in separate groups, without those of other groups. A person may choose not to be told of (`activities.shown_online`, on from the start): they are then neither in the list nor in how many there are. |
 
 ## Main flows
 
@@ -87,6 +88,7 @@ Module `kampus-activities` (level 4, [architecture](../03-design/architecture.md
 | Which activity types are enabled | Campus, category |
 | Bin retention | Campus |
 | How long visits are kept | Platform, campus |
+| Whether the person is told among those who are online | Person |
 | Names of activity types | Terminology layer |
 
 ## Contracts
@@ -94,7 +96,7 @@ Module `kampus-activities` (level 4, [architecture](../03-design/architecture.md
 | Kind | Items |
 | --- | --- |
 | Activity contract (plugins) | `ActivityTypeDeclaration` of `kampus-module` (DEC-094), and its WIT form for installable plugins (DEC-003): work at each moment of the life of a course module, features, settings, grade items, what it tells in the list of the course, UI module |
-| Service API | `add`, `update`, `move`, `copy`, `delete`, `restore`, `reset_module`, `opened`, `readable_by`, `overview`, `export_module`, `export_people`, `import_module`, `import_people`, `available_to`, `conditions`, `set_conditions`, `effective_values`, `set_exception`, `remove_exception`, `visit_course`, `visited`, `last_visits`, `visits_since`, `purge_visits` |
+| Service API | `add`, `update`, `move`, `copy`, `delete`, `restore`, `reset_module`, `opened`, `readable_by`, `overview`, `export_module`, `export_people`, `import_module`, `import_people`, `available_to`, `conditions`, `set_conditions`, `effective_values`, `set_exception`, `remove_exception`, `visit_course`, `visited`, `last_visits`, `visits_since`, `purge_visits`, `online`, `openable_among` |
 | Events | `activities.module_created`, `activities.module_updated`, `activities.module_moved`, `activities.module_reset`, `activities.module_deleted`, `activities.module_restored`, `activities.module_purged`, `activities.conditions_changed`, `activities.exception_changed` |
 | API | [activities.openapi.yaml](../03-design/api/activities.openapi.yaml) |
 | Permissions | `activities.module.add`, `activities.module.update`, `activities.module.delete`, `activities.module.view_hidden`, `activities.conditions.manage`, `activities.conditions.ignore`, `activities.exception.manage`, `activities.visits.view` |

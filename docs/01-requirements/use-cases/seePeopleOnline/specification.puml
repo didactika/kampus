@@ -1,0 +1,26 @@
+@startuml
+!theme plain
+skinparam linetype polyline
+hide empty description
+
+state "See who is in the course now" as uc {
+  state "Tells how many people were in it within the last five minutes and the first of them by na…" as S1
+  state "Keeps nothing of who looked" as S2
+  [*] --> S1 : Opens the course
+  S1 --> S2 : Reads who is there
+  S2 --> [*]
+  state "Shows the page without the widget" as A1
+  S1 --> A1 : The person may not see the people of the course
+  A1 --> [*]
+  state "Tells only of the people of their groups" as A2
+  S1 --> A2 : The course works in separate groups and the person sees only theirs
+  A2 --> S2
+  state "Leaves them out, of the list and of how many there are" as A3
+  S1 --> A3 : Somebody chose not to be shown
+  A3 --> S2
+  state "Says so" as A4
+  S1 --> A4 : Nobody else is there
+  A4 --> [*]
+}
+
+@enduml

@@ -1,0 +1,18 @@
+@startuml
+!theme plain
+hide empty members
+skinparam linetype polyline
+top to bottom direction
+
+class "Student" as user <<actor>>
+class "Home, page of the course" as C0 <<boundary>>
+class "Progress service" as C1 <<control>>
+class "Activities service" as C2 <<control>>
+class "Activity progress" as C3 <<entity>>
+
+user --> C0 : 1: acts
+C0 --> C1 : 2: asks what is left
+C1 --> C3 : 3: reads what is not done
+C1 --> C2 : 4: asks what may be opened
+
+@enduml

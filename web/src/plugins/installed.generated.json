@@ -7,7 +7,9 @@
     "widget_course_summary",
     "widget_my_courses",
     "widget_notifications",
+    "widget_online",
     "widget_text",
+    "widget_unfinished",
     "widget_upcoming",
     "widget_welcome"
   ],

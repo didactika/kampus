@@ -27,6 +27,7 @@ rectangle "Kampus" {
     usecase "Copy or move an activity" as UC_copyActivity
     usecase "Delete and restore an activity" as UC_deleteActivity
     usecase "Start an activity again" as UC_resetActivity
+    usecase "See who is in the course now" as UC_seePeopleOnline
   }
   package "records" {
     usecase "Configure the academic records of a course" as UC_configureRecords
@@ -104,5 +105,6 @@ A_Teacher --> UC_readReport
 A_Teacher --> UC_exportReport
 A_Teacher --> UC_writeToReport
 A_Teacher --> UC_scheduleReport
+A_Teacher --> UC_seePeopleOnline
 
 @enduml

@@ -212,7 +212,14 @@ impl Site {
     }
 
     /// Sets the value of a permission for a role of the campus in a scope.
-    async fn set_override(&self, admin: &str, scope: &str, role: &str, permission: &str, value: &str) {
+    pub(crate) async fn set_override(
+        &self,
+        admin: &str,
+        scope: &str,
+        role: &str,
+        permission: &str,
+        value: &str,
+    ) {
         let set = self
             .call(
                 Method::PUT,

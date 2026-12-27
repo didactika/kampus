@@ -27,6 +27,9 @@ rectangle "Kampus" {
   package "assignment" {
     usecase "Hand in an assignment" as UC_handInAssignment
   }
+  package "progress" {
+    usecase "See what is left to do" as UC_seeWhatIsLeft
+  }
 }
 
 A_Student --> UC_viewGrades
@@ -38,5 +41,6 @@ A_Student --> UC_readForum
 A_Student --> UC_startDiscussion
 A_Student --> UC_answerDiscussion
 A_Student --> UC_handInAssignment
+A_Student --> UC_seeWhatIsLeft
 
 @enduml

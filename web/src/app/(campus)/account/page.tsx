@@ -85,8 +85,13 @@ async function panelOf(tab: AccountTab, account: Me, profile: Profile) {
       return <AccessPanel account={account} links={links} providers={options.providers} tokens={tokens} permissions={permissions} />;
     }
     case "privacy": {
-      const [requests, policies] = await Promise.all([optional<PrivacyRequest[]>("/privacy/requests", []), optional<Policy[]>("/privacy/policies", [])]);
-      return <PrivacyPanel me={account.id} requests={requests} policies={policies} />;
+      const [requests, policies, preferences] = await Promise.all([
+        optional<PrivacyRequest[]>("/privacy/requests", []),
+        optional<Policy[]>("/privacy/policies", []),
+        optional<Readonly<Record<string, unknown>>>("/users/me/preferences", {}),
+      ]);
+      const online = preferences["activities.shown_online"];
+      return <PrivacyPanel me={account.id} requests={requests} policies={policies} online={typeof online === "boolean" ? online : undefined} />;
     }
     default: {
       const quota = await optional<Quota | null>(`/files/people/${account.id}/quota`, null);

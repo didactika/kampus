@@ -35,8 +35,9 @@
 /** The courses of a person as the server of the client reads them, for a page or for a widget. */
 
 import type { Schema } from "@kampus/sdk";
+import { cache } from "react";
 
-import { serverApi } from "../../api/server";
+import { optional, serverApi } from "../../api/server";
 import { TABLE_SIZE } from "../lists/pages";
 import type { Served } from "../lists/usePagedRead";
 import { myCoursesAddress, readMyCourses, readMyGrades, USUALLY, type MyAsked, type MyCoursesCounts, type OwnCourses, type OwnGrades } from "./my-courses";
@@ -57,6 +58,15 @@ export async function servedGrades(campus: string, q: string, language: string):
 export async function myCoursesCounts(campus: string, language: string): Promise<MyCoursesCounts> {
   return (await serverApi<Schema<"MyCourses">>(myCoursesAddress(campus, USUALLY, language)(1))).counts;
 }
+
+/** The most courses in progress that are asked about at once. */
+const IN_PROGRESS = 100;
+
+/** The courses the person has in progress, by name, read once for a page; none for who takes part in no course. */
+export const coursesInProgress = cache(async (campus: string, language: string): Promise<{ readonly id: string; readonly title: string }[]> => {
+  const page = await optional<Schema<"MyCourses"> | null>(myCoursesAddress(campus, { ...USUALLY, view: "in_progress" }, language)(IN_PROGRESS), null);
+  return (page?.items ?? []).map(({ course }) => ({ id: course.id, title: course.full_name }));
+});
 
 /** The first courses of the person in a view, with how far they have gone in each. */
 export async function myCourses(campus: string, asked: Partial<MyAsked>, language: string, limit?: number): Promise<OwnCourses> {

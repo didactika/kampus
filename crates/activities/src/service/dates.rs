@@ -34,14 +34,14 @@
 
 //! The dates of course modules as they apply to a person, across many courses at once: what a calendar shows.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use kampus_access::{Actor, PrincipalId};
 use kampus_common::{Result, Timestamp};
-use kampus_courses::{CourseId, SectionId};
+use kampus_courses::{CourseId, Section, SectionId};
 use kampus_module::ServiceContext;
 
-use crate::{Activities, Module, Values};
+use crate::{Activities, Module, ModuleId, Values};
 
 /// A course module with a date in a window, as it applies to a person.
 #[derive(Debug, Clone)]
@@ -55,6 +55,55 @@ pub struct Dated {
 }
 
 impl Activities {
+    /// Some course modules of some courses, among those the person sees and may open, each with what applies to them, in
+    /// the order of the courses and of their content. The number of queries does not grow with how many there are.
+    ///
+    /// # Errors
+    ///
+    /// `unavailable` when the database fails.
+    pub async fn openable_among(
+        &self,
+        person: PrincipalId,
+        actor: &Actor,
+        courses: &[CourseId],
+        wanted: &HashSet<ModuleId>,
+        services: &ServiceContext,
+    ) -> Result<Vec<Dated>> {
+        let sections = self.courses.sections_among(actor, courses).await?;
+        let modules: Vec<Module> = self
+            .modules_among(actor, &sections, false)
+            .await?
+            .into_iter()
+            .filter(|module| wanted.contains(&module.id))
+            .collect();
+        let values = self.effective_values_among(&modules, person).await?;
+        self.openable(actor, (&sections, modules), &values, services)
+            .await
+    }
+
+    /// Those of some course modules the actor may open, each with its course and its values.
+    async fn openable(
+        &self,
+        actor: &Actor,
+        (sections, modules): (&[Section], Vec<Module>),
+        values: &HashMap<ModuleId, Values>,
+        services: &ServiceContext,
+    ) -> Result<Vec<Dated>> {
+        let course_of: HashMap<SectionId, CourseId> = sections.iter().map(|s| (s.id, s.course)).collect();
+        let availability = self.availability_among(actor, &modules, services).await?;
+        Ok(modules
+            .into_iter()
+            .filter(|m| availability.get(&m.id).is_some_and(|a| a.available))
+            .filter_map(|module| {
+                Some(Dated {
+                    course: *course_of.get(&module.section)?,
+                    values: *values.get(&module.id)?,
+                    module,
+                })
+            })
+            .collect())
+    }
+
     /// The course modules of some courses that open, are due, close or stop accepting late work for a person inside a
     /// window, among those the person sees and may open. The dates of one whose access conditions the person does not
     /// meet are not told, as its settings are not. The number of queries does not grow with how many courses there are.
@@ -71,7 +120,6 @@ impl Activities {
         services: &ServiceContext,
     ) -> Result<Vec<Dated>> {
         let sections = self.courses.sections_among(actor, courses).await?;
-        let course_of: HashMap<SectionId, CourseId> = sections.iter().map(|s| (s.id, s.course)).collect();
         let modules = self.modules_among(actor, &sections, true).await?;
         let values = self.effective_values_among(&modules, person).await?;
         let inside = |at: Option<Timestamp>| at.is_some_and(|at| at >= from && at < to);
@@ -83,17 +131,7 @@ impl Activities {
                 })
             })
             .collect();
-        let availability = self.availability_among(actor, &modules, services).await?;
-        Ok(modules
-            .into_iter()
-            .filter(|m| availability.get(&m.id).is_some_and(|a| a.available))
-            .filter_map(|module| {
-                Some(Dated {
-                    course: *course_of.get(&module.section)?,
-                    values: *values.get(&module.id)?,
-                    module,
-                })
-            })
-            .collect())
+        self.openable(actor, (&sections, modules), &values, services)
+            .await
     }
 }

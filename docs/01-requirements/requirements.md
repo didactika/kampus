@@ -102,6 +102,8 @@ Priorities: **Must** (tier 1, core), **Should** (tier 2, standard activities and
 | RF-083 | A report is taken to a file with what its reader may see | Should | baseline | | UC-101 |
 | RF-084 | Whoever reads a report of people writes to them, each apart | Should | baseline | | UC-102 |
 | RF-085 | A report is sent by email each week or month to those who may read it, each with their own rights | Should | baseline | | UC-103 |
+| RF-086 | Whoever sees the people of a course sees who is in it now, but for those who chose not to be shown | Could | baseline | | UC-104 |
+| RF-087 | A person sees what they have left to do in their courses, what is due first | Should | baseline | | UC-105 |
 
 ### Administration
 
