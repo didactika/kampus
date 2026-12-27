@@ -1,0 +1,28 @@
+@startuml
+!theme plain
+skinparam linetype polyline
+hide empty description
+
+state "Read a forum" as uc {
+  state "Shows the discussions they read, those that go first and then by their last message, each " as S1
+  state "Shows its first message and its answers from the first one that was not read, each followe" as S2
+  state "Brings the messages before or after, and notes what was shown" as S3
+  [*] --> S1 : Opens the forum
+  S1 --> S2 : Opens a discussion
+  S2 --> S3 : Goes on reading
+  S3 --> [*]
+  state "Shows the latest messages that have them, among those they read" as A1
+  S1 --> A1 : The person searches for some words
+  A1 --> S2
+  state "Notes that everything was read" as A2
+  S1 --> A2 : The person has nothing to do with what is there
+  A2 --> [*]
+  state "Shows the question, and says how many answers there are and that they are read after givin" as A3
+  S2 --> A3 : It is a question and they have not answered it
+  A3 --> [*]
+  state "Shows it at once, that of their group where groups count" as A4
+  S1 --> A4 : The forum is one discussion
+  A4 --> S3
+}
+
+@enduml
