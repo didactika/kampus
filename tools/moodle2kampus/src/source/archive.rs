@@ -69,7 +69,10 @@ pub(super) fn read_from(package: impl Read + Seek, name: &str, limits: Limits) -
             continue;
         }
         let Some(path) = safe_path(&written) else {
-            return Err(Failure::at(name, format!("the path {written:?} leaves the plugin")));
+            return Err(Failure::at(
+                name,
+                format!("the path {written:?} leaves the plugin"),
+            ));
         };
         if entry.is_symlink() {
             gathered.skipped.push(format!("{path}: it is a link"));

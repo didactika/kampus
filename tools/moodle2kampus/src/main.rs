@@ -253,7 +253,10 @@ fn sent() -> Result<Vec<u8>> {
         .read_to_end(&mut zip)
         .map_err(|e| Failure::at("the standard input", e))?;
     if zip.len() as u64 > most {
-        return Err(Failure::at("the standard input", format!("it holds more than {most} bytes")));
+        return Err(Failure::at(
+            "the standard input",
+            format!("it holds more than {most} bytes"),
+        ));
     }
     Ok(zip)
 }
