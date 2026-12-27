@@ -34,15 +34,17 @@
 
 //! The installation the tests of records run in: a campus with a course, a teacher and two learners.
 
-use std::sync::Arc;
+use std::collections::{BTreeMap, BTreeSet};
+use std::sync::{Arc, Mutex};
 
-use kampus_access::{Access, Actor, RoleId, ScopeId, ScopeKind, Value};
+use async_trait::async_trait;
+use kampus_access::{Access, Actor, PrincipalId, RoleId, ScopeId, ScopeKind, Value};
 use kampus_activities::{Activities, Module, ModuleFields};
-use kampus_common::{AdapterSettings, SystemClock};
+use kampus_common::{AdapterSettings, Result, SystemClock, Timestamp};
 use kampus_courses::permissions::GROUPS_ACCESS_ALL;
 use kampus_courses::{
-    CampusMembers, CategoryFields, Course, CourseFields, CourseState, Courses, GroupFields, GroupVisibility,
-    Place, Visibility,
+    CategoryFields, Course, CourseFields, CourseId, CourseState, Courses, GroupFields, GroupVisibility,
+    Participants, Place, Visibility,
 };
 use kampus_db::{Database, Prefix, Upgrader};
 use kampus_files::Files;
@@ -73,6 +75,37 @@ pub(crate) static READING: kampus_module::Module = kampus_module::Module {
 /// The modules whose types declare rules of progress in these tests.
 static RULE_MODULES: &[&kampus_module::Module] = &[&READING];
 
+/// The people of the course, as the tests set them; everyone may be in it.
+#[derive(Debug, Default)]
+pub(crate) struct Roster(Mutex<BTreeSet<PrincipalId>>);
+
+#[async_trait]
+impl Participants for Roster {
+    async fn takes_part(&self, _course: CourseId, _account: PrincipalId) -> Result<bool> {
+        Ok(true)
+    }
+
+    async fn any(&self, _course: CourseId) -> Result<bool> {
+        Ok(false)
+    }
+
+    async fn accounts(&self, _course: CourseId) -> Result<Vec<PrincipalId>> {
+        Ok(self.0.lock().unwrap().iter().copied().collect())
+    }
+
+    async fn since_among(
+        &self,
+        _course: CourseId,
+        accounts: &[PrincipalId],
+    ) -> Result<BTreeMap<PrincipalId, Option<Timestamp>>> {
+        Ok(accounts.iter().map(|account| (*account, None)).collect())
+    }
+
+    async fn together(&self, _one: PrincipalId, _other: PrincipalId) -> Result<bool> {
+        Ok(true)
+    }
+}
+
 /// A campus with a course, its administrator and two learners.
 pub(crate) struct World {
     /// The service.
@@ -99,6 +132,8 @@ pub(crate) struct World {
     pub(crate) max: Actor,
     /// Somebody of the campus who is not in the course.
     pub(crate) tom: Actor,
+    /// The people of the course, nobody unless a test says so.
+    roster: Arc<Roster>,
     /// Keeps the store.
     _store: tempfile::TempDir,
 }
@@ -174,7 +209,8 @@ async fn build() -> World {
     )
     .with_modules(MODULES);
     files.sync_declarations(&modules).await.unwrap();
-    let courses = Courses::new(db.clone(), access.clone(), clock.clone(), Arc::new(CampusMembers));
+    let roster = Arc::new(Roster::default());
+    let courses = Courses::new(db.clone(), access.clone(), clock.clone(), roster.clone());
     let activities =
         Activities::new(db.clone(), access.clone(), courses.clone(), files).with_modules(MODULES);
     activities.sync_declarations(&modules).await.unwrap();
@@ -291,6 +327,7 @@ async fn build() -> World {
         lea,
         max,
         tom,
+        roster,
         _store: store,
     }
 }
@@ -308,6 +345,7 @@ impl World {
     /// Makes Max teach the course, in a group with Lea, seeing no other group when groups work apart, and Tom learn in it.
     pub(crate) async fn max_teaches_a_group(&self) -> RoleId {
         let teacher = self.role("teacher").await;
+        *self.roster.0.lock().unwrap() = [&self.lea, &self.max, &self.tom].map(who).into();
         self.access
             .grant_for_module(
                 "enrol",
