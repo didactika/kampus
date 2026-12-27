@@ -111,10 +111,8 @@ fn export(run: JobRun<'_>) -> JobFuture<'_> {
 /// Removes the files of the exports that expired.
 fn expire(run: JobRun<'_>) -> JobFuture<'_> {
     Box::pin(async move {
-        run.services
-            .service::<Records>()?
-            .expire_exports(run.services)
-            .await?;
+        let records = run.services.service::<Records>()?;
+        while records.expire_exports(run.services).await? > 0 {}
         Ok(())
     })
 }

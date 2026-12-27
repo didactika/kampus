@@ -109,7 +109,7 @@ async fn recipients(site: &Site, session: &str, words: &str) -> Value {
 
 /// Copies a learner of a course as many times as asked: people with accounts, no names and enrolments of their own,
 /// whose ids come before those of everyone else.
-async fn crowd(site: &Site, account: &str, many: u32) {
+pub(crate) async fn crowd(site: &Site, account: &str, many: u32) {
     let schema = |module: &str| site.db.prefix().schema(module);
     let copies = |table: String, key: &str, ids: &str, wanted: &str| {
         format!(

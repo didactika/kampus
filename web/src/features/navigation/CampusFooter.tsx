@@ -112,7 +112,7 @@ function Column({ title, links }: { readonly title: string; readonly links: read
 export function CampusFooter({ items, administers = false, help = null, name, mark = "/kampus-icon.svg" }: CampusFooterProps) {
   const { t, language, languageName } = useI18n();
   const bottom: ReactNode[] = [
-    t("footer.copyright", { year: new Date().getFullYear() }),
+    t("footer.copyright", { year: String(new Date().getFullYear()) }),
     t("footer.version", { version: version }),
     <Box component="span" key="language" sx={{ display: "inline-flex", alignItems: "center", gap: 0.5 }}>
       <Icon name="translate" size="small" />

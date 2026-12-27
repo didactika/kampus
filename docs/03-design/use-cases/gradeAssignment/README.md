@@ -19,9 +19,9 @@ Analysis: [README](../../../02-analysis/use-cases/gradeAssignment/README.md)
 
 | Design element | Kind | Code target |
 | --- | --- | --- |
-| Assignment service | service | `crates/activity/plugins/assignment/src/service/review.rs`, `crates/activity/plugins/assignment/src/service/grade.rs` |
-| `GET /api/v1/activity_assignment/assignments/{id}/submissions` and `/{work}`, its `/around`, `PUT /grade` and `POST /return` | API endpoints | `crates/activity/plugins/assignment/src/http/mod.rs` |
-| List of the submissions and page where one is graded | component | `crates/activity/plugins/assignment/web/src/SubmissionsPage.tsx`, `crates/activity/plugins/assignment/web/src/Submissions.tsx`, `crates/activity/plugins/assignment/web/src/Review.tsx`, `crates/activity/plugins/assignment/web/src/GradeForm.tsx` |
+| Assignment service | service | `crates/activity/plugins/assignment/src/service/review.rs`, `crates/activity/plugins/assignment/src/service/grade.rs`, `crates/activity/plugins/assignment/src/service/sheet.rs`, `crates/activity/plugins/assignment/src/service/archive.rs` |
+| `GET /api/v1/activity_assignment/assignments/{id}/submissions` and `/{work}`, its `/around`, `PUT /grade` and `POST /return`; for several at once, `POST /grades`, `GET` and `POST /sheet` and `GET /archive` | API endpoints | `crates/activity/plugins/assignment/src/http/mod.rs` |
+| List of the submissions and page where one is graded | component | `crates/activity/plugins/assignment/web/src/SubmissionsPage.tsx`, `crates/activity/plugins/assignment/web/src/Submissions.tsx`, `crates/activity/plugins/assignment/web/src/Review.tsx`, `crates/activity/plugins/assignment/web/src/GradeForm.tsx`, `crates/activity/plugins/assignment/web/src/useQuickGrades.tsx`, `crates/activity/plugins/assignment/web/src/SheetDialog.tsx` |
 
 ## Sequence
 

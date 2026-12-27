@@ -55,7 +55,7 @@ pub use model::{
     SystemGroup,
 };
 pub use module::MODULE;
-pub use service::listing::{Beside, Line, NamedLine, NamedPage};
+pub use service::listing::{Beside, Line, NamedLine, NamedPage, Placed};
 pub use service::person::NamedAccount;
 pub use service::role::RoleMember;
 

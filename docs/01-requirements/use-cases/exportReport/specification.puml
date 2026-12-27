@@ -1,0 +1,28 @@
+@startuml
+!theme plain
+skinparam linetype polyline
+hide empty description
+
+state "Take a report to a file" as uc {
+  state "Notes the request with the same choices and answers at once" as S1
+  state "Writes the file with what the person may read at that moment, in their language and the t…" as S2
+  state "Gives it to them alone" as S3
+  [*] --> S1 : Presses Export in a report, narrowed or not
+  S1 --> S2 : Goes on with something else
+  S2 --> S3 : Opens the file
+  S3 --> [*]
+  state "Asks them to wait for one" as A1
+  S1 --> A1 : Five files of the person are still being written
+  A1 --> [*]
+  state "Writes nothing and says why in the list of their files" as A2
+  S2 --> A2 : The person lost the permission meanwhile
+  A2 --> [*]
+  state "Says so, so that they narrow it" as A3
+  S2 --> A3 : The report has more rows than a file may have
+  A3 --> [*]
+  state "The file is gone; they may ask for another" as A4
+  S3 --> A4 : A week went by
+  A4 --> [*]
+}
+
+@enduml

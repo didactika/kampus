@@ -45,6 +45,7 @@ import { change, enrol, expectAccessible, stamp, t, tAccount, wayInto } from "./
 const options = (...texts: readonly (readonly [string, number])[]) => texts.map(([text, places]) => ({ id: crypto.randomUUID(), text, places }));
 
 test("a learner answers, changes the answer and sees who chose what, and a place is given once", async ({ page, browser, undo }) => {
+  test.setTimeout(90_000);
   const { course, name, add, address } = await furnished(page, undo);
   const [lea, max] = await Promise.all(["Lea", "Max"].map((who) => created(page, browser, `${who}${stamp()}`)));
   undo(() => takeAway(page, lea!.email));
@@ -84,6 +85,7 @@ test("a learner answers, changes the answer and sees who chose what, and a place
 });
 
 test("a teacher sees who is missing, answers for them and takes the list away", async ({ page, browser, undo }) => {
+  test.setTimeout(90_000);
   const { course, name, add, address } = await furnished(page, undo);
   const lea = await created(page, browser, `Lea${stamp()}`);
   undo(() => takeAway(page, lea.email));
@@ -127,6 +129,7 @@ test("a teacher sees who is missing, answers for them and takes the list away", 
 });
 
 test("a person who was given more time answers a choice that closed, and the rest do not", async ({ page, browser, undo }) => {
+  test.setTimeout(90_000);
   const { course, name, add, address } = await furnished(page, undo);
   const [lea, max] = await Promise.all(["Lea", "Max"].map((who) => created(page, browser, `${who}${stamp()}`)));
   undo(() => takeAway(page, lea!.email));

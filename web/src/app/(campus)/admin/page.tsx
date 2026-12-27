@@ -41,6 +41,7 @@ import type { ScopeSetting } from "../../../api/types";
 import { AdminOverview } from "../../../features/admin/AdminOverview";
 import { everyPlugin } from "../../../features/admin/plugins/read";
 import { needsReview } from "../../../features/admin/plugins/words";
+import { offeredReports } from "../../../features/reports/report-data";
 import { abilitiesIn } from "../../../features/session/abilities";
 import { signedInAccount } from "../../../features/session/current-account";
 import { requestI18n } from "../../../i18n/server";
@@ -60,7 +61,7 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function AdminPage({ searchParams }: AdminProps) {
   const { tab } = await searchParams;
   const campus = (await signedInAccount()).campus;
-  const [settings, can] = await Promise.all([optional<ScopeSetting[]>(`/settings/scopes/${campus}`, []), abilitiesIn(campus)]);
+  const [settings, can, { reports }] = await Promise.all([optional<ScopeSetting[]>(`/settings/scopes/${campus}`, []), abilitiesIn(campus), offeredReports(campus)]);
   // What failed is told on the first page, or nobody would know until somebody missed it.
   const any = async (permission: string, address: string) => can.has(permission) && (await optional<{ readonly items: readonly unknown[] }>(address, { items: [] })).items.length > 0;
   const [plugins, reactions, tasks] = await Promise.all([
@@ -68,5 +69,5 @@ export default async function AdminPage({ searchParams }: AdminProps) {
     any("events.delivery.manage", "/events/deliveries?limit=1"),
     any("tasks.job.manage", "/tasks/jobs?state=failed&limit=1"),
   ]);
-  return <AdminOverview tab={typeof tab === "string" ? tab : null} settings={settings} can={[...can]} failed={{ reactions, tasks }} plugins={plugins} />;
+  return <AdminOverview tab={typeof tab === "string" ? tab : null} settings={settings} can={[...can]} reports={reports} failed={{ reactions, tasks }} plugins={plugins} />;
 }

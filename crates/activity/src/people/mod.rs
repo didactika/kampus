@@ -43,7 +43,7 @@ use kampus_activities::{Activities, Opened};
 use kampus_common::{Cursor, PageRequest, Result};
 use kampus_courses::{Courses, GroupId};
 use kampus_module::ServiceContext;
-use kampus_users::{Beside, Line, Users};
+use kampus_users::{Beside, Line, Placed, Users};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
@@ -65,6 +65,16 @@ pub struct Asked {
     pub group: Option<GroupId>,
     /// Those who took part, or those who are expected to and did not; both without it.
     pub took_part: Option<bool>,
+}
+
+/// The people of a list that a type sorts in its own way, which only it knows how.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct Sorted<'l> {
+    /// Those to list, instead of the ones who took part or did not.
+    pub among: Option<&'l [Uuid]>,
+    /// The places of those who do not go by their name, such as the moment each handed something in: who has none comes after
+    /// all of them.
+    pub places: &'l [Placed],
 }
 
 /// A person of an activity.
@@ -95,12 +105,19 @@ pub struct Participants {
     pub took_part: i64,
 }
 
+/// Who is expected to take part in an activity, whoever asks, found once for a list that needs it more than once.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Expected {
+    /// Those expected to take part.
+    pub people: BTreeSet<PrincipalId>,
+    /// Everybody who takes part in the course now, expected or not.
+    there: BTreeSet<PrincipalId>,
+}
+
 /// Those asked for of an activity.
 struct Found {
     /// The people asked for.
     lines: Vec<Line>,
-    /// Who takes part in the course now.
-    there: BTreeSet<PrincipalId>,
     /// Who is expected to take part in the activity.
     expected: BTreeSet<Uuid>,
     /// Who did.
@@ -128,13 +145,18 @@ impl Roster {
         page: &PageRequest,
         services: &ServiceContext,
     ) -> Result<Participants> {
-        self.page_among(actor, (opened, took_part), (asked, None), page, services)
-            .await
+        self.page_among(
+            actor,
+            (opened, took_part),
+            (asked, Sorted::default()),
+            page,
+            services,
+        )
+        .await
     }
 
-    /// As [`Roster::page`], and with some people given those of them instead of the ones who took part or did not: a type
-    /// that sorts people in its own way, such as those whose work waits for a grade, knows who they are. How many are
-    /// expected and did is still told of all.
+    /// As [`Roster::page`], of the people and in the places a type gives: one that sorts people in its own way, such as those
+    /// whose work waits for a grade, knows who they are. How many are expected and did is still told of all.
     ///
     /// # Errors
     ///
@@ -143,21 +165,42 @@ impl Roster {
         &self,
         actor: &Actor,
         (opened, took_part): (&Opened, &[Uuid]),
-        (asked, among): (&Asked, Option<&[Uuid]>),
+        (asked, sorted): (&Asked, Sorted<'_>),
         page: &PageRequest,
         services: &ServiceContext,
     ) -> Result<Participants> {
-        let Found {
-            lines,
-            there,
-            expected,
-            did,
-        } = self
-            .found(actor, (opened, took_part), (asked, among), services)
+        let expected = self.expected(opened, services).await?;
+        self.page_of(
+            &expected,
+            actor,
+            (opened, took_part),
+            (asked, sorted),
+            page,
+            services,
+        )
+        .await
+    }
+
+    /// As [`Roster::page_among`], for whoever found who is expected before.
+    ///
+    /// # Errors
+    ///
+    /// Those of [`Roster::page`].
+    pub async fn page_of(
+        &self,
+        all: &Expected,
+        actor: &Actor,
+        (opened, took_part): (&Opened, &[Uuid]),
+        (asked, sorted): (&Asked, Sorted<'_>),
+        page: &PageRequest,
+        services: &ServiceContext,
+    ) -> Result<Participants> {
+        let Found { lines, expected, did } = self
+            .found(all, actor, (opened, took_part), (asked, sorted.among), services)
             .await?;
         let named = services
             .service::<Users>()?
-            .page_by_name(&lines, asked.search.as_deref(), page)
+            .page_by_place(&lines, sorted.places, asked.search.as_deref(), page)
             .await?;
         Ok(Participants {
             people: named
@@ -168,7 +211,7 @@ impl Roster {
                     Participant {
                         account,
                         name: line.name,
-                        active: there.contains(&account),
+                        active: all.there.contains(&account),
                         took_part: did.contains(&line.key),
                     }
                 })
@@ -190,22 +233,25 @@ impl Roster {
         &self,
         actor: &Actor,
         (opened, took_part): (&Opened, &[Uuid]),
-        (asked, among): (&Asked, Option<&[Uuid]>),
+        (asked, sorted): (&Asked, Sorted<'_>),
         who: PrincipalId,
         services: &ServiceContext,
     ) -> Result<Beside> {
+        let all = self.expected(opened, services).await?;
         let found = self
-            .found(actor, (opened, took_part), (asked, among), services)
+            .found(&all, actor, (opened, took_part), (asked, sorted.among), services)
             .await?;
+        let who = (who.as_uuid(), who);
         services
             .service::<Users>()?
-            .beside_by_name(&found.lines, asked.search.as_deref(), (who.as_uuid(), who))
+            .beside_by_place(&found.lines, sorted.places, asked.search.as_deref(), who)
             .await
     }
 
     /// Those asked for, before their names are read, and who is expected and did among those the actor may look at.
     async fn found(
         &self,
+        all: &Expected,
         actor: &Actor,
         (opened, took_part): (&Opened, &[Uuid]),
         (asked, among): (&Asked, Option<&[Uuid]>),
@@ -217,12 +263,10 @@ impl Roster {
             .await?
             .map(|people| people.into_iter().collect::<BTreeSet<Uuid>>());
         let is_seen = |person: &Uuid| seen.as_ref().is_none_or(|seen| seen.contains(person));
-        let there = self.there(opened, services).await?;
-        let expected: BTreeSet<Uuid> = self
-            .expected_among(&there, opened, services)
-            .await?
-            .into_iter()
-            .map(|person| person.as_uuid())
+        let expected: BTreeSet<Uuid> = all
+            .people
+            .iter()
+            .map(PrincipalId::as_uuid)
             .filter(is_seen)
             .collect();
         let did: BTreeSet<Uuid> = took_part.iter().copied().filter(is_seen).collect();
@@ -236,12 +280,7 @@ impl Roster {
             .into_iter()
             .map(|person| (person, PrincipalId::from_uuid(person)))
             .collect();
-        Ok(Found {
-            lines,
-            there: there.into_iter().collect(),
-            expected,
-            did,
-        })
+        Ok(Found { lines, expected, did })
     }
 
     /// Everybody who is expected to take part in an activity and did not, whoever asks: for a job that reminds them.
@@ -256,32 +295,31 @@ impl Roster {
         services: &ServiceContext,
     ) -> Result<Vec<PrincipalId>> {
         let did: BTreeSet<&Uuid> = took_part.iter().collect();
-        let there = self.there(opened, services).await?;
-        let expected = self.expected_among(&there, opened, services).await?;
+        let expected = self.expected(opened, services).await?;
         Ok(expected
+            .people
             .into_iter()
             .filter(|person| !did.contains(&person.as_uuid()))
             .collect())
     }
 
-    /// Who takes part in the course now.
-    async fn there(&self, opened: &Opened, services: &ServiceContext) -> Result<Vec<PrincipalId>> {
-        services
+    /// Who is expected to take part in an activity, whoever asks.
+    ///
+    /// # Errors
+    ///
+    /// `unavailable` when the database fails.
+    pub async fn expected(&self, opened: &Opened, services: &ServiceContext) -> Result<Expected> {
+        let there = services
             .service::<Courses>()?
             .participants_of(opened.course)
-            .await
-    }
-
-    /// Those, among some people, who are expected to take part.
-    async fn expected_among(
-        &self,
-        people: &[PrincipalId],
-        opened: &Opened,
-        services: &ServiceContext,
-    ) -> Result<BTreeSet<PrincipalId>> {
-        services
+            .await?;
+        let people = services
             .service::<Access>()?
-            .holding_among(people, self.take_part, opened.module.scope)
-            .await
+            .holding_among(&there, self.take_part, opened.module.scope)
+            .await?;
+        Ok(Expected {
+            people,
+            there: there.into_iter().collect(),
+        })
     }
 }

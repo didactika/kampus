@@ -231,6 +231,8 @@ pub struct Assignment {
 pub enum Standing {
     /// Handed in, whether it was graded or not.
     HandedIn,
+    /// Handed in past the due date of its author.
+    Late,
     /// Handed in and waiting for a grade.
     ToGrade,
     /// Graded.
@@ -239,6 +241,17 @@ pub enum Standing {
     Returned,
     /// Expected and not handed in.
     Missing,
+}
+
+/// The order of the people of an assignment.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum Order {
+    /// By their names.
+    #[default]
+    Name,
+    /// By when they handed in, the first first, and then those who did not.
+    HandedIn,
 }
 
 /// A person of an assignment, with where their work stands.
@@ -268,6 +281,94 @@ pub struct Worker {
     pub grade: Option<Decimal>,
     /// When it was graded.
     pub graded_at: Option<Timestamp>,
+    /// The version of the work, to grade it from the list; 0 when there is nothing to read.
+    pub work_version: i32,
+    /// The version of the grade, to change it from the list; 0 before there is one.
+    pub grade_version: i32,
+}
+
+/// Why the grade of a person was not kept, while those of others were.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum Refused {
+    /// The work or its grade changed since they were read.
+    Changed,
+    /// It is their own.
+    OwnWork,
+    /// They are nobody whose work is theirs to grade.
+    Unknown,
+    /// It is not between 0 and the highest grade.
+    OutOfRange,
+    /// The gradebook is closed for it.
+    Locked,
+}
+
+/// What became of the grade of a person, of several given at once.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, schemars::JsonSchema)]
+pub struct Outcome {
+    /// What their work is asked for by.
+    pub key: Uuid,
+    /// The version of the grade now, to change it again; the one that was sent when it was not kept.
+    pub version: i32,
+    /// Why it was not kept; none when it was.
+    pub refused: Option<Refused>,
+}
+
+/// What a line of a sheet of grades would change.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
+pub struct Change {
+    /// What the work is asked for by.
+    pub key: Uuid,
+    /// The name of its author.
+    pub name: String,
+    /// The version of the work.
+    pub work_version: i32,
+    /// The version of the grade; 0 before there is one.
+    pub version: i32,
+    /// The grade there is.
+    pub before: Option<Decimal>,
+    /// The one of the sheet.
+    pub after: Decimal,
+}
+
+/// What is wrong with a line of a sheet of grades.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum Wrong {
+    /// It is of nobody whose work is theirs to grade.
+    Unknown,
+    /// It is of somebody another line has.
+    Repeated,
+    /// It is of whoever sends it.
+    OwnWork,
+    /// Its grade is no number.
+    NoNumber,
+    /// Its grade is not between 0 and the highest one.
+    OutOfRange,
+}
+
+/// A line of a sheet of grades that changes nothing because something is wrong with it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
+pub struct Problem {
+    /// Which line of the file it is, from 1.
+    pub line: usize,
+    /// What is wrong.
+    pub what: Wrong,
+    /// The name of its person, or what the sheet has instead.
+    pub name: String,
+    /// The grade as it was written.
+    pub written: String,
+}
+
+/// What a sheet of grades would change, before anything does.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
+pub struct Preview {
+    /// The grades it would change, in the order of the sheet.
+    pub changes: Vec<Change>,
+    /// How many lines have the grade there is, or none.
+    pub same: i64,
+    /// The lines something is wrong with.
+    pub problems: Vec<Problem>,
 }
 
 /// A page of the people of an assignment.

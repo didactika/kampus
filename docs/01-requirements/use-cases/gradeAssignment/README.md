@@ -47,7 +47,7 @@ The work is in, or part of it, and the course waits for its grades.
 
 | Step | Actor | System |
 | --- | --- | --- |
-| 1 | Opens the submissions | Lists the people by name with where the work of each stands, and how many wait for a grade (RN-286) |
+| 1 | Opens the submissions | Lists the people by name, or by when they handed in, with where the work of each stands, and how many wait for a grade (RN-286, RN-293) |
 | 2 | Opens the work of somebody | Shows the text and the files, the grade there is and what happened to the work (RN-285, RN-290) |
 | 3 | Writes the grade and what they say of it | Checks the range, keeps it and takes it to the gradebook in the same change (RN-287, RN-290) |
 
@@ -60,6 +60,9 @@ The work is in, or part of it, and the course waits for its grades.
 | A3 | 2 | The work is not finished | The teacher gives it back with a note, and it is open again for its author (RN-291) | Continues at 1 |
 | A4 | 2 | The person handed nothing in | They may be graded all the same (RN-287) | Continues at 3 |
 | A5 | 2 | It is a draft its author may still change | Says that there is a draft, without showing it (RN-285) | Continues at 1 |
+| A6 | 1 | They have the grades already, such as after an oral exam | They write them in the list, through its pages, and save them together; one that cannot be kept stays written, with why (RN-294) | Ends |
+| A7 | 1 | They grade in a spreadsheet | They download the grades, write them and upload the file; they are shown what it changes and what is wrong with it, and save it (RN-295) | Ends |
+| A8 | 1 | They read the work away from Kampus | They download the work of those in the list in one file (RN-296) | Continues at 1 |
 
 ## Business rules
 
@@ -72,6 +75,10 @@ The work is in, or part of it, and the course waits for its grades.
 | RN-289 | Versions |
 | RN-290 | History |
 | RN-291 | Giving work back |
+| RN-293 | Order of the list |
+| RN-294 | Grading several at once |
+| RN-295 | Sheet of grades |
+| RN-296 | The work in one file |
 
 ## Specification
 

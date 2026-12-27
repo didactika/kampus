@@ -36,6 +36,7 @@
 
 pub mod account;
 pub mod api_token;
+pub mod counting;
 pub mod directory;
 pub mod email;
 pub mod factor_reset;

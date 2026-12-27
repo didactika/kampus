@@ -1,0 +1,18 @@
+@startuml
+!theme plain
+hide empty members
+skinparam linetype polyline
+top to bottom direction
+
+class "Teacher" as user <<actor>>
+class "Page of the reports" as C0 <<boundary>>
+class "Reports service" as C1 <<control>>
+class "Module that declares the report" as C2 <<control>>
+class "Visit, progress, account, enrolment, quota" as C3 <<entity>>
+
+user --> C0 : 1: acts
+C0 --> C1 : 2: asks for a page
+C1 --> C2 : 3: reads with who may be told of
+C2 --> C3 : 4: reads
+
+@enduml

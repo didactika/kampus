@@ -50,7 +50,7 @@ pub use descriptor::ROW_ID;
 pub use descriptor::{
     ACTIVITY_CONTRACT, ActivityFuture, ActivitySummary, CourseModuleHooks, GradeItemDeclaration, Identities,
     ModuleChange, ModuleCopy, ModuleExport, ModuleImport, ModuleReset, OwnWork, PeopleExport, PeopleHooks,
-    PeoplePart, Reviewed, SummaryAsk, SummaryDeclaration, feature,
+    PeoplePart, Reviewed, SummaryAsk, SummaryDeclaration, TakingPartAsk, TakingPartDeclaration, feature,
 };
 pub use descriptor::{
     ActivityKind, ActivitySetting, ActivityTypeDeclaration, ConditionCheck, ConditionFuture,
@@ -69,6 +69,10 @@ pub use descriptor::{
 };
 pub use descriptor::{Content, Method, Operation, SchemaOf, schema_of};
 pub use descriptor::{FileAreaDeclaration, FileOwner, FileRead, ReadFuture};
+pub use descriptor::{
+    ReportAsk, ReportCell, ReportChoices, ReportColumn, ReportDeclaration, ReportFilter, ReportFuture,
+    ReportHolds, ReportPage, ReportPlace,
+};
 pub use descriptor::{RuleActionDeclaration, RuleActionRun, RuleParameter};
 pub use modules::Modules;
 pub use permission::{

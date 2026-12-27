@@ -69,7 +69,7 @@ type Doing = { readonly what: "add" | "create"; readonly folder: string } | { re
 export function FolderFiles({ module, scope, folder }: FolderFilesProps) {
   const { t, language } = useI18n();
   const { entries, manages } = folder;
-  const { busy, run, problems, forget } = useAction({
+  const { busy, refreshing, run, problems, forget } = useAction({
     refresh: true,
     words: {
       "activity_folder.name_taken": t("activity_folder.failed.taken"),
@@ -125,7 +125,7 @@ export function FolderFiles({ module, scope, folder }: FolderFilesProps) {
           {manages ? (
             <ItemMenu
               label={t("activity_folder.actions.of", { name })}
-              disabled={busy}
+              disabled={busy || refreshing}
               actions={[
                 !entry.file && { label: t("activity_folder.add"), icon: "upload_file", onSelect: () => setDoing({ what: "add", folder: entry.path }) },
                 !entry.file && { label: t("activity_folder.create"), icon: "create_new_folder", onSelect: () => setDoing({ what: "create", folder: entry.path }) },

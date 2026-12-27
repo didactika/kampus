@@ -114,12 +114,14 @@ export interface Translate {
 
 /**
  * The messages of a language: a key with no text shows as itself. When the values carry a count `n` and the key has
- * plural forms (`<key>.one`, `<key>.other`…, as `Intl.PluralRules` names them), the form of that count is used. What it
+ * plural forms (`<key>.one`, `<key>.other`…, as `Intl.PluralRules` names them), the form of that count is used. A number is
+ * told as the language writes it ("20,000"); what is not an amount, such as a year, is given as a text. What it
  * names of the campus, such as its courses, is told with the words given (see `named`). `more` are the texts of what is
  * not part of this client, such as the plugins the campus installed: they never take the place of those of the client.
  */
 export function translatorOf(language: string, texts: Texts, words: Words = {}, more: Texts = {}): Translate {
   const rules = new Intl.PluralRules(language);
+  const amounts = new Intl.NumberFormat(language, { maximumFractionDigits: 5 });
   const told = new Map<string, string>();
   /** The text of a key with the words it names, put in it once. */
   const worded = (key: string): string | undefined => {
@@ -133,7 +135,10 @@ export function translatorOf(language: string, texts: Texts, words: Words = {}, 
     const count = values["n"];
     const plural = typeof count === "number" ? (worded(`${key}.${rules.select(count)}`) ?? worded(`${key}.other`)) : undefined;
     const text = plural ?? worded(key) ?? key;
-    return text.replace(/\{(\w+)\}/g, (_, name: string) => String(values[name] ?? ""));
+    return text.replace(/\{(\w+)\}/g, (_, name: string) => {
+      const value = values[name] ?? "";
+      return typeof value === "number" ? amounts.format(value) : value;
+    });
   };
 }
 
@@ -160,6 +165,8 @@ export interface Formats {
   readonly relative: (iso: string, now?: number) => string;
   /** A number. */
   readonly number: (value: string | number) => string;
+  /** A number as somebody types it in a field: with the decimal mark of the language and all its decimals. */
+  readonly typed: (value: string | number) => string;
   /** The name of a language, with a capital, or its code. */
   readonly languageName: (code: string) => string;
 }
@@ -185,6 +192,7 @@ export function formatsOf(language: string, timeZone: string): Formats {
   const calendar = new Intl.DateTimeFormat(language, { dateStyle: "medium", timeZone: "UTC" });
   const relatives = new Intl.RelativeTimeFormat(language, { numeric: "auto" });
   const numbers = new Intl.NumberFormat(language, { maximumFractionDigits: 5 });
+  const mark = numbers.formatToParts(0.5).find((part) => part.type === "decimal")?.value ?? ".";
   const names = new Map<string, string>();
   const date = (iso: string) => dates.format(new Date(iso));
   return {
@@ -201,6 +209,7 @@ export function formatsOf(language: string, timeZone: string): Formats {
       return date(iso);
     },
     number: (value) => numbers.format(Number(value)),
+    typed: (value) => String(value).replace(".", mark),
     languageName: (code) => {
       const known = names.get(code) ?? languageNameOf(code, language);
       names.set(code, known);

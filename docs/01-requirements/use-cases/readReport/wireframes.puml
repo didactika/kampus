@@ -1,0 +1,20 @@
+@startsalt
+{+
+  {* Kampus | Home | My courses | Administration }
+  ==
+  Physics I > More > Reports
+  --
+  <b>Who has not come in
+  Who takes part in the course and has not opened it for some days
+  --
+  { Not in for | "7 days" | Name | "            " | Group | ^Every group^ }
+  --
+  {#
+    <b>Person | <b>Last time in the course
+    Ana Pérez | 2 March 2026, 10:15
+    Óscar Núñez | Nothing recorded since 1 January 2026
+  }
+  --
+  { [ < ] | [ > ] | 12 people | [ Export ] }
+}
+@endsalt

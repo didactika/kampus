@@ -62,6 +62,7 @@ const TABS: readonly CoursePlace[] = [
 const MORE: readonly CoursePlace[] = [
   { id: "calendar", label: "course.page.calendar", icon: "calendar_month" },
   { id: "permissions", label: "course.page.permissions", icon: "shield_person", needs: ["access.review"] },
+  { id: "reports", label: "course.page.reports", icon: "bar_chart", needs: ["activities.visits.view", "progress.view_all"] },
   { id: "log", label: "course.page.log", icon: "history", needs: ["events.audit.view"] },
   { id: "bin", label: "course.page.bin", icon: "delete", needs: ["activities.module.manage"] },
 ];

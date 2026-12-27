@@ -445,6 +445,52 @@
         ],
         "type": "object"
       },
+      "ActivityAssignmentChange": {
+        "description": "What a line of a sheet of grades would change.",
+        "properties": {
+          "after": {
+            "description": "The one of the sheet.",
+            "pattern": "^-?\\d+(\\.\\d+)?$",
+            "type": "string"
+          },
+          "before": {
+            "description": "The grade there is.",
+            "pattern": "^-?\\d+(\\.\\d+)?$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "key": {
+            "description": "What the work is asked for by.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "name": {
+            "description": "The name of its author.",
+            "type": "string"
+          },
+          "version": {
+            "description": "The version of the grade; 0 before there is one.",
+            "format": "int32",
+            "type": "integer"
+          },
+          "work_version": {
+            "description": "The version of the work.",
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "key",
+          "name",
+          "work_version",
+          "version",
+          "before",
+          "after"
+        ],
+        "type": "object"
+      },
       "ActivityAssignmentClosed": {
         "description": "Why a person cannot change their work now.",
         "oneOf": [
@@ -762,6 +808,38 @@
         ],
         "type": "object"
       },
+      "ActivityAssignmentOutcome": {
+        "description": "What became of the grade of a person, of several given at once.",
+        "properties": {
+          "key": {
+            "description": "What their work is asked for by.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "refused": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ActivityAssignmentRefused"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why it was not kept; none when it was."
+          },
+          "version": {
+            "description": "The version of the grade now, to change it again; the one that was sent when it was not kept.",
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "key",
+          "version",
+          "refused"
+        ],
+        "type": "object"
+      },
       "ActivityAssignmentPerson": {
         "description": "Somebody, by the name they show.",
         "properties": {
@@ -780,6 +858,96 @@
           "name"
         ],
         "type": "object"
+      },
+      "ActivityAssignmentPreview": {
+        "description": "What a sheet of grades would change, before anything does.",
+        "properties": {
+          "changes": {
+            "description": "The grades it would change, in the order of the sheet.",
+            "items": {
+              "$ref": "#/components/schemas/ActivityAssignmentChange"
+            },
+            "type": "array"
+          },
+          "problems": {
+            "description": "The lines something is wrong with.",
+            "items": {
+              "$ref": "#/components/schemas/ActivityAssignmentProblem"
+            },
+            "type": "array"
+          },
+          "same": {
+            "description": "How many lines have the grade there is, or none.",
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "changes",
+          "same",
+          "problems"
+        ],
+        "type": "object"
+      },
+      "ActivityAssignmentProblem": {
+        "description": "A line of a sheet of grades that changes nothing because something is wrong with it.",
+        "properties": {
+          "line": {
+            "description": "Which line of the file it is, from 1.",
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "name": {
+            "description": "The name of its person, or what the sheet has instead.",
+            "type": "string"
+          },
+          "what": {
+            "$ref": "#/components/schemas/ActivityAssignmentWrong",
+            "description": "What is wrong."
+          },
+          "written": {
+            "description": "The grade as it was written.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "line",
+          "what",
+          "name",
+          "written"
+        ],
+        "type": "object"
+      },
+      "ActivityAssignmentRefused": {
+        "description": "Why the grade of a person was not kept, while those of others were.",
+        "oneOf": [
+          {
+            "const": "changed",
+            "description": "The work or its grade changed since they were read.",
+            "type": "string"
+          },
+          {
+            "const": "own_work",
+            "description": "It is their own.",
+            "type": "string"
+          },
+          {
+            "const": "unknown",
+            "description": "They are nobody whose work is theirs to grade.",
+            "type": "string"
+          },
+          {
+            "const": "out_of_range",
+            "description": "It is not between 0 and the highest grade.",
+            "type": "string"
+          },
+          {
+            "const": "locked",
+            "description": "The gradebook is closed for it.",
+            "type": "string"
+          }
+        ]
       },
       "ActivityAssignmentReviewing": {
         "description": "The work of a person, for whoever looks at it.",
@@ -1099,6 +1267,11 @@
               "null"
             ]
           },
+          "grade_version": {
+            "description": "The version of the grade, to change it from the list; 0 before there is one.",
+            "format": "int32",
+            "type": "integer"
+          },
           "graded_at": {
             "description": "When it was graded.",
             "format": "date-time",
@@ -1147,6 +1320,11 @@
             "description": "How many words its text has; 0 for a draft.",
             "format": "int64",
             "type": "integer"
+          },
+          "work_version": {
+            "description": "The version of the work, to grade it from the list; 0 when there is nothing to read.",
+            "format": "int32",
+            "type": "integer"
           }
         },
         "required": [
@@ -1161,7 +1339,9 @@
           "words",
           "to_grade",
           "grade",
-          "graded_at"
+          "graded_at",
+          "work_version",
+          "grade_version"
         ],
         "type": "object"
       },
@@ -1199,6 +1379,36 @@
           "counts"
         ],
         "type": "object"
+      },
+      "ActivityAssignmentWrong": {
+        "description": "What is wrong with a line of a sheet of grades.",
+        "oneOf": [
+          {
+            "const": "unknown",
+            "description": "It is of nobody whose work is theirs to grade.",
+            "type": "string"
+          },
+          {
+            "const": "repeated",
+            "description": "It is of somebody another line has.",
+            "type": "string"
+          },
+          {
+            "const": "own_work",
+            "description": "It is of whoever sends it.",
+            "type": "string"
+          },
+          {
+            "const": "no_number",
+            "description": "Its grade is no number.",
+            "type": "string"
+          },
+          {
+            "const": "out_of_range",
+            "description": "Its grade is not between 0 and the highest one.",
+            "type": "string"
+          }
+        ]
       },
       "ActivityChoiceAnswerer": {
         "description": "A person of a choice and what they chose, for whoever looks at it.",
@@ -8305,6 +8515,81 @@
         ],
         "type": "object"
       },
+      "OfferedReport": {
+        "description": "A report somebody may read in a place.",
+        "properties": {
+          "code": {
+            "description": "Its code, `<module>.<report>`.",
+            "type": "string"
+          },
+          "columns": {
+            "description": "Its columns.",
+            "items": {
+              "$ref": "#/components/schemas/ReportColumn"
+            },
+            "type": "array"
+          },
+          "filters": {
+            "description": "What it may be narrowed by.",
+            "items": {
+              "$ref": "#/components/schemas/ReportFilter"
+            },
+            "type": "array"
+          },
+          "icon": {
+            "description": "Its icon.",
+            "type": "string"
+          },
+          "place": {
+            "$ref": "#/components/schemas/ReportPlace",
+            "description": "Where it is read."
+          },
+          "text": {
+            "description": "The key of its name in the texts of its module, with which those of its other texts begin.",
+            "type": "string"
+          },
+          "writes_to": {
+            "description": "Whether whoever reads it may write to the people of its rows.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "code",
+          "text",
+          "icon",
+          "place",
+          "filters",
+          "columns",
+          "writes_to"
+        ],
+        "type": "object"
+      },
+      "OfferedReports": {
+        "description": "The reports somebody may read in a place.",
+        "properties": {
+          "exports": {
+            "description": "Whether they may take them to a file.",
+            "type": "boolean"
+          },
+          "reports": {
+            "description": "The reports, in the order of the modules.",
+            "items": {
+              "$ref": "#/components/schemas/OfferedReport"
+            },
+            "type": "array"
+          },
+          "writes": {
+            "description": "Whether they may write to the people of those that tell of people one writes to.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "reports",
+          "exports",
+          "writes"
+        ],
+        "type": "object"
+      },
       "OfferedRule": {
         "description": "A rule the type of a course module offers.",
         "properties": {
@@ -11283,6 +11568,663 @@
           "total"
         ],
         "type": "object"
+      },
+      "ReportCell": {
+        "description": "What a cell tells.",
+        "oneOf": [
+          {
+            "description": "Nothing.",
+            "properties": {
+              "kind": {
+                "const": "empty",
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "A person.",
+            "properties": {
+              "account": {
+                "description": "Their account.",
+                "format": "uuid",
+                "type": "string"
+              },
+              "kind": {
+                "const": "person",
+                "type": "string"
+              },
+              "name": {
+                "description": "The name they show.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "account",
+              "name"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "An activity.",
+            "properties": {
+              "kind": {
+                "const": "activity",
+                "type": "string"
+              },
+              "module": {
+                "description": "The course module.",
+                "format": "uuid",
+                "type": "string"
+              },
+              "title": {
+                "description": "Its title.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "module",
+              "title"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "A course.",
+            "properties": {
+              "course": {
+                "description": "The course.",
+                "format": "uuid",
+                "type": "string"
+              },
+              "kind": {
+                "const": "course",
+                "type": "string"
+              },
+              "title": {
+                "description": "Its title.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "course",
+              "title"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "Some words.",
+            "properties": {
+              "kind": {
+                "const": "text",
+                "type": "string"
+              },
+              "text": {
+                "description": "The words.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "text"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "One of the values of the column.",
+            "properties": {
+              "kind": {
+                "const": "value",
+                "type": "string"
+              },
+              "value": {
+                "description": "Its key.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "value"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "A whole number.",
+            "properties": {
+              "kind": {
+                "const": "number",
+                "type": "string"
+              },
+              "number": {
+                "description": "The number.",
+                "format": "int64",
+                "type": "integer"
+              }
+            },
+            "required": [
+              "kind",
+              "number"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "How many of how many.",
+            "properties": {
+              "done": {
+                "description": "How many.",
+                "format": "int64",
+                "type": "integer"
+              },
+              "kind": {
+                "const": "share",
+                "type": "string"
+              },
+              "of": {
+                "description": "Of how many.",
+                "format": "int64",
+                "type": "integer"
+              }
+            },
+            "required": [
+              "kind",
+              "done",
+              "of"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "The size of files.",
+            "properties": {
+              "bytes": {
+                "description": "How many bytes.",
+                "format": "int64",
+                "type": "integer"
+              },
+              "kind": {
+                "const": "bytes",
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "bytes"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "A day, or a month by its first one.",
+            "properties": {
+              "day": {
+                "description": "The day.",
+                "format": "date",
+                "type": "string"
+              },
+              "kind": {
+                "const": "day",
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "day"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "An instant.",
+            "properties": {
+              "at": {
+                "description": "The instant.",
+                "format": "date-time",
+                "type": "string"
+              },
+              "kind": {
+                "const": "instant",
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "at"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "Nothing is known, and nothing was kept before an instant: it may have happened earlier.",
+            "properties": {
+              "kind": {
+                "const": "none_since",
+                "type": "string"
+              },
+              "since": {
+                "description": "The instant.",
+                "format": "date-time",
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "since"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "ReportChoices": {
+        "additionalProperties": false,
+        "description": "What somebody narrowed a report by. What a report does not declare never reaches it.",
+        "properties": {
+          "activity": {
+            "description": "An activity.",
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "days": {
+            "description": "How many days must have gone by.",
+            "format": "uint16",
+            "maximum": 65535,
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "from": {
+            "description": "The first day.",
+            "format": "date",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "group": {
+            "description": "A group.",
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "search": {
+            "description": "Words of a name.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "show": {
+            "description": "Which rows are shown.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "to": {
+            "description": "The last day.",
+            "format": "date",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "ReportColumn": {
+        "description": "A column of a report.",
+        "properties": {
+          "holds": {
+            "$ref": "#/components/schemas/ReportHolds",
+            "description": "What its cells hold."
+          },
+          "key": {
+            "description": "Its key, unique in the report.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "holds"
+        ],
+        "type": "object"
+      },
+      "ReportExport": {
+        "description": "A report somebody took to a file.",
+        "properties": {
+          "choices": {
+            "$ref": "#/components/schemas/ReportChoices",
+            "description": "What it was narrowed by."
+          },
+          "completed_at": {
+            "description": "When it was written.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "created_at": {
+            "description": "When it was asked for.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "error": {
+            "description": "Why it could not be written.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "expires_at": {
+            "description": "Until when it stays.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "file": {
+            "description": "The file, once it is written.",
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "description": "The file that was asked for.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "report": {
+            "description": "The report.",
+            "type": "string"
+          },
+          "rows": {
+            "description": "How many rows it has.",
+            "format": "int32",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "state": {
+            "$ref": "#/components/schemas/ReportExportState",
+            "description": "Where it stands."
+          }
+        },
+        "required": [
+          "id",
+          "report",
+          "choices",
+          "state",
+          "rows",
+          "file",
+          "error",
+          "created_at",
+          "completed_at",
+          "expires_at"
+        ],
+        "type": "object"
+      },
+      "ReportExportState": {
+        "description": "Where a file that was asked for stands.",
+        "oneOf": [
+          {
+            "const": "pending",
+            "description": "It is being written.",
+            "type": "string"
+          },
+          {
+            "const": "completed",
+            "description": "It may be read.",
+            "type": "string"
+          },
+          {
+            "const": "failed",
+            "description": "It could not be written.",
+            "type": "string"
+          }
+        ]
+      },
+      "ReportFilter": {
+        "description": "What a report may be narrowed by.",
+        "oneOf": [
+          {
+            "description": "Words of a name.",
+            "properties": {
+              "kind": {
+                "const": "search",
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "The days between two, both included.",
+            "properties": {
+              "kind": {
+                "const": "period",
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "A number of days that must have gone by.",
+            "properties": {
+              "default": {
+                "description": "How many when nobody says.",
+                "format": "uint16",
+                "maximum": 65535,
+                "minimum": 0,
+                "type": "integer"
+              },
+              "kind": {
+                "const": "days",
+                "type": "string"
+              },
+              "max": {
+                "description": "The most.",
+                "format": "uint16",
+                "maximum": 65535,
+                "minimum": 0,
+                "type": "integer"
+              },
+              "min": {
+                "description": "The fewest.",
+                "format": "uint16",
+                "maximum": 65535,
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "kind",
+              "min",
+              "max",
+              "default"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "The people of a group of the course.",
+            "properties": {
+              "kind": {
+                "const": "group",
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "An activity of the course.",
+            "properties": {
+              "kind": {
+                "const": "activity",
+                "type": "string"
+              },
+              "required": {
+                "description": "Whether there is nothing to read without one.",
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "kind",
+              "required"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "Only some of the rows, by where what they tell of stands; all of them until somebody chooses.",
+            "properties": {
+              "kind": {
+                "const": "show",
+                "type": "string"
+              },
+              "values": {
+                "description": "What may be chosen.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "kind",
+              "values"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "ReportHolds": {
+        "description": "What the cells of a column hold.",
+        "oneOf": [
+          {
+            "const": "person",
+            "description": "A person, by their name.",
+            "type": "string"
+          },
+          {
+            "const": "activity",
+            "description": "An activity of a course, by its title.",
+            "type": "string"
+          },
+          {
+            "const": "course",
+            "description": "A course, by its title.",
+            "type": "string"
+          },
+          {
+            "const": "text",
+            "description": "Some words.",
+            "type": "string"
+          },
+          {
+            "const": "value",
+            "description": "One of the values the texts of the column name.",
+            "type": "string"
+          },
+          {
+            "const": "number",
+            "description": "A whole number.",
+            "type": "string"
+          },
+          {
+            "const": "share",
+            "description": "How many of how many.",
+            "type": "string"
+          },
+          {
+            "const": "bytes",
+            "description": "The size of files.",
+            "type": "string"
+          },
+          {
+            "const": "day",
+            "description": "A day.",
+            "type": "string"
+          },
+          {
+            "const": "month",
+            "description": "A month, by its first day.",
+            "type": "string"
+          },
+          {
+            "const": "instant",
+            "description": "An instant.",
+            "type": "string"
+          }
+        ]
+      },
+      "ReportPage": {
+        "description": "A page of a report.",
+        "properties": {
+          "next": {
+            "description": "Where the next page starts, when there are more.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "rows": {
+            "description": "The rows, each with a cell for each column in their order.",
+            "items": {
+              "items": {
+                "$ref": "#/components/schemas/ReportCell"
+              },
+              "type": "array"
+            },
+            "type": "array"
+          },
+          "total": {
+            "description": "How many rows there are in all, when counting them is not costly.",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "rows",
+          "next",
+          "total"
+        ],
+        "type": "object"
+      },
+      "ReportPlace": {
+        "description": "Where a report is read.",
+        "oneOf": [
+          {
+            "const": "campus",
+            "description": "In the administration, about a whole campus.",
+            "type": "string"
+          },
+          {
+            "const": "course",
+            "description": "In a course, about it.",
+            "type": "string"
+          }
+        ]
       },
       "ReportRow": {
         "description": "The grades of one person in a report.",
@@ -15557,6 +16499,28 @@
           "outline",
           "enters",
           "guest"
+        ],
+        "type": "object"
+      },
+      "WrittenToMany": {
+        "description": "What became of a message to many people.",
+        "properties": {
+          "left_out": {
+            "description": "How many were left out, because the rules of messages do not let whoever writes reach them.",
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "sent": {
+            "description": "How many it was sent to.",
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "sent",
+          "left_out"
         ],
         "type": "object"
       }
@@ -20045,7 +21009,7 @@
             "content": {
               "application/problem+json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Problem"
+                  "$ref": "#/components/schemas/ActivityAssignmentProblem"
                 }
               }
             },
@@ -20094,7 +21058,7 @@
             "content": {
               "application/problem+json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Problem"
+                  "$ref": "#/components/schemas/ActivityAssignmentProblem"
                 }
               }
             },
@@ -20109,7 +21073,303 @@
             "token": []
           }
         ],
-        "summary": "The people of an assignment with where the work of each stands, by name (query `search`, `group`, `standing`, `limit`, `after`)",
+        "summary": "The people of an assignment with where the work of each stands, by name or, with `order=handed_in`, by when they handed in (query `search`, `group`, `standing`, `order`, `limit`, `after`)",
+        "tags": [
+          "activity_assignment"
+        ]
+      }
+    },
+    "/activity_assignment/assignments/{id}/submissions/archive": {
+      "get": {
+        "operationId": "get_activity_assignment_assignments_id_submissions_archive",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/zip": {
+                "schema": {
+                  "contentMediaType": "application/zip",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActivityAssignmentProblem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "The work of the people of the list, all of them, in a ZIP file with a folder for each (query `search`, `group`, `standing`, `order`)",
+        "tags": [
+          "activity_assignment"
+        ]
+      }
+    },
+    "/activity_assignment/assignments/{id}/submissions/grades": {
+      "post": {
+        "operationId": "post_activity_assignment_assignments_id_submissions_grades",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Any value; a request that changes something with a session cookie must carry it.",
+            "in": "header",
+            "name": "x-kampus",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "description": "The grades of several people.",
+                "properties": {
+                  "grades": {
+                    "description": "The grades.",
+                    "items": {
+                      "additionalProperties": false,
+                      "description": "The grade of one person, of several given at once.",
+                      "properties": {
+                        "key": {
+                          "description": "What their work is asked for by.",
+                          "format": "uuid",
+                          "type": "string"
+                        },
+                        "value": {
+                          "description": "The grade; none to take it away and leave what was said.",
+                          "pattern": "^-?\\d+(\\.\\d+)?([eE]\\d+)?$",
+                          "type": [
+                            "string",
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "version": {
+                          "description": "The version of the grade it was changed from, as the list gives it.",
+                          "format": "int32",
+                          "type": "integer"
+                        },
+                        "work_version": {
+                          "description": "The version of the work, as the list gives it.",
+                          "format": "int32",
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "key",
+                        "work_version",
+                        "version"
+                      ],
+                      "type": "object"
+                    },
+                    "maxItems": 100,
+                    "type": "array"
+                  }
+                },
+                "required": [
+                  "grades"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ActivityAssignmentOutcome"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActivityAssignmentProblem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "Grade the work of several people at once, each with a grade by itself; what was said of their work stays, one that cannot be kept stops no other, and each tells what became of it",
+        "tags": [
+          "activity_assignment"
+        ]
+      }
+    },
+    "/activity_assignment/assignments/{id}/submissions/sheet": {
+      "get": {
+        "operationId": "get_activity_assignment_assignments_id_submissions_sheet",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "text/csv": {
+                "schema": {
+                  "contentMediaType": "text/csv",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActivityAssignmentProblem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "The people of the list, all of them, with their grades in a CSV file (query `search`, `group`, `standing`, `order` and, for spreadsheets that write `7,5`, `decimals=comma`)",
+        "tags": [
+          "activity_assignment"
+        ]
+      },
+      "post": {
+        "operationId": "post_activity_assignment_assignments_id_submissions_sheet",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Any value; a request that changes something with a session cookie must carry it.",
+            "in": "header",
+            "name": "x-kampus",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "description": "A sheet of grades as it was sent.",
+                "properties": {
+                  "sheet": {
+                    "description": "The CSV file, as text.",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "sheet"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActivityAssignmentPreview"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActivityAssignmentProblem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "What a sheet of grades would change, by its columns `id` and `grade`; nothing changes until those grades are given",
         "tags": [
           "activity_assignment"
         ]
@@ -20151,7 +21411,7 @@
             "content": {
               "application/problem+json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Problem"
+                  "$ref": "#/components/schemas/ActivityAssignmentProblem"
                 }
               }
             },
@@ -20208,7 +21468,7 @@
             "content": {
               "application/problem+json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Problem"
+                  "$ref": "#/components/schemas/ActivityAssignmentProblem"
                 }
               }
             },
@@ -20223,7 +21483,7 @@
             "token": []
           }
         ],
-        "summary": "What comes before and after the work of a person in the list, to go through it one by one (query `search`, `group`, `standing`)",
+        "summary": "What comes before and after the work of a person in the list, to go through it one by one (query `search`, `group`, `standing`, `order`)",
         "tags": [
           "activity_assignment"
         ]
@@ -20324,7 +21584,7 @@
             "content": {
               "application/problem+json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Problem"
+                  "$ref": "#/components/schemas/ActivityAssignmentProblem"
                 }
               }
             },
@@ -20420,7 +21680,7 @@
             "content": {
               "application/problem+json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Problem"
+                  "$ref": "#/components/schemas/ActivityAssignmentProblem"
                 }
               }
             },
@@ -20520,7 +21780,7 @@
             "content": {
               "application/problem+json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Problem"
+                  "$ref": "#/components/schemas/ActivityAssignmentProblem"
                 }
               }
             },
@@ -20578,7 +21838,7 @@
             "content": {
               "application/problem+json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Problem"
+                  "$ref": "#/components/schemas/ActivityAssignmentProblem"
                 }
               }
             },
@@ -48863,6 +50123,451 @@
         ]
       }
     },
+    "/reports/scopes/{scope}/exports": {
+      "get": {
+        "operationId": "get_reports_scopes_scope_exports",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "scope",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ReportExport"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "The files the caller asked for in a campus or a course, the latest first",
+        "tags": [
+          "reports"
+        ]
+      }
+    },
+    "/reports/scopes/{scope}/reports": {
+      "get": {
+        "operationId": "get_reports_scopes_scope_reports",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "scope",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OfferedReports"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "The reports the caller may read in a campus or a course, each with what it may be narrowed by and its columns",
+        "tags": [
+          "reports"
+        ]
+      }
+    },
+    "/reports/scopes/{scope}/reports/{code}": {
+      "get": {
+        "operationId": "get_reports_scopes_scope_reports_code",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "scope",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "code",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportPage"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "A page of a report as the caller may read it (query `limit`, `after`, and what the report takes among `search`, `from`, `to`, `days`, `group`, `activity` and `show`)",
+        "tags": [
+          "reports"
+        ]
+      }
+    },
+    "/reports/scopes/{scope}/reports/{code}/exports": {
+      "post": {
+        "operationId": "post_reports_scopes_scope_reports_code_exports",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "scope",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "code",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Any value; a request that changes something with a session cookie must carry it.",
+            "in": "header",
+            "name": "x-kampus",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "description": "What somebody narrowed a report by. What a report does not declare never reaches it.",
+                "properties": {
+                  "activity": {
+                    "description": "An activity.",
+                    "format": "uuid",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "days": {
+                    "description": "How many days must have gone by.",
+                    "format": "uint16",
+                    "maximum": 65535,
+                    "minimum": 0,
+                    "type": [
+                      "integer",
+                      "null"
+                    ]
+                  },
+                  "from": {
+                    "description": "The first day.",
+                    "format": "date",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "group": {
+                    "description": "A group.",
+                    "format": "uuid",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "search": {
+                    "description": "Words of a name.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "show": {
+                    "description": "Which rows are shown.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "to": {
+                    "description": "The last day.",
+                    "format": "date",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportExport"
+                }
+              }
+            },
+            "description": "Accepted"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "Ask for a report in a file, written in the background with what the caller may read then",
+        "tags": [
+          "reports"
+        ]
+      }
+    },
+    "/reports/scopes/{scope}/reports/{code}/messages": {
+      "post": {
+        "operationId": "post_reports_scopes_scope_reports_code_messages",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "scope",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "code",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Any value; a request that changes something with a session cookie must carry it.",
+            "in": "header",
+            "name": "x-kampus",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "description": "A message to the people of a report.",
+                "properties": {
+                  "body": {
+                    "description": "The message, in rich text.",
+                    "type": "string"
+                  },
+                  "choices": {
+                    "additionalProperties": false,
+                    "default": {},
+                    "description": "What the report is narrowed by.",
+                    "properties": {
+                      "activity": {
+                        "description": "An activity.",
+                        "format": "uuid",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "days": {
+                        "description": "How many days must have gone by.",
+                        "format": "uint16",
+                        "maximum": 65535,
+                        "minimum": 0,
+                        "type": [
+                          "integer",
+                          "null"
+                        ]
+                      },
+                      "from": {
+                        "description": "The first day.",
+                        "format": "date",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "group": {
+                        "description": "A group.",
+                        "format": "uuid",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "search": {
+                        "description": "Words of a name.",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "show": {
+                        "description": "Which rows are shown.",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "to": {
+                        "description": "The last day.",
+                        "format": "date",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      }
+                    },
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "body"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WrittenToMany"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "Write the same to everybody a report tells of now, each in their own conversation with the caller; whoever they may not write to is left out and counted",
+        "tags": [
+          "reports"
+        ]
+      }
+    },
     "/settings/scopes/{scope}": {
       "get": {
         "operationId": "get_settings_scopes_scope",
@@ -51288,6 +52993,10 @@
     {
       "description": "Calendar: entries of campuses, courses and people, and the dates of activities",
       "name": "calendar"
+    },
+    {
+      "description": "Reports: those the modules offer, read a page at a time and put in a file",
+      "name": "reports"
     },
     {
       "description": "Privacy: exports of personal data answered by each module, and the policies of a campus",

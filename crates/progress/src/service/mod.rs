@@ -41,6 +41,7 @@ pub mod assess;
 pub mod completion;
 pub mod course;
 pub mod course_rules;
+pub mod declared_reports;
 pub mod exception;
 pub mod lifecycle;
 pub mod prerequisite;
