@@ -1,0 +1,26 @@
+@startuml
+!theme plain
+skinparam linetype polyline
+skinparam responseMessageBelowArrow true
+
+actor "Teacher" as a
+participant "kampus-api" as api
+participant "Reports" as svc
+participant "Access" as access
+database "reports schema" as db
+participant "Job reports.send" as job
+participant "Notify" as notify
+
+a -> api : POST .../reports/{code}/schedules {choices, every, people}
+api -> svc : arrange(actor, code, arrangement)
+svc -> access : who of them may read it and take it to a file
+svc -> db : schedule and its people, with when it goes next
+svc --> a : the schedule
+...on the day, at six in the campus...
+job -> svc : begin_sending
+svc -> access : who of them may still read it
+svc -> db : an export for each, and when it goes next, together
+svc -> svc : write each file as its reader (reports.export)
+svc -> notify : reports.sent to each, with the way to it
+svc -> notify : reports.not_sent to who arranged it, with who was left out
+@enduml

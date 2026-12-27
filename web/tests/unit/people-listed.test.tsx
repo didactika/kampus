@@ -35,15 +35,14 @@
 /** How many people a report lists, and whether one message reaches them all. */
 
 import { act } from "react";
-import { createRoot } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { MOST_WRITTEN, PeopleListed } from "../../src/features/reports/PeopleListed";
-import "./support/render";
+import { rootIn } from "./support/render";
 
 vi.mock("../../src/i18n/I18nProvider", () => ({ useI18n: () => ({ t: (key: string, params?: Record<string, unknown>) => [key, ...Object.values(params ?? {})].join(" ") }) }));
 
-const draw = (many: number | null, writes = true) => act(async () => createRoot(document.body.appendChild(document.createElement("div"))).render(<PeopleListed many={many} onWrite={writes ? () => undefined : undefined} />));
+const draw = (many: number | null, writes = true) => act(async () => rootIn(document.body.appendChild(document.createElement("div"))).render(<PeopleListed many={many} onWrite={writes ? () => undefined : undefined} />));
 const button = () => document.querySelector("button");
 /** What the button says of itself besides its name. */
 const said = () => document.getElementById(button()!.getAttribute("aria-describedby")!)!.textContent;

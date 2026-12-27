@@ -72,7 +72,7 @@ export function MaterialFile({ file, shown = true }: MaterialFileProps) {
           {as ? <FileInPlace file={file} as={as} /> : null}
           <Stack direction={{ xs: "column", sm: "row" }} spacing={2} sx={{ alignItems: { sm: "center" }, justifyContent: "space-between" }}>
             <Stack direction="row" spacing={1.5} sx={{ alignItems: "center", minInlineSize: 0 }}>
-              {as ? null : <FileThumbnail file={file.id} name={file.name} size={96} />}
+              {as ? null : <FileThumbnail file={file.id} type={file.media_type} name={file.name} size={96} />}
               <Box sx={{ minInlineSize: 0 }}>
                 <Typography variant="subtitle1" sx={{ overflowWrap: "anywhere" }}>
                   {file.name}

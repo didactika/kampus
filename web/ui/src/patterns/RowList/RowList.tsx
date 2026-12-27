@@ -62,6 +62,9 @@ export function RowList({ label, children }: RowListProps) {
   );
 }
 
+/** Text in one line where there is room for it, and whole on a narrow screen, where cutting it would leave little to read. */
+const LINE = { whiteSpace: { xs: "normal", sm: "nowrap" }, overflowWrap: "anywhere", overflow: "hidden", textOverflow: "ellipsis" } as const;
+
 /** The props of `Row`. */
 export interface RowProps {
   /** Its icon. */
@@ -101,13 +104,13 @@ export function Row({ icon, tone, title, status, meta, actions, marked = false }
         {icon ? <IconTile name={icon} tone={tone} /> : null}
         <Box sx={{ flex: 1, minInlineSize: 0 }}>
           <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
-            <Typography id={name} variant="subtitle2" noWrap sx={{ flex: 1, minInlineSize: 0, fontWeight: marked ? 700 : 600 }}>
+            <Typography id={name} variant="subtitle2" sx={{ ...LINE, flex: 1, minInlineSize: 0, fontWeight: marked ? 700 : 600 }}>
               {title}
             </Typography>
             {status}
           </Stack>
           {meta ? (
-            <Typography variant="caption" color="text.secondary" component={typeof meta === "string" ? "p" : "div"} noWrap={typeof meta === "string"}>
+            <Typography variant="caption" color="text.secondary" component={typeof meta === "string" ? "p" : "div"} sx={typeof meta === "string" ? LINE : undefined}>
               {meta}
             </Typography>
           ) : null}

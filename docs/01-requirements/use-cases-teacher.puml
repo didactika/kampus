@@ -57,6 +57,9 @@ rectangle "Kampus" {
     usecase "Write the questions of a survey" as UC_writeSurvey
     usecase "Read the results of a survey" as UC_reviewSurvey
   }
+  package "forum" {
+    usecase "Keep a forum in order" as UC_keepForumInOrder
+  }
   package "assignment" {
     usecase "Grade an assignment" as UC_gradeAssignment
   }
@@ -64,6 +67,7 @@ rectangle "Kampus" {
     usecase "Read a report" as UC_readReport
     usecase "Take a report to a file" as UC_exportReport
     usecase "Write to the people of a report" as UC_writeToReport
+    usecase "Send a report by email each week or month" as UC_scheduleReport
   }
 }
 
@@ -94,9 +98,11 @@ A_Teacher --> UC_manageFolder
 A_Teacher --> UC_reviewChoice
 A_Teacher --> UC_writeSurvey
 A_Teacher --> UC_reviewSurvey
+A_Teacher --> UC_keepForumInOrder
 A_Teacher --> UC_gradeAssignment
 A_Teacher --> UC_readReport
 A_Teacher --> UC_exportReport
 A_Teacher --> UC_writeToReport
+A_Teacher --> UC_scheduleReport
 
 @enduml

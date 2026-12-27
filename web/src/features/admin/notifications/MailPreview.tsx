@@ -64,7 +64,7 @@ export interface MailPreviewProps {
 }
 
 /** What a preview shows in the place of what changes from one notification to another. */
-const EXAMPLES = ["about", "course_name", "reason"] as const;
+const EXAMPLES = ["about", "by", "course_name", "link", "people", "reason"] as const;
 
 /** The examples in the language of the reader. */
 const examplesOf = (t: Translate) => Object.fromEntries(EXAMPLES.map((name) => [name, t(`admin.notifications.templates.example.${name}`)]));

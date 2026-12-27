@@ -1138,6 +1138,162 @@ export type paths = {
         patch?: never;
         trace?: never;
     };
+    "/activity_forum/discussions/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Put a discussion before the others or back among them, and close it or open it again */
+        patch: operations["patch_activity_forum_discussions_id"];
+        trace?: never;
+    };
+    "/activity_forum/discussions/{id}/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The messages of a discussion, each followed by its answers (query `limit` and one of `after`, `before`, `message` for the page with one, or `unread` for the page with the first the caller has not read) */
+        get: operations["get_activity_forum_discussions_id_messages"];
+        put?: never;
+        /** Answer in a discussion, to a message or to the one that starts it; the same `key` again writes nothing new */
+        post: operations["post_activity_forum_discussions_id_messages"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/activity_forum/discussions/{id}/reading": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Note what of a discussion was shown to the caller */
+        post: operations["post_activity_forum_discussions_id_reading"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/activity_forum/forums/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A forum as the caller finds it, by its course module: whether they may start a discussion and for whom, and in how many there is something they have not read */
+        get: operations["get_activity_forum_forums_id"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/activity_forum/forums/{id}/discussions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The discussions of a forum, those that go first and then by their last message (query `group`, `unread`, `limit`, `after`) */
+        get: operations["get_activity_forum_forums_id_discussions"];
+        put?: never;
+        /** Start a discussion, or one for each of some groups; the same `key` again writes nothing new */
+        post: operations["post_activity_forum_forums_id_discussions"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/activity_forum/forums/{id}/reading": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Note that the caller has read everything of a forum */
+        post: operations["post_activity_forum_forums_id_reading"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/activity_forum/forums/{id}/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The latest messages with every word of a search, up to fifty, among those the caller reads (query `search`) */
+        get: operations["get_activity_forum_forums_id_search"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/activity_forum/messages/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Change a message, and the title of the discussion with the one that starts it (`If-Match` with its version) */
+        put: operations["put_activity_forum_messages_id"];
+        post?: never;
+        /** Delete a message, which leaves its place when it has answers; with the one that starts a discussion, all of it */
+        delete: operations["delete_activity_forum_messages_id"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/activity_forum/messages/{id}/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What a message was before each change, the latest first, for whoever keeps the forum in order (query `limit`, `after`) */
+        get: operations["get_activity_forum_messages_id_versions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/activity_link/links/{id}": {
         parameters: {
             query?: never;
@@ -5881,6 +6037,75 @@ export type paths = {
         patch?: never;
         trace?: never;
     };
+    "/reports/scopes/{scope}/reports/{code}/readers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Those a report may be sent to, by name, twenty at most (query `search`) */
+        get: operations["get_reports_scopes_scope_reports_code_readers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/scopes/{scope}/reports/{code}/schedules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Have a report sent each week or each month to people who may read it, each with their own rights */
+        post: operations["post_reports_scopes_scope_reports_code_schedules"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/scopes/{scope}/schedules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The reports the caller has sent in a campus or a course, the next to be sent first */
+        get: operations["get_reports_scopes_scope_schedules"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/scopes/{scope}/schedules/{schedule}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Change how often a report is sent, to whom or what it is narrowed by */
+        put: operations["put_reports_scopes_scope_schedules_schedule"];
+        post?: never;
+        /** Stop sending a report */
+        delete: operations["delete_reports_scopes_scope_schedules_schedule"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/scopes/{scope}": {
         parameters: {
             query?: never;
@@ -7093,6 +7318,302 @@ export type components = {
              * @description The size of all its files, in bytes.
              */
             size: number;
+        };
+        /** @description Why nobody writes in a discussion. */
+        ActivityForumClosed: "by_hand" | "idle";
+        /** @description A discussion. */
+        ActivityForumDiscussion: {
+            /** @description Whether the answers of others wait for the one of the caller. */
+            answer_first: boolean;
+            /**
+             * Format: int64
+             * @description How many answers the caller reads in it; none while those of others wait for theirs.
+             */
+            answers: number | null;
+            /** @description Whoever started it. */
+            author: components["schemas"]["ActivityForumNamed"] | null;
+            /** @description Whether it is closed, and why. */
+            closed: components["schemas"]["ActivityForumClosed"] | null;
+            /**
+             * Format: date-time
+             * @description When it was started.
+             */
+            created_at: string;
+            /** @description The group it is of; everybody's without it. */
+            group: components["schemas"]["ActivityForumNamed"] | null;
+            /**
+             * Format: uuid
+             * @description Its identifier.
+             */
+            id: string;
+            /** @description The last message; none while the answers of others wait for the one of the caller. */
+            last: components["schemas"]["ActivityForumLast"] | null;
+            /** @description Whether the caller may answer now. */
+            may_answer: boolean;
+            /** @description Whether it goes before the others. */
+            pinned: boolean;
+            /** @description Its title; none for the one of a forum that is one, or when whoever started it is no longer kept. */
+            title: string | null;
+            /**
+             * Format: int64
+             * @description How many messages the caller has not read, up to a hundred.
+             */
+            unread: number;
+            /** @description Why they may not, by the code of what refuses it. */
+            why_not: string | null;
+        };
+        /** @description A page of discussions. */
+        ActivityForumDiscussions: {
+            /** @description The discussions, those that go first and then by their last message. */
+            items: components["schemas"]["ActivityForumDiscussion"][];
+            /** @description Where the next page starts, when there are more. */
+            next: string | null;
+            /**
+             * Format: int64
+             * @description How many there are in all.
+             */
+            total: number;
+        };
+        /** @description A forum as the caller finds it. */
+        ActivityForumForum: {
+            /**
+             * Format: int64
+             * @description For how many minutes they may change what they wrote.
+             */
+            edit_minutes: number;
+            /** @description Whether they may start one for everybody; without it, only for a group. */
+            for_everybody: boolean;
+            /** @description The groups they may start one for. */
+            groups: components["schemas"]["ActivityForumNamed"][];
+            /** @description Who starts discussions and who reads what. */
+            kind: components["schemas"]["ActivityForumKind"];
+            /** @description How many messages they may write, where there is a limit. */
+            limit: components["schemas"]["ActivityForumLimit"] | null;
+            /** @description The discussion of a forum that is one, or one for each group the caller reads. */
+            main: components["schemas"]["ActivityForumMain"][];
+            /**
+             * Format: int64
+             * @description The size of the largest file, in megabytes.
+             */
+            max_file_mb: number;
+            /**
+             * Format: int64
+             * @description How many files a message takes, and how large, in megabytes.
+             */
+            max_files: number;
+            /** @description Whether they may start a discussion now. */
+            may_start: boolean;
+            /** @description What they may do. */
+            rights: components["schemas"]["ActivityForumRights"];
+            /**
+             * Format: int64
+             * @description In how many discussions there is something they have not read.
+             */
+            unread: number;
+            /** @description Why they may not, by the code of what refuses it. */
+            why_not: string | null;
+        };
+        /** @description A message a search found. */
+        ActivityForumFound: {
+            /** @description The words around those searched. */
+            around: string;
+            /** @description Whoever wrote it. */
+            author: components["schemas"]["ActivityForumNamed"] | null;
+            /**
+             * Format: date-time
+             * @description When.
+             */
+            created_at: string;
+            /**
+             * Format: uuid
+             * @description The discussion it is of.
+             */
+            discussion: string;
+            /**
+             * Format: uuid
+             * @description The message.
+             */
+            message: string;
+            /** @description The title of the discussion. */
+            title: string | null;
+        };
+        /** @description Who starts discussions and who reads what. */
+        ActivityForumKind: "discussions" | "announcements" | "single" | "questions";
+        /** @description The last message of a discussion. */
+        ActivityForumLast: {
+            /**
+             * Format: date-time
+             * @description When.
+             */
+            at: string;
+            /** @description Whoever wrote it. */
+            author: components["schemas"]["ActivityForumNamed"] | null;
+        };
+        /** @description How many messages each person may write in a time. */
+        ActivityForumLimit: {
+            /**
+             * Format: int64
+             * @description In how many hours.
+             */
+            hours: number;
+            /**
+             * Format: int64
+             * @description How many the caller may still write now.
+             */
+            left: number;
+            /**
+             * Format: int64
+             * @description How many messages.
+             */
+            messages: number;
+        };
+        /** @description The one discussion of a forum, or that of a group. */
+        ActivityForumMain: {
+            /**
+             * Format: uuid
+             * @description The discussion.
+             */
+            discussion: string;
+            /** @description The group it is of. */
+            group: components["schemas"]["ActivityForumNamed"] | null;
+        };
+        /** @description A message. */
+        ActivityForumMessage: {
+            /** @description Whoever wrote the message it answers. */
+            answers_to: components["schemas"]["ActivityForumNamed"] | null;
+            /** @description Whoever wrote it. */
+            author: components["schemas"]["ActivityForumNamed"] | null;
+            /** @description Its text; empty when it was deleted. */
+            body: string;
+            /**
+             * Format: date-time
+             * @description When it was written.
+             */
+            created_at: string;
+            /** @description Whether it was deleted and stays for its answers. */
+            deleted: boolean;
+            /**
+             * Format: date-time
+             * @description When it was last changed.
+             */
+            edited_at: string | null;
+            /** @description Whoever changed it last, when it was not its author. */
+            edited_by: components["schemas"]["ActivityForumNamed"] | null;
+            /** @description Its files. */
+            files: components["schemas"]["ActivityForumMessageFile"][];
+            /**
+             * Format: uuid
+             * @description Its identifier.
+             */
+            id: string;
+            /** @description Whether the caller may delete it now. */
+            may_delete: boolean;
+            /** @description Whether the caller may change it now. */
+            may_edit: boolean;
+            /** @description Whether the caller did. */
+            mine: boolean;
+            /**
+             * Format: uuid
+             * @description The message it answers.
+             */
+            parent: string | null;
+            /** @description Whether only its author, whoever it is for and whoever answers in private read it. */
+            private: boolean;
+            /** @description Whoever it is for, when it is private. */
+            private_to: components["schemas"]["ActivityForumNamed"] | null;
+            /**
+             * Format: uuid
+             * @description The answer it hangs from, below which it is read; none when it hangs from none.
+             */
+            under: string | null;
+            /** @description Whether the caller has not read it. */
+            unread: boolean;
+            /**
+             * Format: int32
+             * @description Its version, to change it.
+             */
+            version: number;
+        };
+        /** @description A file of a message. */
+        ActivityForumMessageFile: {
+            /**
+             * Format: uuid
+             * @description The file.
+             */
+            id: string;
+            /** @description What it is. */
+            media_type: string;
+            /** @description Its name. */
+            name: string;
+            /**
+             * Format: int64
+             * @description Its size in bytes.
+             */
+            size: number;
+        };
+        /** @description A page of the messages of a discussion. */
+        ActivityForumMessages: {
+            /**
+             * Format: int64
+             * @description How many answers the caller reads before those of the page.
+             */
+            before: number;
+            /** @description The discussion they are of. */
+            discussion: components["schemas"]["ActivityForumDiscussion"];
+            /** @description The first message, which starts it, on the first page and on any other: none in a forum that is one discussion. */
+            first: components["schemas"]["ActivityForumMessage"] | null;
+            /** @description The answers, each followed by those that hang from it, the oldest first. */
+            items: components["schemas"]["ActivityForumMessage"][];
+            /** @description Where the next page starts, when there are more. */
+            next: string | null;
+            /** @description Where the page before ends, when there is one. */
+            previous: string | null;
+        };
+        /** @description Something with a name, a person or a group; without one when it is no longer there. */
+        ActivityForumNamed: {
+            /**
+             * Format: uuid
+             * @description Its identifier.
+             */
+            id: string;
+            /** @description Its name. */
+            name: string | null;
+        };
+        /** @description What the caller may do in a forum, whatever the discussion. */
+        ActivityForumRights: {
+            /** @description Answer to one person alone. */
+            answer_privately: boolean;
+            /** @description Close a discussion. */
+            close: boolean;
+            /** @description Lead it: read every answer and be held to no limit. */
+            lead: boolean;
+            /** @description Change and delete the messages of others. */
+            manage: boolean;
+            /** @description Put a discussion before the others. */
+            pin: boolean;
+        };
+        /** @description A message as it was before a change. */
+        ActivityForumVersion: {
+            /** @description Whoever left it so. */
+            author: components["schemas"]["ActivityForumNamed"] | null;
+            /** @description Its text. */
+            body: string;
+            /** @description The names of its files. */
+            files: string[];
+            /** @description The title of the discussion, for the message that starts it. */
+            title: string | null;
+            /**
+             * Format: date-time
+             * @description When.
+             */
+            written_at: string;
+        };
+        /** @description A page of what a message was before. */
+        ActivityForumVersions: {
+            /** @description What it was, the latest first. */
+            items: components["schemas"]["ActivityForumVersion"][];
+            /** @description Where the next page starts, when there are more. */
+            next: string | null;
         };
         /** @description A link as a person finds it. */
         ActivityLinkLink: {
@@ -11509,6 +12030,8 @@ export type components = {
             /** @description Its key, unique in the report. */
             key: string;
         };
+        /** @description How often a report is sent. */
+        ReportEvery: "week" | "month";
         /** @description A report somebody took to a file. */
         ReportExport: {
             /** @description What it was narrowed by. */
@@ -11547,6 +12070,8 @@ export type components = {
              * @description How many rows it has.
              */
             rows: number | null;
+            /** @description Whether it is of a report that is sent to the person. */
+            sent: boolean;
             /** @description Where it stands. */
             state: components["schemas"]["ReportExportState"];
         };
@@ -11607,6 +12132,16 @@ export type components = {
         };
         /** @description Where a report is read. */
         ReportPlace: "campus" | "course";
+        /** @description Somebody a report is sent to, or may be. */
+        ReportReader: {
+            /**
+             * Format: uuid
+             * @description The person.
+             */
+            account: string;
+            /** @description Their name, empty for whoever gave none. */
+            name: string;
+        };
         /** @description The grades of one person in a report. */
         ReportRow: {
             /**
@@ -11620,6 +12155,27 @@ export type components = {
             grades: components["schemas"]["Grade"][];
             /** @description The name they show. */
             name: string;
+        };
+        /** @description A report that is sent each week or each month. */
+        ReportSchedule: {
+            /** @description What it is narrowed by. */
+            choices: components["schemas"]["ReportChoices"];
+            /** @description How often it is sent. */
+            every: components["schemas"]["ReportEvery"];
+            /**
+             * Format: uuid
+             * @description The arrangement.
+             */
+            id: string;
+            /**
+             * Format: date-time
+             * @description When it is sent next.
+             */
+            next_at: string;
+            /** @description Who receives it, by name. */
+            people: components["schemas"]["ReportReader"][];
+            /** @description The report. */
+            report: string;
         };
         /** @description A request to join a course through an instance. */
         Request: {
@@ -16539,6 +17095,496 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    patch_activity_forum_discussions_id: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Any value; a request that changes something with a session cookie must carry it. */
+                "x-kampus": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /**
+                     * @description Whether it is closed; as it is without it.
+                     * @default null
+                     */
+                    closed?: boolean | null;
+                    /**
+                     * @description Whether it goes before the others; as it is without it.
+                     * @default null
+                     */
+                    pinned?: boolean | null;
+                };
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActivityForumDiscussion"];
+                };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_activity_forum_discussions_id_messages: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActivityForumMessages"];
+                };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    post_activity_forum_discussions_id_messages: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Any value; a request that changes something with a session cookie must carry it. */
+                "x-kampus": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description Its text. */
+                    body: string;
+                    /**
+                     * @description Its files, sent to `activity_forum.files`, in their order.
+                     * @default []
+                     */
+                    files?: string[];
+                    /**
+                     * Format: uuid
+                     * @description What names this sending: the same one again answers with what it wrote the first time.
+                     * @default null
+                     */
+                    key?: string | null;
+                    /**
+                     * Format: uuid
+                     * @description The message it answers; the one that starts the discussion without it.
+                     * @default null
+                     */
+                    parent?: string | null;
+                    /**
+                     * @description Whether it is for whoever wrote the message it answers, and nobody else.
+                     * @default false
+                     */
+                    private?: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActivityForumMessage"];
+                };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    post_activity_forum_discussions_id_reading: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Any value; a request that changes something with a session cookie must carry it. */
+                "x-kampus": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /**
+                     * Format: uuid
+                     * @description The first message shown after the one that starts the discussion; all from its start without it.
+                     * @default null
+                     */
+                    from?: string | null;
+                    /**
+                     * Format: uuid
+                     * @description The last one shown; all to its end without it.
+                     * @default null
+                     */
+                    through?: string | null;
+                };
+            };
+        };
+        responses: {
+            /** @description Done, with nothing to answer */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_activity_forum_forums_id: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActivityForumForum"];
+                };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_activity_forum_forums_id_discussions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActivityForumDiscussions"];
+                };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    post_activity_forum_forums_id_discussions: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Any value; a request that changes something with a session cookie must carry it. */
+                "x-kampus": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description The text of its first message. */
+                    body: string;
+                    /**
+                     * @description The files of the message, sent to `activity_forum.files`, in their order.
+                     * @default []
+                     */
+                    files?: string[];
+                    /**
+                     * @description The groups it is for, each with a discussion of its own; everybody without any.
+                     * @default []
+                     */
+                    groups?: string[];
+                    /**
+                     * Format: uuid
+                     * @description What names this sending: the same one again answers with what it wrote the first time.
+                     * @default null
+                     */
+                    key?: string | null;
+                    /** @description Its title. */
+                    title: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string[];
+                };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    post_activity_forum_forums_id_reading: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Any value; a request that changes something with a session cookie must carry it. */
+                "x-kampus": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done, with nothing to answer */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_activity_forum_forums_id_search: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActivityForumFound"][];
+                };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    put_activity_forum_messages_id: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Any value; a request that changes something with a session cookie must carry it. */
+                "x-kampus": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description Its text. */
+                    body: string;
+                    /**
+                     * @description Its files, in their order: those it had, and those just sent. The ones left out are deleted.
+                     * @default []
+                     */
+                    files?: string[];
+                    /**
+                     * @description The title of the discussion, for the message that starts it.
+                     * @default null
+                     */
+                    title?: string | null;
+                };
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActivityForumMessage"];
+                };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    delete_activity_forum_messages_id: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Any value; a request that changes something with a session cookie must carry it. */
+                "x-kampus": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done, with nothing to answer */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_activity_forum_messages_id_versions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActivityForumVersions"];
+                };
             };
             /** @description A problem (RFC 9457) */
             default: {
@@ -32059,6 +33105,260 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["WrittenToMany"];
                 };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_reports_scopes_scope_reports_code_readers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                code: string;
+                scope: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportReader"][];
+                };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    post_reports_scopes_scope_reports_code_schedules: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Any value; a request that changes something with a session cookie must carry it. */
+                "x-kampus": string;
+            };
+            path: {
+                code: string;
+                scope: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /**
+                     * @description What the report is narrowed by; its period is that of each sending.
+                     * @default {}
+                     */
+                    choices?: {
+                        /**
+                         * Format: uuid
+                         * @description An activity.
+                         */
+                        activity?: string | null;
+                        /**
+                         * Format: uint16
+                         * @description How many days must have gone by.
+                         */
+                        days?: number | null;
+                        /**
+                         * Format: date
+                         * @description The first day.
+                         */
+                        from?: string | null;
+                        /**
+                         * Format: uuid
+                         * @description A group.
+                         */
+                        group?: string | null;
+                        /** @description Words of a name. */
+                        search?: string | null;
+                        /** @description Which rows are shown. */
+                        show?: string | null;
+                        /**
+                         * Format: date
+                         * @description The last day.
+                         */
+                        to?: string | null;
+                    };
+                    /** @description How often it is sent. */
+                    every: "week" | "month";
+                    /** @description Who receives it. */
+                    people: string[];
+                };
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportSchedule"];
+                };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_reports_scopes_scope_schedules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                scope: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportSchedule"][];
+                };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    put_reports_scopes_scope_schedules_schedule: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Any value; a request that changes something with a session cookie must carry it. */
+                "x-kampus": string;
+            };
+            path: {
+                schedule: string;
+                scope: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /**
+                     * @description What the report is narrowed by; its period is that of each sending.
+                     * @default {}
+                     */
+                    choices?: {
+                        /**
+                         * Format: uuid
+                         * @description An activity.
+                         */
+                        activity?: string | null;
+                        /**
+                         * Format: uint16
+                         * @description How many days must have gone by.
+                         */
+                        days?: number | null;
+                        /**
+                         * Format: date
+                         * @description The first day.
+                         */
+                        from?: string | null;
+                        /**
+                         * Format: uuid
+                         * @description A group.
+                         */
+                        group?: string | null;
+                        /** @description Words of a name. */
+                        search?: string | null;
+                        /** @description Which rows are shown. */
+                        show?: string | null;
+                        /**
+                         * Format: date
+                         * @description The last day.
+                         */
+                        to?: string | null;
+                    };
+                    /** @description How often it is sent. */
+                    every: "week" | "month";
+                    /** @description Who receives it. */
+                    people: string[];
+                };
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportSchedule"];
+                };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    delete_reports_scopes_scope_schedules_schedule: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Any value; a request that changes something with a session cookie must carry it. */
+                "x-kampus": string;
+            };
+            path: {
+                schedule: string;
+                scope: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done, with nothing to answer */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description A problem (RFC 9457) */
             default: {
