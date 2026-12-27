@@ -222,6 +222,7 @@ impl Assignments {
             mine,
             counts,
             grades,
+            moves_dates: reviews && self.moves_dates(actor, scope).await?,
         })
     }
 

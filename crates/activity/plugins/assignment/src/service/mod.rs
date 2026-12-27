@@ -37,6 +37,7 @@
 //! holds here too, and every change of a piece of work goes one after another.
 
 mod archive;
+mod dates;
 mod files;
 mod grade;
 pub(crate) mod life;
@@ -66,6 +67,7 @@ use kampus_users::Users;
 use crate::module::NAME;
 use crate::permissions::{SUBMISSIONS_VIEW, SUBMIT};
 
+pub use dates::NewDates;
 pub use grade::{Grading, Quick};
 pub use review::Listing;
 pub use sheet::{Decimals, Sheet};
