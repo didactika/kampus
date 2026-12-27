@@ -167,6 +167,9 @@ impl Access {
     /// The people, among those given, who hold a permission in a scope, whatever the API token of the request
     /// carries: it is asked about them, not on their behalf.
     ///
+    /// Those with the same roles have the same answer, and in a course nearly everybody has the same ones, so it is decided
+    /// once for each set of roles that say something of the permission.
+    ///
     /// # Errors
     ///
     /// `unavailable` when the database fails.
@@ -192,11 +195,23 @@ impl Access {
                  select c.ancestor_id as id, c.depth, s.campus_id, s.frozen
                  from {closure} c join {scope} s on s.id = c.ancestor_id where c.descendant_id = $1
              ),
+             told as materialized (
+                 select p.role_id from {own} p where p.permission_code = $2
+                 union
+                 select v.role_id from path join {overrides} v on v.scope_id = path.id and v.permission_code = $2
+             ),
              held as materialized (
-                 select g.principal_id, g.id as grant_id, g.role_id, g.scope_id from {grant} g
-                 join {principal} p on p.id = g.principal_id and p.active
+                 select g.principal_id, g.role_id from {grant} g
                  where g.principal_id = any($3) and g.scope_id in (select id from path)
+                     and g.role_id in (select role_id from told)
                      and g.valid_from <= $4 and (g.valid_until is null or g.valid_until > $4)
+             ),
+             away as materialized (select id from {principal} where id = any($3) and not active),
+             alike as materialized (
+                 select row_number() over () as id, roles, array_agg(principal_id) as people from (
+                     select principal_id, array_agg(distinct role_id) as roles from held
+                     where principal_id not in (select id from away) group by principal_id
+                 ) one group by roles
              ),
              role_value as materialized (
                  select r.id as role_id, t.code = $5 as guest,
@@ -210,11 +225,12 @@ impl Access {
                          or not exists (select 1 from path below where below.campus_id is not null)
                      order by v.value = 'forbid' desc, path.depth limit 1
                  ) o on true
-                 where r.id in (select role_id from held)
+                 where r.id in (select unnest(roles) from alike)
              )
-             select h.principal_id, h.grant_id, h.role_id, h.scope_id, v.guest, v.own, v.set_value, v.set_at,
+             select a.id, case when v.role_id = a.roles[1] then a.people end as people, null::uuid as grant_id,
+                 v.role_id, $1 as scope_id, v.guest, v.own, v.set_value, v.set_at,
                  exists (select 1 from path where frozen) as frozen
-             from held h join role_value v on v.role_id = h.role_id",
+             from alike a join role_value v on v.role_id = any(a.roles)",
             closure = self.table("scope_closure"),
             scope = self.table("scope"),
             grant = self.table("grant"),
@@ -232,25 +248,33 @@ impl Access {
         .fetch_all(&mut *conn)
         .await
         .map_err(kampus_db::classify)?;
-        let mut facts: BTreeMap<PrincipalId, Facts> = BTreeMap::new();
+        let mut alike: BTreeMap<i64, (Vec<uuid::Uuid>, Facts)> = BTreeMap::new();
         for row in &rows {
-            facts
-                .entry(PrincipalId::from_uuid(row.get("principal_id")))
-                .or_insert_with(|| Facts {
+            let (people, facts) = alike.entry(row.get("id")).or_insert_with(|| {
+                let facts = Facts {
                     frozen: row.get("frozen"),
                     carried: true,
                     held: Vec::new(),
-                })
-                .held
-                .push(held(row, RoleId::from_uuid(row.get("role_id")))?);
+                };
+                (Vec::new(), facts)
+            });
+            people.extend(
+                row.get::<Option<Vec<uuid::Uuid>>, _>("people")
+                    .unwrap_or_default(),
+            );
+            facts.held.push(held(row, RoleId::from_uuid(row.get("role_id")))?);
         }
-        Ok(facts
-            .into_iter()
-            .filter_map(|(person, facts)| {
-                decide(&Actor::Principal(person), permission, &declared, &facts, false)
-                    .allowed
-                    .then_some(person)
-            })
-            .collect())
+        let mut holding = BTreeSet::new();
+        for (people, facts) in alike.into_values() {
+            let people = people.into_iter().map(PrincipalId::from_uuid);
+            let mut people = people.peekable();
+            let Some(one) = people.peek().copied() else {
+                continue;
+            };
+            if decide(&Actor::Principal(one), permission, &declared, &facts, false).allowed {
+                holding.extend(people);
+            }
+        }
+        Ok(holding)
     }
 }

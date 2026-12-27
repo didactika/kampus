@@ -59,3 +59,14 @@ What the query plans led to:
 - The visits of an activity were found by the activity and then sorted by person. The unique key is now activity, person, day and course, so the last visits of the 50 people of a page are 50 short reads of the key: from about 400 ms to 162 ms.
 - Three days in the past read the visits from the newest backwards until those days, because the cursor and the period were two conditions of which the index used one. The upper end of both is now one bound, and days in the past take what the newest take.
 - Who opened an activity is looked for in the whole course only when the report is narrowed to those who did or did not, and by the key alone.
+
+## Who may do something, of 20,000 people
+
+Date: 2026-12-27. The list of an assignment, the reports and the progress of a course ask who of its people may hand in, or take part, which is one query of the permissions for all of them. It answers with the roles of each person, so nearly the same answer 20,000 times over. Now the people with the same roles that say something of the permission are put together first, and each set of roles is decided once.
+
+The same course of 20,000 people, the query by itself, twelve times one after another on a machine that was also building:
+
+| | Fastest | Median |
+| --- | --- | --- |
+| Person by person | 106 ms | 147 ms |
+| Once for each set of roles | 56 ms | 72 ms |
