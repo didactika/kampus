@@ -732,7 +732,11 @@ impl<'b, 'm> Body<'b, 'm> {
         if let Some(variable) = self.known.variables.get_mut(php) {
             variable.held = Held::Value(Code::held(old.text.clone(), both));
         }
-        self.push(at, Out::Do(format!("{} = {}", old.text, value.own())))
+        let worth = value.own();
+        if worth == old.text {
+            return Ok(());
+        }
+        self.push(at, Out::Do(format!("{} = {worth}", old.text)))
     }
 
     /// A record whose fields are worked out where it is made, and not each time somebody reads them.

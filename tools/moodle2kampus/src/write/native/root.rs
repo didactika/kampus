@@ -45,11 +45,40 @@ use crate::write::{Options, notice};
 /// The versions of Kampus a converted plugin works with.
 const KAMPUS: &str = ">=0.1.0, <0.2.0";
 
+/// The crates of Kampus that the site for tests is made with.
+const SITE_CRATES: [&str; 10] = [
+    "access",
+    "activities",
+    "common",
+    "courses",
+    "db",
+    "events",
+    "files",
+    "identity",
+    "module",
+    "server",
+];
+
+/// The crates of others that the site for tests is made with.
+const SITE_OTHERS: [&str; 8] = [
+    "axum",
+    "http-body-util",
+    "serde_json",
+    "sqlx",
+    "tempfile",
+    "tokio",
+    "tower",
+    "uuid",
+];
+
 /// Writes the files.
 pub(super) fn write(files: &mut Crate<'_>, options: &Options) {
     library(files);
     descriptor(files);
     tests(files);
+    if files.model.has_service() {
+        whole(files, options);
+    }
     let head = notice::marked(files.model, options, "#");
     let packages = packages(files, options);
     files.files.add("Cargo.toml", format!("{head}{packages}"));
@@ -85,16 +114,19 @@ fn modules(model: &Model) -> Vec<&'static str> {
     found
 }
 
-/// The line that brings a module of the core.
-fn depends(module: &str, options: &Options) -> String {
-    if module == "access" {
-        "kampus-access.workspace = true\n".to_owned()
+/// The line that brings a crate of Kampus, which is at some path from the folder of the plugin.
+pub(crate) fn depends(module: &str, kampus: &str) -> String {
+    if matches!(module, "access" | "cache" | "common" | "db" | "module") {
+        format!("kampus-{module}.workspace = true\n")
     } else {
-        format!(
-            "kampus-{module} = {{ path = \"{}/crates/{module}\" }}\n",
-            options.kampus
-        )
+        format!("kampus-{module} = {{ path = \"{kampus}/crates/{module}\" }}\n")
     }
+}
+
+/// The line that says which versions of a module of the core the plugin needs; nothing for a crate without a version.
+pub(crate) fn requires(module: &str) -> Option<String> {
+    (!matches!(module, "cache" | "common" | "db" | "module"))
+        .then(|| format!("{module} = {}", quoted(KAMPUS)))
 }
 
 /// The modules whose tables those of the plugin refer to.
@@ -119,7 +151,7 @@ fn packages(files: &Crate<'_>, options: &Options) -> String {
         needed.push(format!("kampus-{}.workspace = true\n", identity.kind));
     }
     for module in modules(model) {
-        needed.push(depends(module, options));
+        needed.push(depends(module, &options.kampus));
     }
     let mut third = |name: &str, when: bool| {
         if when {
@@ -140,16 +172,7 @@ fn packages(files: &Crate<'_>, options: &Options) -> String {
     ] {
         third(name, files.uses(path));
     }
-    let mut tests = String::new();
-    if !typed {
-        tests.push_str(&format!("kampus-{}.workspace = true\n", identity.kind));
-    }
-    let used = modules(model);
-    for module in referenced(model) {
-        if !used.contains(&module) {
-            tests.push_str(&depends(module, options));
-        }
-    }
+    let tests = for_tests(model, options, &needed);
     format!(
         "[package]\nname = {}\ndescription = {}\nversion = {}\nedition.workspace = true\nrust-version.workspace = true\nlicense \
          = {}\npublish.workspace = true\n\n[package.metadata.kampus]\nkind = \"module\"\n\n[dependencies]\n{}{}\n[lints]\nworkspace \
@@ -165,6 +188,22 @@ fn packages(files: &Crate<'_>, options: &Options) -> String {
             format!("\n[dev-dependencies]\n{tests}")
         }
     )
+}
+
+/// What only the tests need, besides what the plugin does: its type, the modules whose tables it refers to, and what makes a
+/// whole site.
+fn for_tests(model: &Model, options: &Options, needed: &[String]) -> String {
+    let kampus = |module: &str| depends(module, &options.kampus);
+    let mut lines = vec![format!("kampus-{}.workspace = true\n", model.identity.kind)];
+    lines.extend(referenced(model).into_iter().map(kampus));
+    if model.has_service() {
+        lines.extend(SITE_CRATES.map(kampus));
+        lines.extend(SITE_OTHERS.map(|name| format!("{name}.workspace = true\n")));
+    }
+    lines.sort_unstable();
+    lines.dedup();
+    lines.retain(|line| !needed.contains(line));
+    lines.concat()
 }
 
 /// `version.toml`.
@@ -358,6 +397,27 @@ fn descriptor(files: &mut Crate<'_>) {
              NAME,\n    manifest: kampus_common::manifest!(),\n    summary: {},\n{fields}    ..Module::EMPTY\n}};\n",
             quoted(&model.identity.component),
             quoted(&model.identity.summary)
+        ),
+    );
+}
+
+/// `tests/integration`: the plugin in a whole site, which is where what reads the database is tested.
+fn whole(files: &mut Crate<'_>, options: &Options) {
+    let model = files.model;
+    let krate = package(model).replace('-', "_");
+    let service = &model.identity.service;
+    let kampus = &options.kampus;
+    let up = if kampus.starts_with('.') { "../../" } else { "" };
+    files.rust(
+        "tests/integration/main.rs",
+        "The integration tests of this crate, on a whole site with a database",
+        &format!(
+            "#![allow(\n    clippy::unwrap_used,\n    clippy::expect_used,\n    clippy::panic,\n    reason = \"a failing test stops \
+             on the first error\"\n)]\n\n#[path = \"{up}{kampus}/crates/activity/tests/support/mod.rs\"]\nmod support;\n\nuse \
+             {krate}::{{MODULE, {service}}};\nuse kampus_module::Module;\n\n/// The plugin, as a site takes it.\nstatic PLUGIN: \
+             Module = MODULE;\n\n#[tokio::test]\nasync fn a_site_takes_the_plugin() {{\n    let site = \
+             support::site::site().await.with_plugin(&PLUGIN).await;\n    let service: Result<{service}, _> = \
+             site.context.service();\n    assert!(service.is_ok());\n    site.drop().await;\n}}\n"
         ),
     );
 }

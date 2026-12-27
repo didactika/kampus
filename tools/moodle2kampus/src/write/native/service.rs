@@ -251,7 +251,9 @@ const SUPPORT: [(&str, &str); 9] = [
 fn used(code: &str, name: &str) -> bool {
     let called =
         name.starts_with(|c: char| c.is_ascii_lowercase()) && name.chars().all(char::is_alphanumeric);
-    let wanted = if called && name != "messages" {
+    let wanted = if name == "messages" {
+        format!("{name}::")
+    } else if called {
         format!("{name}(")
     } else {
         name.to_owned()
@@ -334,6 +336,9 @@ fn function(piece: &Piece) -> String {
     let mut allowed: Vec<&str> = Vec::new();
     if parameters.len() > 7 {
         allowed.push("clippy::too_many_arguments");
+    }
+    if logic.takes.iter().filter(|t| t.ty == "bool").count() > 3 {
+        allowed.push("clippy::fn_params_excessive_bools");
     }
     if logic.code.lines().count() > 70 {
         allowed.push("clippy::too_many_lines");

@@ -84,6 +84,7 @@ pub(super) fn bound(code: &Code) -> String {
             format!("{}.map(|at| at.as_offset_date_time())", code.piece())
         }
         Ty::Int if code.fixed.is_some() => format!("{}_i64", code.text),
+        Ty::List(_) if code.how == How::Free => code.text.clone(),
         _ => code.lend(),
     }
 }

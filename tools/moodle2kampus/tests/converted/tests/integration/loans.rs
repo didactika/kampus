@@ -34,14 +34,10 @@
 
 //! The converted register of loans: the functions the converter wrote do what those of the plugin did.
 
-use kampus_access::{Access, Actor, PrincipalId};
+use kampus_access::{Actor, PrincipalId};
 use kampus_common::{Clock, SystemClock};
-use kampus_events::Events;
 use kampus_local_loans::{Loans, MODULE, model::messages};
 use kampus_module::{Event, Module};
-use kampus_notify::Notify;
-use kampus_server::wiring::registry::MODULES;
-use kampus_settings::Settings;
 use serde_json::{Value, json};
 use uuid::Uuid;
 
@@ -67,21 +63,6 @@ struct Stage {
 /// Makes it.
 async fn stage() -> Stage {
     let site = site().await.with_plugin(&LOANS).await;
-    let modules: Vec<&Module> = MODULES.iter().copied().chain([&LOANS]).collect();
-    let access: Access = site.context.service().unwrap();
-    access.sync_modules(&modules).await.unwrap();
-    Events::new(site.db.clone())
-        .sync_declarations(&modules)
-        .await
-        .unwrap();
-    Settings::new(site.db.clone(), access)
-        .sync_declarations(&modules)
-        .await
-        .unwrap();
-    Notify::new(site.db.clone())
-        .sync_declarations(&modules)
-        .await
-        .unwrap();
     let course = site.course("LOANS").await;
     let learner = site.person("lea").await;
     site.enrol(&course, "learner", &[&learner]).await;

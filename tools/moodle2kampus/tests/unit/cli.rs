@@ -62,6 +62,18 @@ fn an_analysis_is_read_by_people_and_by_programs() {
 }
 
 #[test]
+fn what_kampus_offers_is_told_by_its_name() {
+    let answer = run(&["offers", "ScopeId", "takes_part"]);
+    let said = String::from_utf8(answer.stdout).unwrap();
+    assert!(answer.status.success());
+    assert!(said.starts_with("// kampus-access\n"), "{said}");
+    assert!(said.contains("pub struct ScopeId;"), "{said}");
+    assert!(said.contains("fn takes_part("), "{said}");
+    let answer = run(&["offers", "NobodyHasThis"]);
+    assert!(!answer.status.success());
+}
+
+#[test]
 fn a_failure_is_one_sentence() {
     let answer = run(&["analyse", "nowhere"]);
     assert!(!answer.status.success());

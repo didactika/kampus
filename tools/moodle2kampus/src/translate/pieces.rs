@@ -235,7 +235,7 @@ fn module_of_file(path: &str) -> String {
 /// The file of the service with a name, which is not one of those that are there already.
 fn module(named: &str) -> String {
     let named = name::free(name::snake(named));
-    if matches!(named.as_str(), "operations" | "jobs" | "listeners") {
+    if matches!(named.as_str(), "operations" | "jobs" | "listeners" | "service") {
         named + "_code"
     } else {
         named

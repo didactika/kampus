@@ -289,6 +289,13 @@ pub(super) fn values(text: &str, alone: &str) -> String {
     written
 }
 
+/// Where a mark of HTML ends, which is not at the arrow of a value inside it.
+fn closing(mark: &str) -> Option<usize> {
+    mark.match_indices('>')
+        .map(|(at, _)| at)
+        .find(|at| !mark[..*at].ends_with("$a-"))
+}
+
 /// A text without the marks of HTML, and whether it had any.
 fn without_tags(text: &str) -> (String, bool) {
     let mut clean = String::with_capacity(text.len());
@@ -297,7 +304,7 @@ fn without_tags(text: &str) -> (String, bool) {
     while let Some(start) = rest.find('<') {
         let after = &rest[start + 1..];
         let opens = after.starts_with(|c: char| c.is_ascii_alphabetic() || c == '/');
-        if let (true, Some(end)) = (opens, after.find('>')) {
+        if let (true, Some(end)) = (opens, closing(after)) {
             clean.push_str(&rest[..start]);
             let tag = &after[..end];
             if ["br", "p", "/p", "li", "/li", "div", "/div"]

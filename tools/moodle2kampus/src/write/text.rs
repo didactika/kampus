@@ -104,7 +104,7 @@ pub(super) fn comment(text: &str, indentation: usize, mark: &str) -> String {
 fn word(word: &str) -> String {
     let start = word.find(|c: char| c.is_alphanumeric() || c == '$').unwrap_or(0);
     let end = word
-        .rfind(|c: char| c.is_alphanumeric() || c == ')' && word.contains('('))
+        .rfind(|c: char| c.is_alphanumeric() || c == ')' && word[start..].contains('('))
         .map_or(word.len(), |at| {
             at + word[at..].chars().next().map_or(1, char::len_utf8)
         });
@@ -128,8 +128,13 @@ fn word(word: &str) -> String {
         && bare.chars().filter(|c| c.is_uppercase()).count() > 1
         && bare.contains(char::is_lowercase);
     let is_type = is_type || inside_capital;
-    if middle.contains(['_', '\\', '$', '<', '>', '[', ']', '*']) || middle.contains("::") || is_type {
-        format!("{}`{middle}`{}", &word[..start], &word[end..])
+    if middle.contains(['_', '\\', '$', '<', '>', '[', ']', '*'])
+        || middle.contains("::")
+        || middle.ends_with("()")
+        || is_type
+    {
+        let before = word[..start].trim_end_matches('\\');
+        format!("{before}`{middle}`{}", &word[end..])
     } else {
         word.replace(['<', '>', '[', ']'], "")
     }
