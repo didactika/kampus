@@ -153,6 +153,16 @@ export function Conversation({ place, forum, read, sent }: ConversationProps) {
       const told = await browserApi<Discussion>(path, { method: "PATCH", body: how });
       setNow((shown) => ({ ...shown, discussion: told }));
     });
+  const follow = () => {
+    const follows = !discussion.follows;
+    void reading.run(
+      async () => {
+        await browserApi(`${path}/following`, { method: "PUT", body: { follows } });
+        setNow((shown) => ({ ...shown, discussion: { ...shown.discussion, follows } }));
+      },
+      { done: t(follows ? "activity_forum.follow.on" : "activity_forum.follow.off") },
+    );
+  };
   const copy = async (message: Message) => {
     await navigator.clipboard.writeText(new URL(discussionHref(place.href, discussion.id, message.id), window.location.href).href);
     toast(t("activity_forum.link.copied"), "success");
@@ -229,6 +239,9 @@ export function Conversation({ place, forum, read, sent }: ConversationProps) {
               <PillSelect label={t("activity_forum.group")} icon="groups" value={discussion.id} onChange={(id) => go(discussionHref(place.href, id))} options={forum.main.map((one) => ({ value: one.discussion, label: one.group?.name ?? t("activity_forum.group.all") }))} />
             ) : null}
             <Box sx={{ flex: 1 }} />
+            <Button variant={discussion.follows ? "tonal" : "outlined"} icon={discussion.follows ? "notifications_active" : "notifications"} title={t("activity_forum.follow.lead")} disabled={viewing || reading.busy} onClick={follow}>
+              {t(discussion.follows ? "activity_forum.following" : "activity_forum.follow")}
+            </Button>
             {!viewing && (forum.rights.pin || forum.rights.close) ? (
               <ItemMenu
                 label={t("activity_forum.discussion.actions")}

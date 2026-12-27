@@ -39,7 +39,7 @@ import { expect, type Page } from "@playwright/test";
 import { test } from "./fixtures";
 import { created, type Somebody, takeAway } from "./people";
 import { furnished } from "./section";
-import { change, enrol, expectAccessible, stamp, t, tAccount, wayInto } from "./support";
+import { change, enrol, expectAccessible, read, stamp, t, tAccount, wayInto } from "./support";
 
 type Undo = (what: () => Promise<unknown>) => void;
 
@@ -51,7 +51,15 @@ async function talking(page: Page, browser: Parameters<typeof created>[1], undo:
   await enrol(page, await wayInto(page, undo, course, { name }), people.map(({ id }) => id));
   const module = await add("activity_forum", `Doubts ${name}`, settings);
   const [lea, max] = people as [Somebody, Somebody];
-  return { lea, max, module, forum: address(module) };
+  return { lea, max, course, module, forum: address(module) };
+}
+
+/** Lets nobody take back what they write in a course, so people are told of it without waiting. */
+async function toldAtOnce(page: Page, undo: Undo, course: string) {
+  const { scope } = await read<{ readonly scope: string }>(page, `/courses/courses/${course}`);
+  const setting = `/settings/scopes/${scope}/activity_forum.edit_minutes`;
+  await change(page, "PUT", setting, { value: 0 }, { "If-Match": '"0"' });
+  undo(() => change(page, "DELETE", setting));
 }
 
 /** Starts a discussion with the routes; its id. */
@@ -196,4 +204,37 @@ test("whoever teaches keeps the discussions in order", async ({ page, browser, u
   await page.getByRole("dialog", { name: tAccount("activity_forum.delete.title.whole") }).getByRole("button", { name: tAccount("activity_forum.delete") }).click();
   await expect(page.getByRole("link", { name: "The second" })).toBeVisible();
   await expect(page.getByRole("link", { name: "The first" })).toHaveCount(0);
+});
+
+test("somebody chooses what they are told of", async ({ page, browser, undo }) => {
+  const { lea, max, course, module, forum } = await talking(page, browser, undo, {});
+  await toldAtOnce(page, undo, course);
+  const learner = max.page;
+  await learner.goto(forum);
+  await learner.getByRole("button", { name: t("activity_forum.notices") }).click();
+  const asked = learner.getByRole("dialog", { name: t("activity_forum.notices.title") });
+  await expect(asked.getByRole("radio", { name: t("activity_forum.notices.mine") })).toBeChecked();
+  await asked.getByRole("radio", { name: t("activity_forum.notices.started.discussions") }).check();
+  await expectAccessible(learner);
+  await asked.getByRole("button", { name: t("activity_forum.save") }).click();
+  await expect(learner.getByText(t("activity_forum.notices.saved"))).toBeVisible();
+
+  const discussion = await started(lea.page, module.id, "The library");
+  await expect
+    .poll(async () => (await learner.goto("/notifications"), learner.getByText(t("activity_forum.discussion.notification")).count()), { timeout: 60_000 })
+    .toBe(1);
+  await learner.getByText(t("activity_forum.discussion.notification")).click();
+  await expect(learner.getByRole("heading", { name: "The library" })).toBeVisible();
+  await learner.getByRole("button", { name: t("activity_forum.follow"), exact: true }).click();
+  await expect(learner.getByText(t("activity_forum.follow.on"))).toBeVisible();
+  await learner.reload();
+  await expect(learner.getByRole("button", { name: t("activity_forum.following"), exact: true })).toBeVisible();
+
+  const answer = await answered(lea.page, discussion, "It opens at nine.");
+  await expect
+    .poll(async () => (await learner.goto("/notifications"), learner.getByText(t("activity_forum.answer.notification")).count()), { timeout: 60_000 })
+    .toBe(1);
+  await learner.getByText(t("activity_forum.answer.notification")).click();
+  await expect(learner).toHaveURL(new RegExp(`message=${answer}`));
+  await expect(saying(learner, "It opens at nine.")).toBeInViewport();
 });

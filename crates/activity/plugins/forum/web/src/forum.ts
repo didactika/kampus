@@ -44,6 +44,9 @@ import { listAddress, type PageAddress } from "@kampus/web/host/lists";
 /** A forum as the person finds it. */
 export type Forum = Schema<"ActivityForumForum">;
 
+/** What the person follows of a forum. */
+export type Following = Schema<"ActivityForumFollowing">;
+
 /** A discussion, and a page of them. */
 export type Discussion = Schema<"ActivityForumDiscussion">;
 export type Discussions = Schema<"ActivityForumDiscussions">;
@@ -148,7 +151,7 @@ export function shownOf(now: Messages, seen: ReadonlySet<string>): Shown[] {
 /** The words for what a forum refuses. */
 export function refusals(t: ReturnType<typeof useI18n>["t"]): Words {
   return Object.fromEntries(
-    ["answered", "too_late", "limit_reached", "already_started", "closed", "discussion_closed", "not_to_answer", "other_group", "discussion_not_found", "message_not_found", "message_invalid", "file_too_large"].map((code) => [
+    ["answered", "too_late", "limit_reached", "already_started", "closed", "discussion_closed", "not_to_answer", "other_group", "discussion_not_found", "message_not_found", "message_invalid", "file_too_large", "always_told"].map((code) => [
       `activity_forum.${code}`,
       t(`activity_forum.failed.${code}`),
     ]),
