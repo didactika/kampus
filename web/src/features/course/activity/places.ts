@@ -43,9 +43,12 @@ export const LIMITS = ["opens_at", "due_at", "cutoff_at", "closes_at", "time_lim
 /** One of them. */
 export type Limit = (typeof LIMITS)[number];
 
-/** `limitsOf(module.settings)`: what an activity limits; a time or a number of attempts of zero limits nothing. */
+/** `limitsOf(module.settings)`: what an activity limits; a time or a number of attempts of zero limits nothing, and one
+ * with a due date that may say until when it accepts work limits that too, for whoever has it said for them. */
 export function limitsOf(settings: Readonly<Record<string, unknown>>): readonly Limit[] {
-  return LIMITS.filter((key) => (key === "time_limit_seconds" || key === "attempts" ? Number(settings[key]) > 0 : typeof settings[key] === "string" && settings[key] !== ""));
+  const has = (key: Limit) => (key === "time_limit_seconds" || key === "attempts" ? Number(settings[key]) > 0 : typeof settings[key] === "string" && settings[key] !== "");
+  const dated = has("due_at") && "cutoff_at" in settings;
+  return LIMITS.filter((key) => has(key) || (key === "cutoff_at" && dated));
 }
 
 /** What the pages of an activity depend on. */

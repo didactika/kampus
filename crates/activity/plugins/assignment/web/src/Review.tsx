@@ -49,11 +49,13 @@ import Link from "next/link";
 import { useEffect, useRef } from "react";
 
 import { Button, Icon, SectionCard, StatusBadge } from "@kampus/ui";
-import { EmptyState, RichText, useI18n } from "@kampus/web/host/client";
+import { EmptyState, ItemMenu, RichText, useI18n } from "@kampus/web/host/client";
 
-import { type Around, type Asked, type Reviewing, type Rules, STANDING_TONES, standingOf, submissionsHref } from "./assignment";
+import { type Around, type Asked, type Dates, type Reviewing, type Rules, STANDING_TONES, standingOf, submissionsHref } from "./assignment";
 import { GradeForm } from "./GradeForm";
 import { HandedFiles } from "./HandedFiles";
+import { OwnDatesNote } from "./OwnDatesNote";
+import { useOwnDates } from "./useOwnDates";
 import { WhatHappened } from "./WhatHappened";
 
 /** The props of `Review`. */
@@ -72,13 +74,17 @@ export interface ReviewProps {
   readonly around: Around;
   /** What was asked of the list. */
   readonly asked: Asked;
+  /** The dates of the assignment itself, and whether they may give this person others. */
+  readonly dates: Dates;
+  readonly moves: boolean;
 }
 
 /** `<Review list={address} module={id} scope={scope} rules={rules} grades own={false} reviewing={work} around={around} asked={asked} />` */
-export function Review({ list, module, scope, rules, grades, own, reviewing, around, asked }: ReviewProps) {
+export function Review({ list, module, scope, rules, grades, own, reviewing, around, asked, dates, moves }: ReviewProps) {
   const { t, date, number } = useI18n();
   const { person, active, state, work, due_at: due, mark, history } = reviewing;
   const standing = standingOf({ state, to_grade: reviewing.to_grade, graded_at: mark?.graded_at });
+  const others = useOwnDates(module, dates, moves);
   const address = (key: string) => submissionsHref(list, asked, key);
   const previous = useRef<HTMLAnchorElement>(null);
   const next = useRef<HTMLAnchorElement>(null);
@@ -141,9 +147,11 @@ export function Review({ list, module, scope, rules, grades, own, reviewing, aro
               <StatusBadge tone={STANDING_TONES[standing]} label={t(`activity_assignment.standing.${standing}`)} />
               {work?.late ? <StatusBadge tone="danger" label={t("activity_assignment.late")} /> : null}
               {active ? null : <StatusBadge tone="neutral" label={t("activity_assignment.left.course")} />}
+              <ItemMenu label={t("activity_assignment.actions.of", { name: person.name })} actions={others.actions({ ...reviewing, name: person.name })} />
             </>
           }
         >
+          <OwnDatesNote own={reviewing.own_dates} reason />
           {work ? (
             <Stack spacing={2.5}>
               {state === "returned" && work.returned_note ? <Alert severity="info">{t("activity_assignment.returned.note", { note: work.returned_note })}</Alert> : null}
@@ -171,6 +179,7 @@ export function Review({ list, module, scope, rules, grades, own, reviewing, aro
           {history.length ? <WhatHappened history={history} /> : null}
         </Stack>
       </Box>
+      {others.dialog}
     </Stack>
   );
 }
