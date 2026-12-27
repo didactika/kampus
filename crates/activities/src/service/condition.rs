@@ -42,7 +42,7 @@ use std::future::Future;
 use std::pin::Pin;
 
 use kampus_access::{Actor, PrincipalId, ScopeId};
-use kampus_common::{Error, FieldError, Result};
+use kampus_common::{Error, FieldError, Result, Timestamp};
 use kampus_courses::{CourseId, SectionId};
 use kampus_module::{
     ConditionCheck, ConditionKindDeclaration, ConditionRead, ConditionTarget, ConditionWrite, ServiceContext,
@@ -52,8 +52,8 @@ use sqlx::{PgConnection, Row};
 
 use crate::permissions::{CONDITIONS_IGNORE, CONDITIONS_MANAGE};
 use crate::{
-    Activities, Availability, ConditionNode, Conditions, Module, ModuleId, Operator, Requirement, Restricted,
-    events, sql,
+    Activities, Availability, ConditionNode, Conditions, Module, ModuleId, ModuleState, Operator,
+    Requirement, Restricted, events, sql,
 };
 
 /// The most nodes a tree may have.
@@ -637,6 +637,46 @@ impl Activities {
             .await?;
         for module in modules.iter().filter(|m| ignored.contains(&m.scope)) {
             found.insert(module.id, open);
+        }
+        Ok(found)
+    }
+
+    /// Those, among some people who take part in a course, who may open one of its course modules now, whoever asks, for
+    /// what reaches many people at once: nobody while learners do not see it, and one by one only when access conditions
+    /// restrict it.
+    ///
+    /// # Errors
+    ///
+    /// `unavailable` when the database fails.
+    pub async fn open_to(
+        &self,
+        module: &Module,
+        people: &[PrincipalId],
+        services: &ServiceContext,
+    ) -> Result<Vec<PrincipalId>> {
+        let now = Timestamp::from_offset_date_time(time::OffsetDateTime::now_utc());
+        let section = self.courses.section(module.section).await?;
+        if module.state != ModuleState::Active
+            || !module.visibility.shown_at(now)
+            || !self.courses.shown(section.scope).await?
+        {
+            return Ok(Vec::new());
+        }
+        let above = self.courses.sections_above(&[module.section]).await?;
+        let targets: Vec<Restricted> = std::iter::once(Restricted::Module(module.id))
+            .chain(above.into_values().flatten().map(Restricted::Section))
+            .collect();
+        if self.trees(&targets).await?.is_empty() {
+            return Ok(people.to_vec());
+        }
+        let mut found = Vec::new();
+        for person in people {
+            let availability = self
+                .availability(&Actor::Principal(*person), module, services)
+                .await?;
+            if availability.available {
+                found.push(*person);
+            }
         }
         Ok(found)
     }
