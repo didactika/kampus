@@ -42,8 +42,9 @@ import { change, enrol, expectAccessible, read, self, SOON, stamp, t, tAccount, 
 /** The widget of what is left to do, and that of who is online. */
 const [UNFINISHED, ONLINE] = ["widget_unfinished", "widget_online"];
 
-/** Shows a widget alone on a kind of page of a scope. */
-const showing = (page: Page, scope: string, kind: string, widget: string) => change(page, "PUT", `/customise/scopes/${scope}/layouts/${kind}`, { placements: [{ widget, x: 0, y: 0, w: 4, h: 5 }] });
+/** Shows a widget on a kind of page of a scope, with nothing else but what that page always has. */
+const showing = (page: Page, scope: string, kind: string, widget: string, always: readonly string[] = []) =>
+  change(page, "PUT", `/customise/scopes/${scope}/layouts/${kind}`, { placements: [{ widget, x: 0, y: 0, w: 4, h: 5 }, ...always.map((name) => ({ widget: name, x: 4, y: 0, w: 8, h: 10 }))] });
 
 /** A visible course of the test with an activity its learners mark done themselves, taken away when the test ends. */
 async function course(page: Page, undo: (what: () => Promise<unknown>) => void) {
@@ -83,7 +84,7 @@ test("whoever teaches sees who is in the course now, but for those who chose not
   const { id, scope, way } = await course(admin, undo);
   const { page, id: account, name } = await person("Marta");
   await enrol(admin, way, [account]);
-  await showing(admin, scope, "courses.course", ONLINE!);
+  await showing(admin, scope, "courses.course", ONLINE!, ["widget_course_content"]);
   await page.goto(`/courses/${id}`);
   await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible(SOON);
   await expect(page.getByRole("region", { name: t("widget_online.name") }), "a learner does not see the people of the course").toHaveCount(0);
@@ -97,8 +98,8 @@ test("whoever teaches sees who is in the course now, but for those who chose not
 
   await page.goto("/account?tab=privacy");
   const shown = page.getByRole("switch", { name: t("privacy.online.show") });
-  await shown.uncheck();
-  await expect(shown).not.toBeChecked();
+  await shown.click();
+  await expect(shown).not.toBeChecked(SOON);
   await expect.poll(async () => (await read<Readonly<Record<string, unknown>>>(page, "/users/me/preferences"))["activities.shown_online"], SOON).toBe(false);
   await admin.goto(`/courses/${id}`);
   await expect(card.getByText(tAccount("widget_online.none"))).toBeVisible(SOON);
