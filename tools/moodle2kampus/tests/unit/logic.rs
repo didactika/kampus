@@ -431,3 +431,112 @@ fn what_is_begun_names_only_what_says_what_it_is() {
         "{code}"
     );
 }
+
+#[test]
+fn what_is_written_has_the_form_whoever_reads_it_expects() {
+    let model = plugin(
+        "/**
+         * The colours of the boxes.
+         *
+         * @return string[]
+         */
+        function local_sample_colours() {
+            $colours = [];
+            $colours[] = 'red';
+            $colours[] = 'green';
+            return $colours;
+        }
+        /**
+         * Whether a weight is of one of the closed kinds.
+         *
+         * @param int $weight The weight.
+         * @return bool
+         */
+        function local_sample_is_kind(int $weight): bool {
+            $kinds = [1, 2, 3];
+            return in_array($weight, $kinds);
+        }
+        /**
+         * Whether a weight is taken.
+         *
+         * @param int $weight The weight.
+         * @return bool
+         */
+        function local_sample_is_taken(int $weight): bool {
+            if ($weight > 10) {
+                return false;
+            } else if ($weight < 0) {
+                return false;
+            }
+            return true;
+        }
+        /**
+         * The weight that counts.
+         *
+         * @param int $weight The weight.
+         * @return int
+         */
+        function local_sample_counts(int $weight): int {
+            if ($weight < 0) {
+                $weight = 0;
+            }
+            if ($weight > 16) {
+                $weight = 16;
+            }
+            return $weight;
+        }",
+    );
+    let written = |name: &str| {
+        let piece = piece(&model, name);
+        assert_eq!(piece.logic.state, LogicState::Written, "{}", piece.logic.why);
+        code(piece)
+    };
+    let colours = written("colours");
+    assert_eq!(colours, "vec![\"red\".to_owned(), \"green\".to_owned()]");
+    let kind = written("is_kind");
+    assert!(kind.contains("[1, 2, 3]") && !kind.contains("vec!"), "{kind}");
+    let taken = written("is_taken");
+    assert!(taken.contains("if weight > 10 || weight < 0 {"), "{taken}");
+    let counts = written("counts");
+    assert!(counts.contains("weight.clamp(0, 16)"), "{counts}");
+}
+
+#[test]
+fn what_stops_says_which_values_nobody_reads() {
+    let model = plugin(
+        "/**
+         * Something of a box.
+         *
+         * @param int $weight The weight.
+         * @return mixed
+         */
+        function local_sample_stops(int $weight) {
+            if ($weight == 0) {
+                $weight = 5;
+            }
+            return local_other_thing($weight);
+        }",
+    );
+    let stops = piece(&model, "stops");
+    assert_eq!(stops.logic.state, LogicState::Partly, "{}", stops.logic.why);
+    let code = code(stops);
+    assert!(code.contains("let _ = &weight;"), "{code}");
+}
+
+#[test]
+fn a_name_of_the_code_goes_between_marks_in_the_documentation() {
+    let model = plugin(
+        "/**
+         * Watches \\local_sample\\event\\box_closed events (APCu) before die().
+         *
+         * @return bool
+         */
+        function local_sample_watches() {
+            return true;
+        }",
+    );
+    let written = write::write(&model, &write::Options::default()).unwrap();
+    let service = written.plugin.get("src/service/library.rs").unwrap();
+    let said = "/// Watches `local_sample\\event\\box_closed` events (`APCu`) before `die()`.";
+    assert!(service.contains(said), "{service}");
+}
