@@ -211,6 +211,7 @@ async fn whoever_chose_took_part_and_whoever_took_it_back_did_not() {
         services: &site.context,
     })
     .await
+    .unwrap()
     .unwrap();
     let who: Vec<String> = took_part.keys().map(ToString::to_string).collect();
     assert_eq!(who, [people[0].id.to_string()]);

@@ -51,6 +51,9 @@ const LOOKS: Readonly<Record<string, Look>> = {
   "notify.message_received": { icon: "mail", tone: "accent" },
   "records.grade_posted": { icon: "check_circle", tone: "success" },
   "progress.course_completed": { icon: "verified", tone: "success" },
+  "reports.sent": { icon: "table_view", tone: "info" },
+  "reports.not_sent": { icon: "table_view", tone: "warning" },
+  "reports.stopped": { icon: "table_view", tone: "warning" },
   "progress.state_decided": { icon: "trending_up", tone: "info" },
 };
 
@@ -73,9 +76,11 @@ export function aboutOf(payload: Payload): string {
   return [text(payload, "about"), text(payload, "course_name")].filter(Boolean).join(" · ");
 }
 
-/** Where a notification leads: the activity it names; the grades of its course, when it is of a record; or its course. None when it names none. */
+/** Where a notification leads: the report it tells of, in its course or in the campus; the activity it names; the grades of its course, when it is of a record; or its course. None when it names none. */
 export function placeOf(payload: Payload): string | null {
   const course = text(payload, "course");
+  const report = text(payload, "report");
+  if (report) return course ? `${courseHref(course, "reports")}/${report}` : `/admin/reports/${report}`;
   if (!course) return null;
   const module = text(payload, "module");
   if (module) return `/courses/${course}/activities/${module}`;

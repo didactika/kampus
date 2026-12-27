@@ -47,6 +47,7 @@ use kampus_courses::{
 };
 use kampus_db::{Database, Prefix, Upgrader};
 use kampus_files::Files;
+use kampus_identity::http::HttpSettings;
 use kampus_identity::permissions::ACCOUNT_READ;
 use kampus_identity::{FixedPolicies, Identity, MemoryCourier, Notice, PasswordCost, SecretKey};
 use kampus_module::{
@@ -97,6 +98,17 @@ static LIBRARY: Module = Module {
             ],
             writes_to: true,
             read: lent,
+        },
+        ReportDeclaration {
+            code: "library.returned",
+            summary: "The books that came back",
+            icon: "history",
+            place: ReportPlace::Campus,
+            permission: ACCOUNT_READ,
+            filters: &[ReportFilter::Period],
+            columns: &[ReportColumn::new("title", ReportHolds::Text)],
+            writes_to: false,
+            read: returned,
         },
         ReportDeclaration {
             code: "library.readers",
@@ -188,6 +200,11 @@ fn lent(ask: ReportAsk<'_>) -> ReportFuture<'_> {
     })
 }
 
+/// The books that came back, which are none.
+fn returned(_: ReportAsk<'_>) -> ReportFuture<'_> {
+    Box::pin(async move { Ok(ReportPage::default()) })
+}
+
 /// Whom the report was told it may tell of.
 fn readers(ask: ReportAsk<'_>) -> ReportFuture<'_> {
     Box::pin(async move {
@@ -267,7 +284,11 @@ pub(crate) async fn world() -> World {
         &kampus_customise::MODULE,
         &kampus_users::MODULE,
         &kampus_courses::MODULE,
+        &kampus_enrol::MODULE,
         &kampus_activities::MODULE,
+        &kampus_records::MODULE,
+        &kampus_progress::MODULE,
+        &kampus_notify::MODULE,
         &kampus_reports::MODULE,
     ];
     let schemas: Vec<_> = modules.iter().map(|m| m.schema()).collect();
@@ -320,6 +341,8 @@ pub(crate) async fn world() -> World {
         iterations: 1,
         parallelism: 1,
     });
+    let notify = kampus_notify::Notify::new(db.clone());
+    notify.sync_declarations(&modules).await.unwrap();
     let users = Users::new(db.clone(), access.clone(), identity.clone(), Vec::new());
     let services = ServiceContext::default()
         .with(db.clone())
@@ -330,6 +353,12 @@ pub(crate) async fn world() -> World {
         .with(activities)
         .with(identity.clone())
         .with(users)
+        .with(notify)
+        .with(HttpSettings {
+            site_url: "https://campus.example.org".to_owned(),
+            api_url: "https://campus.example.org/api/v1".to_owned(),
+            client_url: Some("https://campus.example.org/".to_owned()),
+        })
         .with(Modules::new(MODULES));
     let reports = Reports::new(&services).unwrap();
     let services = services.with(reports.clone());
@@ -460,7 +489,11 @@ impl World {
     pub(crate) async fn drop(self) {
         for module in [
             "reports",
+            "notify",
+            "progress",
+            "records",
             "activities",
+            "enrol",
             "courses",
             "users",
             "customise",

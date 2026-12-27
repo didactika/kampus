@@ -79,7 +79,10 @@ impl World {
 async fn the_reports_of_a_place_are_offered_to_whoever_may_read_them_there() {
     let w = world().await;
     let teacher = w.with_role("teacher").await;
-    assert_eq!(w.codes(&w.admin, false).await, ["library.lent", "library.broken"]);
+    assert_eq!(
+        w.codes(&w.admin, false).await,
+        ["library.lent", "library.returned", "library.broken"]
+    );
     assert_eq!(w.codes(&w.admin, true).await, ["library.readers"]);
     assert_eq!(w.codes(&teacher, true).await, ["library.readers"]);
     assert_eq!(w.codes(&w.learner, true).await, [""; 0]);

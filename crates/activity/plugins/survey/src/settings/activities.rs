@@ -36,10 +36,10 @@
 
 use kampus_activity::{
     ActivityKind, ActivitySetting, ActivityTypeDeclaration, CourseModuleHooks, PeopleHooks,
-    SummaryDeclaration, ValueKind, feature,
+    SummaryDeclaration, TakingPartDeclaration, ValueKind, feature,
 };
 
-use crate::permissions::RESPONSES_VIEW;
+use crate::permissions::{ANSWER, RESPONSES_VIEW};
 use crate::service::life::{self, KEPT};
 
 /// Whether nobody can tell who answered what.
@@ -116,6 +116,11 @@ pub const ACTIVITY_TYPES: &[ActivityTypeDeclaration] = &[ActivityTypeDeclaration
     summarise: Some(SummaryDeclaration {
         review: RESPONSES_VIEW,
         read: crate::service::summary::read,
+    }),
+    taking_part: Some(TakingPartDeclaration {
+        review: RESPONSES_VIEW,
+        take_part: ANSWER,
+        read: life::took_part,
     }),
     ..ActivityTypeDeclaration::EMPTY
 }];

@@ -98,3 +98,33 @@ test("whoever reads a report of people may write to them, and is told that they 
   await dialog.getByRole("button", { name: t("action.cancel") }).click();
   await expect(dialog).toBeHidden();
 });
+
+test("a report is sent each week or month to whoever may read it, changed and stopped", async ({ page }) => {
+  const { campus } = await self(page);
+  const [me] = await read<readonly { readonly account: string; readonly name: string }[]>(page, `/reports/scopes/${campus}/reports/users.absent/readers`);
+  const name = me!.name || t("messages.unnamed");
+  await page.goto("/admin/reports/users.absent");
+  await page.getByRole("button", { name: t("reports.schedule"), exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: t("reports.schedule") });
+  const arrange = dialog.getByRole("button", { name: t("reports.schedule.arrange") });
+  await expect(arrange).toBeDisabled();
+  await dialog.getByRole("list", { name: t("people.found") }).getByRole("button", { name, exact: true }).first().click(SOON);
+  await expect(dialog.getByRole("group", { name: t("people.chosen") })).toContainText(name);
+  await expectAccessible(page);
+  await arrange.click();
+  await expect(dialog).toBeHidden(SOON);
+  const list = page.getByRole("list", { name: t("reports.schedules") });
+  const row = list.getByRole("listitem").last();
+  await expect(row).toContainText(t("reports.schedule.week"), SOON);
+  await expect(row).toContainText(name);
+  const rows = await list.getByRole("listitem").count();
+  await row.getByRole("button", { name: t("reports.schedule.change") }).click();
+  await dialog.getByRole("combobox", { name: t("reports.schedule.every") }).click();
+  await page.getByRole("option", { name: t("reports.schedule.month"), exact: true }).click();
+  await dialog.getByRole("button", { name: t("reports.schedule.save") }).click();
+  await expect(dialog).toBeHidden(SOON);
+  await expect(list.getByText(t("reports.schedule.month")).last()).toBeVisible(SOON);
+  await list.getByRole("listitem").last().getByRole("button", { name: t("reports.schedule.stop") }).click();
+  await page.getByRole("dialog", { name: t("reports.schedule.stop.title") }).getByRole("button", { name: t("reports.schedule.stop") }).click();
+  await expect(rows > 1 ? list.getByRole("listitem") : list).toHaveCount(rows > 1 ? rows - 1 : 0, SOON);
+});

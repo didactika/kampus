@@ -34,7 +34,7 @@
 
 //! Reports of Kampus: every module offers its own, declared with what it may be narrowed by and its columns, and here
 //! they are listed for whoever may read them, read a page at a time with the rights of whoever asks at that moment, put
-//! in a file that is theirs for a week, and the people they tell of written to.
+//! in a file that is theirs for a week or sent each week or month, and the people they tell of written to.
 
 pub mod db;
 pub mod http;
@@ -50,7 +50,7 @@ use std::sync::Arc;
 
 use kampus_access::Access;
 use kampus_activities::Activities;
-use kampus_common::Result;
+use kampus_common::{Clock, Result, SystemClock};
 use kampus_courses::Courses;
 use kampus_db::Database;
 use kampus_module::strings::Strings;
@@ -58,8 +58,9 @@ use kampus_module::{Modules, ServiceContext};
 use kampus_settings::Settings;
 use kampus_users::Users;
 
-pub use model::{Export, ExportId, ExportState, Offered, Report};
+pub use model::{Every, Export, ExportId, ExportState, Offered, Reader, Report, Schedule, ScheduleId};
 pub use module::MODULE;
+pub(crate) use service::export::EXPORT_LIFETIME;
 
 /// The reports of an installation.
 #[derive(Clone)]
@@ -76,6 +77,8 @@ pub struct Reports {
     users: Users,
     /// Settings, for the time zone and the language of a campus.
     settings: Settings,
+    /// The clock, for when a report is sent.
+    clock: Arc<dyn Clock>,
     /// The modules of the campus, which declare the reports.
     modules: Modules,
     /// The texts of the reports, for their files.
@@ -106,8 +109,16 @@ impl Reports {
             users: services.service()?,
             settings: services.service()?,
             strings: Arc::new(Strings::of(modules.built())),
+            clock: Arc::new(SystemClock),
             modules,
         })
+    }
+
+    /// The reports with another clock.
+    #[must_use]
+    pub fn with_clock(mut self, clock: Arc<dyn Clock>) -> Self {
+        self.clock = clock;
+        self
     }
 
     /// The quoted name of a table of this module.
