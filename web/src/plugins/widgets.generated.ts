@@ -42,7 +42,9 @@ import { widget as widget_course_progress } from "@kampus/widget-course-progress
 import { widget as widget_course_summary } from "@kampus/widget-course-summary";
 import { widget as widget_my_courses } from "@kampus/widget-my-courses";
 import { widget as widget_notifications } from "@kampus/widget-notifications";
+import { widget as widget_online } from "@kampus/widget-online";
 import { widget as widget_text } from "@kampus/widget-text";
+import { widget as widget_unfinished } from "@kampus/widget-unfinished";
 import { widget as widget_upcoming } from "@kampus/widget-upcoming";
 import { widget as widget_welcome } from "@kampus/widget-welcome";
 
@@ -55,7 +57,9 @@ export const WIDGETS: Readonly<Record<string, WidgetPlugin>> = {
   [widget_course_summary.code]: widget_course_summary,
   [widget_my_courses.code]: widget_my_courses,
   [widget_notifications.code]: widget_notifications,
+  [widget_online.code]: widget_online,
   [widget_text.code]: widget_text,
+  [widget_unfinished.code]: widget_unfinished,
   [widget_upcoming.code]: widget_upcoming,
   [widget_welcome.code]: widget_welcome,
 };

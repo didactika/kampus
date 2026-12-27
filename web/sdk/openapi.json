@@ -8608,6 +8608,53 @@
         ],
         "type": "object"
       },
+      "Online": {
+        "description": "Who is in a course now.",
+        "properties": {
+          "minutes": {
+            "description": "Within how many minutes they opened something.",
+            "format": "int32",
+            "type": "integer"
+          },
+          "people": {
+            "description": "The first of them by name.",
+            "items": {
+              "$ref": "#/components/schemas/OnlinePerson"
+            },
+            "type": "array"
+          },
+          "total": {
+            "description": "How many they are, whoever asks left out.",
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "minutes",
+          "total",
+          "people"
+        ],
+        "type": "object"
+      },
+      "OnlinePerson": {
+        "description": "Somebody who is in a course now.",
+        "properties": {
+          "account": {
+            "description": "Their account.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "name": {
+            "description": "The name they show.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "account",
+          "name"
+        ],
+        "type": "object"
+      },
       "Operator": {
         "description": "How the children of a node of a tree of conditions combine.",
         "oneOf": [
@@ -14892,6 +14939,68 @@
         ],
         "type": "object"
       },
+      "Unfinished": {
+        "description": "What somebody has left to do in some courses.",
+        "properties": {
+          "activities": {
+            "description": "The first of them, those due first.",
+            "items": {
+              "$ref": "#/components/schemas/UnfinishedActivity"
+            },
+            "type": "array"
+          },
+          "total": {
+            "description": "How many activities they are.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total",
+          "activities"
+        ],
+        "type": "object"
+      },
+      "UnfinishedActivity": {
+        "description": "An activity somebody has left to do.",
+        "properties": {
+          "course": {
+            "description": "Its course.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "course_module": {
+            "description": "The course module.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "due_at": {
+            "description": "When it is due for them, when it has a date.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "title": {
+            "description": "Its title.",
+            "type": "string"
+          },
+          "type": {
+            "description": "Its type.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "course",
+          "course_module",
+          "type",
+          "title",
+          "due_at"
+        ],
+        "type": "object"
+      },
       "Upload": {
         "description": "An upload: permission to send one file into an area, for a while.",
         "properties": {
@@ -20149,6 +20258,55 @@
           }
         ],
         "summary": "When each of some people was last in a course: query `account`, once for each, up to a hundred",
+        "tags": [
+          "activities"
+        ]
+      }
+    },
+    "/activities/courses/{id}/online": {
+      "get": {
+        "operationId": "get_activities_courses_id_online",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Online"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "Who is in a course now, among the people of its list the caller may see (query `limit`)",
         "tags": [
           "activities"
         ]
@@ -47018,6 +47176,46 @@
           }
         ],
         "summary": "How far the caller has gone through each of some courses: query `course`, once for each, up to a hundred; one where progress does not follow the caller is left out",
+        "tags": [
+          "progress"
+        ]
+      }
+    },
+    "/progress/unfinished": {
+      "get": {
+        "operationId": "get_progress_unfinished",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Unfinished"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "What the caller has left to do in some courses, what is due first: query `course`, once for each, up to a hundred, and `limit`, ten when it is not said and fifty at most",
         "tags": [
           "progress"
         ]

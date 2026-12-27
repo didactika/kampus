@@ -658,6 +658,23 @@ export type paths = {
         patch?: never;
         trace?: never;
     };
+    "/activities/courses/{id}/online": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Who is in a course now, among the people of its list the caller may see (query `limit`) */
+        get: operations["get_activities_courses_id_online"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/activities/courses/{id}/overview": {
         parameters: {
             query?: never;
@@ -5332,6 +5349,23 @@ export type paths = {
         };
         /** How far the caller has gone through each of some courses: query `course`, once for each, up to a hundred; one where progress does not follow the caller is left out */
         get: operations["get_progress_my_courses"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/progress/unfinished": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What the caller has left to do in some courses, what is due first: query `course`, once for each, up to a hundred, and `limit`, ten when it is not said and fifty at most */
+        get: operations["get_progress_unfinished"];
         put?: never;
         post?: never;
         delete?: never;
@@ -10180,6 +10214,31 @@ export type components = {
             /** @description What it asks for. */
             summary: string;
         };
+        /** @description Who is in a course now. */
+        Online: {
+            /**
+             * Format: int32
+             * @description Within how many minutes they opened something.
+             */
+            minutes: number;
+            /** @description The first of them by name. */
+            people: components["schemas"]["OnlinePerson"][];
+            /**
+             * Format: int64
+             * @description How many they are, whoever asks left out.
+             */
+            total: number;
+        };
+        /** @description Somebody who is in a course now. */
+        OnlinePerson: {
+            /**
+             * Format: uuid
+             * @description Their account.
+             */
+            account: string;
+            /** @description The name they show. */
+            name: string;
+        };
         /** @description How the children of a node of a tree of conditions combine. */
         Operator: "all" | "any" | "not" | "leaf";
         /** @description Where a resolved customisation came from. */
@@ -12765,6 +12824,38 @@ export type components = {
             /** @description Whether few people change it, so the editor offers it closed under *More options*. */
             more: boolean;
         };
+        /** @description What somebody has left to do in some courses. */
+        Unfinished: {
+            /** @description The first of them, those due first. */
+            activities: components["schemas"]["UnfinishedActivity"][];
+            /**
+             * Format: uint32
+             * @description How many activities they are.
+             */
+            total: number;
+        };
+        /** @description An activity somebody has left to do. */
+        UnfinishedActivity: {
+            /**
+             * Format: uuid
+             * @description Its course.
+             */
+            course: string;
+            /**
+             * Format: uuid
+             * @description The course module.
+             */
+            course_module: string;
+            /**
+             * Format: date-time
+             * @description When it is due for them, when it has a date.
+             */
+            due_at: string | null;
+            /** @description Its title. */
+            title: string;
+            /** @description Its type. */
+            type: string;
+        };
         /** @description An upload: permission to send one file into an area, for a while. */
         Upload: {
             /** @description The area. */
@@ -15309,6 +15400,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LastVisits"];
+                };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_activities_courses_id_online: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Online"];
                 };
             };
             /** @description A problem (RFC 9457) */
@@ -30239,6 +30361,35 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CourseAdvance"][];
+                };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_progress_unfinished: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Unfinished"];
                 };
             };
             /** @description A problem (RFC 9457) */

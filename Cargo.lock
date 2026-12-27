@@ -2295,6 +2295,7 @@ dependencies = [
  "kampus-courses",
  "kampus-customise",
  "kampus-db",
+ "kampus-enrol",
  "kampus-events",
  "kampus-files",
  "kampus-identity",
@@ -3357,7 +3358,9 @@ dependencies = [
  "kampus-widget-course-summary",
  "kampus-widget-my-courses",
  "kampus-widget-notifications",
+ "kampus-widget-online",
  "kampus-widget-text",
+ "kampus-widget-unfinished",
  "kampus-widget-upcoming",
  "kampus-widget-welcome",
  "metrics",
@@ -3569,7 +3572,27 @@ dependencies = [
 ]
 
 [[package]]
+name = "kampus-widget-online"
+version = "0.1.0"
+dependencies = [
+ "kampus-common",
+ "kampus-db",
+ "kampus-module",
+ "kampus-widget",
+]
+
+[[package]]
 name = "kampus-widget-text"
+version = "0.1.0"
+dependencies = [
+ "kampus-common",
+ "kampus-db",
+ "kampus-module",
+ "kampus-widget",
+]
+
+[[package]]
+name = "kampus-widget-unfinished"
 version = "0.1.0"
 dependencies = [
  "kampus-common",

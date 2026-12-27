@@ -52,6 +52,7 @@
  *   `FileInPlace` in the page, when `shownAs` says that a browser can; `signedUrl` gives a link that reads it for a few
  *   minutes and `downloadUrl` one that saves it.
  * - Seeing as another role: `useViewing` says whether the person sees the page so, when nothing can be changed.
+ * - Cards: `SideCard` is one of the side of a page, with its icon and its heading.
  * - The words of the campus for what its modules name: `useTerms`.
  * - The address of an activity and of the pages of its own: `activityHref`.
  */
@@ -90,6 +91,7 @@ export { linksTo, type LinkedFile } from "../features/files/links";
 export { FileThumbnail } from "../features/files/FileThumbnail";
 export { sizeText, uploadFile, uploadWords, type Destination, type FileView, type Sending } from "../features/files/upload";
 export { useViewing } from "../features/view-as/Viewing";
+export { SideCard } from "../features/course/CourseCards";
 export { CourseCard } from "../features/courses/CourseCard";
 export { CourseProgress } from "../features/courses/CourseProgress";
 export { useTerms } from "../features/terms/useTerms";

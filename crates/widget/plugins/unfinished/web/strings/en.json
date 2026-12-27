@@ -1,0 +1,10 @@
+{
+  "widget_unfinished.about": "The activities the person has not done yet, those due first: of their {courses.course:many} on their home, of the {courses.course} on its page",
+  "widget_unfinished.due": "Due",
+  "widget_unfinished.late": "Late",
+  "widget_unfinished.more.one": "And one more",
+  "widget_unfinished.more.other": "And {n} more",
+  "widget_unfinished.name": "Left to do",
+  "widget_unfinished.none": "Nothing is left to do",
+  "widget_unfinished.setting.limit": "Activities shown"
+}

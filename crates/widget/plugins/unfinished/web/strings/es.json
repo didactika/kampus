@@ -1,0 +1,10 @@
+{
+  "widget_unfinished.about": "Las actividades que la persona aún no ha hecho, primero las que vencen antes: las de sus {courses.course:many} en su inicio y las {courses.course:del} en su página",
+  "widget_unfinished.due": "Vence",
+  "widget_unfinished.late": "Con retraso",
+  "widget_unfinished.more.one": "Y una más",
+  "widget_unfinished.more.other": "Y {n} más",
+  "widget_unfinished.name": "Pendiente de hacer",
+  "widget_unfinished.none": "No queda nada por hacer",
+  "widget_unfinished.setting.limit": "Actividades mostradas"
+}
