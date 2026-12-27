@@ -37,9 +37,11 @@
 
 use std::collections::BTreeMap;
 
-use kampus_access::{Actor, PrincipalId};
+use kampus_access::{Actor, PrincipalId, Value};
+use kampus_activities::permissions::EXCEPTION_MANAGE;
 use kampus_activities::{ModuleFields, Target, Values};
 use kampus_common::{ErrorKind, Timestamp};
+use kampus_courses::permissions::GROUPS_ACCESS_ALL;
 use kampus_courses::{GroupFields, GroupVisibility, Place, Visibility};
 use kampus_module::{
     ActivityKind, ActivitySetting, ActivityTypeDeclaration, CourseModuleHooks, Module, ValueKind,
@@ -596,5 +598,76 @@ async fn it_is_closed_to_everybody_once_the_longest_exception_ends() {
         .unwrap();
     assert!(!closed("2030-01-11T10:00:00Z").await, "somebody has longer");
     assert!(closed("2030-01-12T10:00:00Z").await);
+    w.drop().await;
+}
+
+/// Makes somebody teach the course who may give exceptions, without access to every group.
+async fn let_teach(w: &World, who: &Actor) {
+    let access = kampus_access::Access::new(w.db.clone(), std::sync::Arc::new(kampus_common::SystemClock));
+    let role = {
+        let mut conn = w.db.pool().acquire().await.unwrap();
+        access
+            .campus_role_in(&mut conn, w.course.campus, "non_editing_teacher")
+            .await
+            .unwrap()
+    };
+    access
+        .grant_for_module("enrol", role, w.course.scope, person(who), None)
+        .await
+        .unwrap();
+    for (permission, value) in [(EXCEPTION_MANAGE, Value::Allow), (GROUPS_ACCESS_ALL, Value::Deny)] {
+        access
+            .set_override(&w.admin, w.course.scope, role, permission, Some(value))
+            .await
+            .unwrap();
+    }
+}
+
+#[tokio::test]
+async fn in_separate_groups_exceptions_are_given_only_to_ones_own_groups_and_their_people() {
+    let w = world().await;
+    let quiz = w.add_quiz().await;
+    let_teach(&w, &w.learner).await;
+    let assistant = &w.learner;
+    let somebody = person(&w.admin);
+    let mine = group(&w, "Red").await;
+    let other = group(&w, "Blue").await;
+    w.courses
+        .add_member(&w.admin, mine.id, person(assistant))
+        .await
+        .unwrap();
+    w.courses.add_member(&w.admin, other.id, somebody).await.unwrap();
+    let twice = Values {
+        attempts: Some(2),
+        ..Values::default()
+    };
+    let give = async |target| {
+        w.activities
+            .set_exception(assistant, quiz, target, twice, None)
+            .await
+            .map_err(|error| error.kind())
+    };
+    let theirs = give(Target::Person(somebody)).await.unwrap();
+    let group_of_others = give(Target::Group(other.id)).await.unwrap();
+
+    w.set_group_mode(w.course.scope, "separate").await;
+    for target in [Target::Person(somebody), Target::Group(other.id)] {
+        assert_eq!(give(target).await.unwrap_err(), ErrorKind::PermissionDenied);
+    }
+    for id in [theirs.id, group_of_others.id] {
+        let refused = w.activities.remove_exception(assistant, id).await.unwrap_err();
+        assert_eq!(refused.kind(), ErrorKind::PermissionDenied);
+    }
+    let asked = w.activities.effective_values_for(assistant, quiz, somebody).await;
+    assert_eq!(asked.unwrap_err().kind(), ErrorKind::PermissionDenied);
+    let own = give(Target::Group(mine.id)).await.unwrap();
+    let listed = w.activities.exceptions(assistant, quiz).await.unwrap();
+    assert_eq!(listed.iter().map(|e| e.id).collect::<Vec<_>>(), [own.id]);
+    assert_eq!(w.activities.exceptions(&w.admin, quiz).await.unwrap().len(), 3);
+
+    w.courses.add_member(&w.admin, mine.id, somebody).await.unwrap();
+    give(Target::Person(somebody)).await.unwrap();
+    assert_eq!(w.activities.exceptions(assistant, quiz).await.unwrap().len(), 2);
+    w.activities.remove_exception(assistant, own.id).await.unwrap();
     w.drop().await;
 }

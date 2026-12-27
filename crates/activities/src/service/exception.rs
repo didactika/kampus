@@ -37,11 +37,12 @@
 //! one place: their own exception wins, setting by setting; otherwise, among the groups they belong to, the
 //! most generous value of each setting; otherwise the value of the course module.
 
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 
 use kampus_access::{Actor, PrincipalId};
 use kampus_common::{Error, ErrorKind, FieldError, Result, Timestamp};
 use kampus_courses::GroupId;
+use kampus_courses::permissions::GROUPS_ACCESS_ALL;
 use kampus_module::feature;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -260,6 +261,44 @@ fn not_on_module(values: &Values, own: &Values, ends: bool) -> Vec<FieldError> {
     .collect()
 }
 
+/// What is wrong with the values of an exception of a course module, by what the course module limits.
+fn problems_of(values: &Values, own: &Values, ends: bool) -> Vec<FieldError> {
+    let mut problems = not_on_module(values, own, ends);
+    if values.is_empty() {
+        problems.push(FieldError::new("values", "required"));
+    }
+    if let (Some(opens), Some(closes)) = (values.opens_at, values.closes_at)
+        && closes <= opens
+    {
+        problems.push(FieldError::new("closes_at", "after_opens_at"));
+    }
+    if values.time_limit_seconds.is_some_and(|t| t <= 0) {
+        problems.push(FieldError::new("time_limit_seconds", "positive"));
+    }
+    if values.attempts.is_some_and(|a| a < 0) {
+        problems.push(FieldError::new("attempts", "min"));
+    }
+    problems
+}
+
+/// Whom somebody may give exceptions to when groups work apart.
+struct Reached {
+    /// The people of their groups.
+    people: BTreeSet<PrincipalId>,
+    /// Their groups.
+    groups: Vec<GroupId>,
+}
+
+impl Reached {
+    /// Whether a person or a group is among them.
+    fn holds(&self, target: Target) -> bool {
+        match target {
+            Target::Person(person) => self.people.contains(&person),
+            Target::Group(group) => self.groups.contains(&group),
+        }
+    }
+}
+
 impl Activities {
     /// Whether a course module takes exceptions: its type supports them and it sets a date, a time limit
     /// or a number of attempts for them to change, or its type keeps a last moment, which may be set for
@@ -346,22 +385,9 @@ impl Activities {
     ) -> Result<Exception> {
         let stored = self.stored(module).await?;
         self.access.require(actor, EXCEPTION_MANAGE, stored.scope).await?;
+        self.require_reaching(actor, &stored, target).await?;
         self.require_exceptions(&stored)?;
-        let mut problems = not_on_module(&values, &limits(&stored), self.ends(&stored));
-        if values.is_empty() {
-            problems.push(FieldError::new("values", "required"));
-        }
-        if let (Some(opens), Some(closes)) = (values.opens_at, values.closes_at)
-            && closes <= opens
-        {
-            problems.push(FieldError::new("closes_at", "after_opens_at"));
-        }
-        if values.time_limit_seconds.is_some_and(|t| t <= 0) {
-            problems.push(FieldError::new("time_limit_seconds", "positive"));
-        }
-        if values.attempts.is_some_and(|a| a < 0) {
-            problems.push(FieldError::new("attempts", "min"));
-        }
+        let mut problems = problems_of(&values, &limits(&stored), self.ends(&stored));
         if let Target::Group(group) = target {
             let course = self.courses.section(stored.section).await?.course;
             if !self
@@ -455,8 +481,37 @@ impl Activities {
         self.access
             .require_while_frozen(actor, EXCEPTION_MANAGE, stored.scope)
             .await?;
+        let reached = self.reached(actor, &stored).await?;
         let mut conn = self.db.pool().acquire().await.map_err(kampus_db::classify)?;
-        self.exceptions_in(&mut conn, module).await
+        let mut found = self.exceptions_in(&mut conn, module).await?;
+        found.retain(|one| reached.as_ref().is_none_or(|reached| reached.holds(one.target)));
+        Ok(found)
+    }
+
+    /// Whom an actor may give exceptions to in a course module: anybody, or in separate groups, without
+    /// `courses.groups.access_all`, their own groups and the people in them.
+    async fn reached(&self, actor: &Actor, module: &Module) -> Result<Option<Reached>> {
+        let course = self.courses.section(module.section).await?.course;
+        let Some(people) = self.kept_to(actor, course, module.scope).await? else {
+            return Ok(None);
+        };
+        let groups = match principal(actor) {
+            Some(me) => self.courses.groups_of(course, PrincipalId::from_uuid(me)).await?,
+            None => Vec::new(),
+        };
+        Ok(Some(Reached { people, groups }))
+    }
+
+    /// Fails unless an actor may give an exception of a course module to somebody.
+    async fn require_reaching(&self, actor: &Actor, module: &Module, target: Target) -> Result<()> {
+        if self
+            .reached(actor, module)
+            .await?
+            .is_none_or(|reached| reached.holds(target))
+        {
+            return Ok(());
+        }
+        Err(Error::permission_denied("access.denied").with_param("permission", GROUPS_ACCESS_ALL))
     }
 
     /// The exceptions of a course module for its groups, whoever asks.
@@ -528,17 +583,21 @@ impl Activities {
     ///
     /// `not_found` (`activities.exception_not_found`), `permission_denied`.
     pub async fn remove_exception(&self, actor: &Actor, id: ExceptionId) -> Result<()> {
-        let module: Option<uuid::Uuid> = sqlx::query_scalar(sql(format!(
-            "select course_module_id from {} where id = $1",
+        let row = sqlx::query(sql(format!(
+            "select {COLUMNS} from {} where id = $1",
             self.table("exception")
         )))
         .bind(id.as_uuid())
         .fetch_optional(self.db.pool())
         .await
         .map_err(kampus_db::classify)?;
-        let module = module.ok_or_else(|| Error::not_found("activities.exception_not_found"))?;
-        let stored = self.stored(ModuleId::from_uuid(module)).await?;
+        let found = row
+            .as_ref()
+            .map(exception)
+            .ok_or_else(|| Error::not_found("activities.exception_not_found"))?;
+        let stored = self.stored(found.module).await?;
         self.access.require(actor, EXCEPTION_MANAGE, stored.scope).await?;
+        self.require_reaching(actor, &stored, found.target).await?;
         let mut tx = self.db.begin().await?;
         let row = sqlx::query(sql(format!(
             "delete from {} where id = $1 returning {COLUMNS}",
@@ -732,7 +791,7 @@ impl Activities {
     /// # Errors
     ///
     /// `not_found` for a course module the actor does not see, `permission_denied` when asking about
-    /// someone else without the permission.
+    /// someone else without the permission, or of no group of theirs when groups work apart.
     pub async fn effective_values_for(
         &self,
         actor: &Actor,
@@ -743,6 +802,8 @@ impl Activities {
         if principal(actor) != Some(account.as_uuid()) {
             self.access
                 .require_while_frozen(actor, EXCEPTION_MANAGE, stored.scope)
+                .await?;
+            self.require_reaching(actor, &stored, Target::Person(account))
                 .await?;
         }
         self.effective_values(module, account).await

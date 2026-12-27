@@ -58,6 +58,7 @@ Every activity with dates, attempts, time limits or submissions accepts exceptio
 | A2 | — | The group is deleted | Its exceptions go with it, with an event (RN-087) | Success |
 | A3 | 1 | The course module sets no date, time limit or attempts, and its type has no last moment to hand in | Exceptions are not offered; a request is refused (`activities.exceptions_not_needed`, RN-084) | Failure |
 | A4 | 3 | The exception changes a date or a limit the course module does not set, other than the last moment to hand in of a type that has one | Refuses that value (`not_on_module`, RN-084) | Failure |
+| A5 | 1 | Groups work apart, and the person or the group is not of the actor's own groups | Neither lists it nor takes it (`access.denied`, RN-056) | Failure |
 
 ## Business rules
 
@@ -67,6 +68,7 @@ Every activity with dates, attempts, time limits or submissions accepts exceptio
 | RN-085 | Person xor group, unique |
 | RN-086 | Precedence |
 | RN-087 | Group deletion |
+| RN-056 | Separate groups |
 
 ## Specification
 

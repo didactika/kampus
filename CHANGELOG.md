@@ -262,6 +262,7 @@ All notable changes to Kampus are recorded here, following [Keep a Changelog](ht
 
 ### Fixed
 
+- In separate groups, whoever teaches without `courses.groups.access_all` sees, gives and removes the exceptions of an activity only for their own groups and the people in them, and reads only the dates that apply to those people.
 - The roles of a course or a category list everyone who was given one by hand, however many people are enrolled: with more than a thousand enrolments, the older ones were not listed and could not be taken back. `GET /api/v1/access/scopes/{id}/grants` takes `by_hand`.
 - Web client: on a narrow screen the rows of a list show their name and what they say of it whole, instead of cut.
 - Web client: a thumbnail is asked for only of the files that have one, so opening a document no longer leaves an error in the console of the browser. For developers of plugins, `FileThumbnail` takes the `type` of the file.

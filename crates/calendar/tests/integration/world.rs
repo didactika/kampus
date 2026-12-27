@@ -120,6 +120,10 @@ pub(crate) async fn world() -> World {
         .sync_declarations(&modules, kampus_common::Clock::now(&SystemClock))
         .await
         .unwrap();
+    kampus_settings::Settings::new(db.clone(), access.clone())
+        .sync_declarations(&modules)
+        .await
+        .unwrap();
     let store = tempfile::tempdir().unwrap();
     let storage = kampus_storage::open(
         &[kampus_storage_opendal::ADAPTER],
