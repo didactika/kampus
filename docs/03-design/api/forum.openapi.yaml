@@ -39,4 +39,4 @@ paths:
     get: { summary: 'What a message was before each change, the latest first, for whoever keeps the forum in order (query `limit`, `after`, RN-345)', responses: { '200': { description: Versions with a cursor }, '403': { description: Not allowed }, '404': { description: No such message (message_not_found) }, '422': { description: The cursor is not of this list } } }
 components:
   parameters:
-    Id: { name: id, in: path, required: true, description: The course module, the discussion or the message, schema: { type: string, format: uuid } }
+    Id: { name: id, in: path, required: true, description: "The course module, the discussion or the message", schema: { type: string, format: uuid } }
