@@ -68,7 +68,7 @@ export function MessageFiles({ label, files, onRemove }: MessageFilesProps) {
             onClick={() => void run(async () => void window.open(await signedUrl(file.id), "_blank", "noopener"))}
             sx={{ minInlineSize: 0, gap: 1, textAlign: "start", borderRadius: "var(--k-shape-borderRadius)", "&:focus-visible": { outline: "2px solid var(--k-palette-primary-main)" } }}
           >
-            {file.media_type.startsWith("image/") ? <FileThumbnail file={file.id} name="" size={36} /> : <Icon name="description" size="small" />}
+            {file.media_type.startsWith("image/") ? <FileThumbnail file={file.id} type={file.media_type} name="" size={36} /> : <Icon name="description" size="small" />}
             <Box component="span" sx={{ minInlineSize: 0 }}>
               <Typography component="span" variant="body2" sx={{ display: "block", fontWeight: 600, overflowWrap: "anywhere" }}>
                 {file.name}
