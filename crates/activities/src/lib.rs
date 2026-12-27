@@ -62,7 +62,7 @@ pub use module::MODULE;
 pub use service::content::{ContentPlace, PlacedText};
 pub use service::dates::Dated;
 pub use service::exception::{Exception, ExceptionId, Target, Values};
-pub use service::opened::{Opened, Window};
+pub use service::opened::{Opened, Window, require_among};
 pub use service::people::{ExportedPeople, PeopleAfter};
 pub use service::summary::Overview;
 pub use service::transfer::{Exported, ExportedFile};

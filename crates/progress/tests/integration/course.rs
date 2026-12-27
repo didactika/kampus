@@ -35,9 +35,9 @@
 //! What a course asks for, against PostgreSQL: criteria that fit the course, the courses it requires first, the
 //! reason of what a teacher decides, and progress that outlives who left.
 
-use kampus_common::ErrorKind;
+use kampus_common::{ErrorKind, PageRequest};
 use kampus_courses::{CourseFields, CourseId, Place, Visibility};
-use kampus_progress::{CourseCriteria, Criterion, RuleKind, State};
+use kampus_progress::{CourseCriteria, Criterion, ReportFilter, RuleKind, State};
 use kampus_records::RecordFields;
 use rust_decimal::Decimal;
 
@@ -251,5 +251,104 @@ async fn the_progress_of_a_person_stays_when_they_leave_the_course() {
         w.progress.state_of(&w.admin, page.id, lea).await.unwrap().state,
         State::Done
     );
+    w.drop().await;
+}
+
+#[tokio::test]
+async fn in_separate_groups_a_teacher_follows_only_their_own() {
+    let w = world().await;
+    let page = w.page("Report").await;
+    let (lea, outside) = (who(&w.lea), who(&w.tom));
+    let teacher = w.max_teaches_a_group().await;
+    w.progress
+        .define_criteria(
+            &w.admin,
+            w.course.id,
+            all_of(vec![Criterion::RoleApproval { role: teacher }]),
+        )
+        .await
+        .unwrap();
+    let criterion = w
+        .progress
+        .course_progress(&w.admin, w.course.id, lea)
+        .await
+        .unwrap()
+        .criteria[0]
+        .id;
+    for person in [lea, outside] {
+        w.progress
+            .set_exception(&w.admin, page.id, person, State::Done, "Handed in on paper")
+            .await
+            .unwrap();
+    }
+    let (max, progress) = (&w.max, &w.progress);
+    let reported = async || {
+        progress
+            .progress_report(
+                max,
+                w.course.id,
+                &ReportFilter::default(),
+                &PageRequest::default(),
+            )
+            .await
+            .unwrap()
+            .rows
+            .iter()
+            .any(|row| row.progress.account == outside)
+    };
+    let paged = async || {
+        progress
+            .course_report(max, w.course.id, &PageRequest::default())
+            .await
+            .unwrap()
+            .items
+            .iter()
+            .any(|one| one.account == outside)
+    };
+    let decided = async || progress.exceptions(max, page.id).await.unwrap().len();
+    assert_eq!(
+        (reported().await, paged().await, decided().await),
+        (true, true, 2)
+    );
+
+    w.work_apart(page.scope).await;
+    assert_eq!(decided().await, 1, "one activity may work in groups on its own");
+    assert_eq!(
+        progress.state_of(max, page.id, outside).await.unwrap_err().kind(),
+        ErrorKind::PermissionDenied
+    );
+    assert!(progress.states_for(max, w.course.id, outside).await.is_ok());
+
+    w.work_apart(w.course.scope).await;
+    assert_eq!(
+        (reported().await, paged().await, decided().await),
+        (false, false, 1)
+    );
+    let refused = [
+        progress.states_for(max, w.course.id, outside).await.map(drop),
+        progress
+            .course_progress(max, w.course.id, outside)
+            .await
+            .map(drop),
+        progress
+            .set_exception(max, page.id, outside, State::Done, "Seen in class")
+            .await
+            .map(drop),
+        progress.clear_exception(max, page.id, outside).await.map(drop),
+        progress.approve(max, criterion, outside).await,
+    ];
+    for refused in refused {
+        assert_eq!(refused.unwrap_err().kind(), ErrorKind::PermissionDenied);
+    }
+    progress.state_of(max, page.id, lea).await.unwrap();
+    progress
+        .course_progress(max, w.course.id, who(max))
+        .await
+        .unwrap();
+    progress
+        .set_exception(max, page.id, lea, State::Done, "Seen in class")
+        .await
+        .unwrap();
+    progress.approve(max, criterion, lea).await.unwrap();
     w.drop().await;
 }

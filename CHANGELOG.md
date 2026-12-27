@@ -255,6 +255,7 @@ All notable changes to Kampus are recorded here, following [Keep a Changelog](ht
 
 ### Fixed
 
+- In separate groups, whoever teaches without `courses.groups.access_all` reads the grades and the progress of the members of their own groups only, in the grades of the course, in its progress and in what is exported, and changes, decides and approves only theirs; anybody else answers `403` `access.denied`, or is not listed. Until now only the work handed in and the reports followed the groups. For developers of modules: `Activities::kept_to` and `Activities::require_kept_to` tell whom an actor is kept to in a course or in an activity.
 - Web client: a grade is written as the language of the page writes it (8,5 in Spanish) wherever it is written: when grading, in the grades of the course and what sets them, and in the settings with decimals. A comma and a point are both taken. For developers of plugins: `DecimalField`, and `decimalOf` to read a number from a text.
 - The settings of a scope, which every page of the client asks for, are listed with one query of permissions, and no longer with one for each module that has settings.
 - The file of an exported gradebook, or of the personal data somebody asked for, goes in the same step as what names it. If the database failed just then, the export said that its file was gone while it stayed until the daily cleaning of files.

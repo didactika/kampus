@@ -36,17 +36,20 @@
 
 use std::sync::Arc;
 
-use kampus_access::{Access, Actor, ScopeKind};
+use kampus_access::{Access, Actor, RoleId, ScopeId, ScopeKind, Value};
 use kampus_activities::{Activities, Module, ModuleFields};
 use kampus_common::{AdapterSettings, SystemClock};
+use kampus_courses::permissions::GROUPS_ACCESS_ALL;
 use kampus_courses::{
-    CampusMembers, CategoryFields, Course, CourseFields, CourseState, Courses, Place, Visibility,
+    CampusMembers, CategoryFields, Course, CourseFields, CourseState, Courses, GroupFields, GroupVisibility,
+    Place, Visibility,
 };
 use kampus_db::{Database, Prefix, Upgrader};
 use kampus_files::Files;
 use kampus_identity::{FixedPolicies, Identity, MemoryCourier, Notice, PasswordCost, SecretKey};
 use kampus_progress::Progress;
 use kampus_records::Records;
+use kampus_settings::Settings;
 use kampus_users::Users;
 use serde_json::json;
 
@@ -80,6 +83,10 @@ pub(crate) struct World {
     pub(crate) courses: Courses,
     /// Activities, to place the activities that give grades.
     pub(crate) activities: Activities,
+    /// Access, to say who teaches.
+    pub(crate) access: Access,
+    /// The campus.
+    pub(crate) campus: ScopeId,
     /// The database.
     pub(crate) db: Database,
     /// The course.
@@ -90,6 +97,8 @@ pub(crate) struct World {
     pub(crate) lea: Actor,
     /// Another learner.
     pub(crate) max: Actor,
+    /// Somebody of the campus who is not in the course.
+    pub(crate) tom: Actor,
     /// Keeps the store.
     _store: tempfile::TempDir,
 }
@@ -142,7 +151,7 @@ async fn build() -> World {
         .sync_declarations(&modules, kampus_common::Clock::now(&SystemClock))
         .await
         .unwrap();
-    kampus_settings::Settings::new(db.clone(), access.clone())
+    Settings::new(db.clone(), access.clone())
         .sync_declarations(&modules)
         .await
         .unwrap();
@@ -210,7 +219,7 @@ async fn build() -> World {
             .unwrap(),
     );
     let mut learners = Vec::new();
-    for email in ["lea@example.org", "max@example.org"] {
+    for email in ["lea@example.org", "max@example.org", "tom@example.org"] {
         let invited = identity.invite(&admin, campus, email, None).await.unwrap();
         let Some(Notice::Invitation { token }) = courier.last_to(email).map(|m| m.notice) else {
             panic!("an invitation was sent");
@@ -256,6 +265,7 @@ async fn build() -> World {
         .transition_course(&admin, course.id, CourseState::Published, None)
         .await
         .unwrap();
+    let tom = learners.pop().unwrap();
     let max = learners.pop().unwrap();
     let lea = learners.pop().unwrap();
     let learner_role = {
@@ -270,6 +280,8 @@ async fn build() -> World {
     }
     World {
         records,
+        access,
+        campus,
         progress,
         courses,
         activities,
@@ -278,11 +290,87 @@ async fn build() -> World {
         admin,
         lea,
         max,
+        tom,
         _store: store,
     }
 }
 
 impl World {
+    /// A role of the campus.
+    pub(crate) async fn role(&self, code: &str) -> RoleId {
+        let mut conn = self.db.pool().acquire().await.unwrap();
+        self.access
+            .campus_role_in(&mut conn, self.campus, code)
+            .await
+            .unwrap()
+    }
+
+    /// Makes Max teach the course, in a group with Lea, seeing no other group when groups work apart, and Tom learn in it.
+    pub(crate) async fn max_teaches_a_group(&self) -> RoleId {
+        let teacher = self.role("teacher").await;
+        self.access
+            .grant_for_module(
+                "enrol",
+                self.role("learner").await,
+                self.course.scope,
+                who(&self.tom),
+                None,
+            )
+            .await
+            .unwrap();
+        self.access
+            .grant_for_module("enrol", teacher, self.course.scope, who(&self.max), None)
+            .await
+            .unwrap();
+        self.access
+            .set_override(
+                &self.admin,
+                self.course.scope,
+                teacher,
+                GROUPS_ACCESS_ALL,
+                Some(Value::Deny),
+            )
+            .await
+            .unwrap();
+        let group = self
+            .courses
+            .create_group(
+                &self.admin,
+                self.course.id,
+                GroupFields {
+                    name: "Red".to_owned(),
+                    code: None,
+                    description: None,
+                    section: None,
+                    visibility: GroupVisibility::Everyone,
+                },
+            )
+            .await
+            .unwrap();
+        for person in [&self.lea, &self.max] {
+            self.courses
+                .add_member(&self.admin, group.id, who(person))
+                .await
+                .unwrap();
+        }
+        teacher
+    }
+
+    /// Makes groups work apart in the course or in part of it.
+    pub(crate) async fn work_apart(&self, scope: ScopeId) {
+        Settings::new(self.db.clone(), self.access.clone())
+            .set(
+                &self.admin,
+                "courses.group_mode",
+                scope,
+                json!("separate"),
+                false,
+                None,
+            )
+            .await
+            .unwrap();
+    }
+
     /// Adds a page to the first section of the course, as the activity that gives grades in tests.
     pub(crate) async fn page(&self, title: &str) -> Module {
         let section = self
