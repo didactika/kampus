@@ -15,8 +15,29 @@ entity export {
   rows
   file_id <<FK>>
   error
+  schedule_id <<FK>>
+  sent_at
   created_at
   completed_at
   expires_at
 }
+entity schedule {
+  id <<PK>>
+  scope_id <<FK>>
+  report
+  owner_id <<FK>>
+  choices
+  every
+  next_at
+  sending_at
+  created_at
+}
+
+entity schedule_reader {
+  schedule_id <<PK, FK>>
+  account_id <<PK, FK>>
+}
+
+schedule ||--o{ schedule_reader
+schedule |o--o{ export
 @enduml

@@ -35,12 +35,11 @@
 /** The exceptions of an activity: what their fields hold and send, and what the page shows and asks for. */
 
 import { act } from "react";
-import { createRoot } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { BLANK, type Exception, valuesOf, whomOf, writtenOf } from "../../src/features/course/activity/exceptions";
 import { ExceptionsView } from "../../src/features/course/activity/ExceptionsView";
-import "./support/render";
+import { rootIn } from "./support/render";
 
 vi.mock("../../src/i18n/I18nProvider", () => ({ useI18n: () => ({ t: (key: string, params?: Record<string, unknown>) => [key, ...Object.values(params ?? {})].join(" "), language: "en", timeZone: "UTC", date: (at: string) => at }) }));
 const run = vi.fn();
@@ -49,7 +48,6 @@ vi.mock("../../src/features/shell/useAction", () => ({ useAction: () => ({ busy:
 const GIVEN = { id: "e1", module: "m1", target: { group: "g1" }, opens_at: null, closes_at: null, due_at: "2030-01-20T09:00:00Z", cutoff_at: null, time_limit_seconds: 5400, attempts: 3, reason: "A trip", version: 1 } as unknown as Exception;
 
 afterEach(() => {
-  document.body.replaceChildren();
   run.mockReset();
 });
 
@@ -69,7 +67,7 @@ describe("the fields of an exception", () => {
 describe("the page of the exceptions", () => {
   const show = async (exceptions: readonly Exception[]) => {
     const place = document.body.appendChild(document.createElement("div"));
-    const root = createRoot(place);
+    const root = rootIn(place);
     await act(async () => root.render(<ExceptionsView course="c1" module="m1" limits={["due_at", "attempts"]} exceptions={exceptions} groups={[{ id: "g1", name: "Morning" }]} names={{}} />));
     return place;
   };

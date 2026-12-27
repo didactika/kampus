@@ -146,6 +146,7 @@ rectangle "Kampus" {
     usecase "Read a report" as UC_readReport
     usecase "Take a report to a file" as UC_exportReport
     usecase "Write to the people of a report" as UC_writeToReport
+    usecase "Send a report by email each week or month" as UC_scheduleReport
   }
 }
 
@@ -249,5 +250,7 @@ A_Teacher --> UC_exportReport
 A_Manager --> UC_exportReport
 A_Teacher --> UC_writeToReport
 A_Manager --> UC_writeToReport
+A_Teacher --> UC_scheduleReport
+A_Manager --> UC_scheduleReport
 
 @enduml

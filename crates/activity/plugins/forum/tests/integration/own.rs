@@ -99,7 +99,7 @@ async fn took_part(site: &Site, module: &str) -> Vec<String> {
         module: module.parse().unwrap(),
         services: &site.context,
     };
-    let found = (declared.read)(ask).await.unwrap();
+    let found = (declared.read)(ask).await.unwrap().unwrap();
     found.keys().map(ToString::to_string).collect()
 }
 

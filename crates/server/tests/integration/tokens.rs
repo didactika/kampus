@@ -138,6 +138,10 @@ pub(crate) fn body(operation: &str, ids: &BTreeMap<&str, String>) -> Option<Valu
         "POST /calendar/entries" => json!({
             "title": "Mine", "starts_at": "2027-01-10T10:00:00Z", "ends_at": "2027-01-10T11:00:00Z",
         }),
+        "POST /reports/scopes/{scope}/reports/{code}/schedules"
+        | "PUT /reports/scopes/{scope}/schedules/{schedule}" => {
+            json!({ "every": "week", "people": [ids["account"]] })
+        }
         _ => return None,
     })
 }

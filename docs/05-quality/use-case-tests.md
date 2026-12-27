@@ -1,8 +1,8 @@
 # Tests by use case
 
-Date: 2026-12-25. Scope: the 80 use cases, against the end-to-end tests of the web client (`web/tests/e2e`) and the tests of the server (`crates/*/tests`).
+Date: 2026-12-27. Scope: the 81 use cases, against the end-to-end tests of the web client (`web/tests/e2e`) and the tests of the server (`crates/*/tests`).
 
-Result: **67 use cases are done in a browser**, against a running Kampus, by at least one end-to-end test; 11 are covered by the tests of the server alone, and 2 are not built in this version. The reason stands beside each one that has no end-to-end test.
+Result: **68 use cases are done in a browser**, against a running Kampus, by at least one end-to-end test; 11 are covered by the tests of the server alone, and 2 are not built in this version. The reason stands beside each one that has no end-to-end test.
 
 ## How to read it
 
@@ -100,6 +100,7 @@ An end-to-end test does what a person does, from the page where it starts to wha
 | [UC-100 readReport](../01-requirements/use-cases/readReport/README.md) | [reports](../../web/tests/e2e/reports.spec.ts): the reports of the campus are in the tab of the reports, each with its page<br>[reports](../../web/tests/e2e/reports.spec.ts): a report of a course waits for the activity it is about and keeps what it is asked in its address<br>[server](../../crates/server/tests/integration/course_reports.rs): `who_opened_what_is_told_to_whoever_teaches_without_what_they_do_not_see`<br>[server](../../crates/server/tests/integration/campus_reports.rs): `who_has_not_been_in_is_told_the_longest_away_first`<br>[reports](../../crates/reports/tests/integration/reading.rs): `the_reports_of_a_place_are_offered_to_whoever_may_read_them_there` |  |
 | [UC-101 exportReport](../01-requirements/use-cases/exportReport/README.md) | [reports](../../crates/reports/tests/integration/files.rs): `a_file_holds_every_row_with_its_titles_and_nothing_a_spreadsheet_would_run`<br>[server](../../crates/server/tests/integration/course_reports.rs): `where_everybody_stands_in_a_course_is_told_and_taken_to_a_file` | The test of the browser does not ask for a file, which stays for a week in the account of whoever runs it |
 | [UC-102 writeToReport](../01-requirements/use-cases/writeToReport/README.md) | [reports](../../web/tests/e2e/reports.spec.ts): whoever reads a report of people may write to them, and is told that they are not told why<br>[server](../../crates/server/tests/integration/writing.rs): `many_people_are_written_to_apart_whom_the_rules_let_and_within_a_limit` |  |
+| [UC-103 scheduleReport](../01-requirements/use-cases/scheduleReport/README.md) | [reports](../../web/tests/e2e/reports.spec.ts): a report is sent each week or month to whoever may read it, changed and stopped<br>[reports](../../crates/reports/tests/integration/sending.rs): `each_receives_a_file_of_their_own_and_is_told_where_it_is`<br>[server](../../crates/server/tests/integration/mail.rs): `a_report_is_sent_by_mail_with_the_way_to_it_and_none_of_its_rows` | The day it goes is moved in the tests of the server |
 | [UC-042 monitorTasks](../01-requirements/use-cases/monitorTasks/README.md) | [system](../../web/tests/e2e/system.spec.ts): when a task is done is changed in the words of people, and it is done at once<br>[system](../../web/tests/e2e/system.spec.ts): a rule nobody can follow is refused beside the field, and changes nothing<br>[server](../../crates/server/tests/integration/operations.rs): `the_background_work_is_followed_repeated_and_stopped`<br>[tasks](../../crates/tasks/tests/integration/rules.rs): `a_failing_job_is_retried_then_fails_with_its_error_and_can_be_retried` |  |
 
 ### Communication
@@ -240,6 +241,10 @@ What happens when a step goes another way, or a rule refuses it, is tested in th
 | UC-101 exportReport | A1, A4 | Five at once, and a week | [reports](../../crates/reports/tests/integration/files.rs): `a_person_waits_for_five_files_at_most_and_each_goes_after_a_week` |
 | UC-101 exportReport | A2 | The rights of when it is written | [reports](../../crates/reports/tests/integration/files.rs): `a_file_is_written_with_the_rights_there_are_then_and_one_that_fails_stops_no_other` |
 | UC-102 writeToReport | A1, A2, A3 | Too many, too often, and whom the rules leave out | [server](../../crates/server/tests/integration/writing.rs): `many_people_are_written_to_apart_whom_the_rules_let_and_within_a_limit` |
+| UC-103 scheduleReport | A1 | Only to those who may read it and take it to a file, fifty at most | [reports](../../crates/reports/tests/integration/sending.rs): `it_goes_only_to_those_who_may_read_it_and_take_it_to_a_file` |
+| UC-103 scheduleReport | A2, A3 | Somebody may no longer read it; whoever arranged it may not | [reports](../../crates/reports/tests/integration/sending.rs): `whoever_may_no_longer_read_it_gets_nothing_and_the_owner_is_told_once`, `it_is_sent_no_more_once_whoever_arranged_it_may_not_read_it` |
+| UC-103 scheduleReport | A4 | Changed and stopped, by whoever arranged it alone | [reports](../../crates/reports/tests/integration/sending.rs): `whoever_arranged_it_changes_it_and_takes_it_away_and_nobody_else` |
+| UC-103 scheduleReport | rules | The day and the hour of the campus, and what it tells of | [reports](../../crates/reports/tests/integration/sending.rs): `a_report_goes_each_monday_or_first_of_the_month_at_six_in_the_campus`, `what_is_sent_tells_of_the_week_or_the_month_that_ended_and_keeps_the_other_choices` |
 
 ## Where this version differs from the use case
 
