@@ -32,12 +32,30 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // ------------------------------------------------------------------------------
 
-/** Runs a hook in a page of its own, as React does in the browser. */
+/** Draws what a test needs, as React does in the browser, and takes it away when the test ends. */
 
 import { act, type ReactNode } from "react";
-import { createRoot } from "react-dom/client";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach } from "vitest";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+/** What the test that runs has drawn. */
+const drawn: Root[] = [];
+
+afterEach(async () => {
+  await act(async () => {
+    for (const root of drawn.splice(0)) root.unmount();
+  });
+  document.body.replaceChildren();
+});
+
+/** Where to draw in a place. It is taken away when the test ends, so nothing of it is left waiting once the page is gone. */
+export function rootIn(place: Element): Root {
+  const root = createRoot(place);
+  drawn.push(root);
+  return root;
+}
 
 /** A hook that is running: what it gives now, and how to give it other values or take it away. */
 export interface Running<P, R> {
@@ -53,7 +71,7 @@ export async function running<P, R>(hook: (props: P) => R, first: P, around: (in
     last = hook(props);
     return null;
   }
-  const root = createRoot(document.createElement("div"));
+  const root = rootIn(document.createElement("div"));
   const give = (props: P) => act(async () => root.render(around(<Page props={props} />)));
   await give(first);
   return { now: () => last, give, leave: () => act(async () => root.unmount()) };

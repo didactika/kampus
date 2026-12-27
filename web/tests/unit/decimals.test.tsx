@@ -35,13 +35,12 @@
 /** Numbers with decimals, written with the mark of the language of the page. */
 
 import { act, useState } from "react";
-import { createRoot } from "react-dom/client";
 import { describe, expect, it, vi } from "vitest";
 
 import { DecimalField } from "../../src/features/shell/DecimalField";
 import { decimalOf, isDecimal, numberIn } from "../../src/i18n/decimals";
 import { formatsOf } from "../../src/i18n/translator";
-import "./support/render";
+import { rootIn } from "./support/render";
 
 vi.mock("../../src/i18n/I18nProvider", () => ({ useI18n: () => formatsOf("es", "UTC") }));
 
@@ -74,7 +73,7 @@ describe("the field of a number with decimals", () => {
       return <DecimalField label="Grade" value={value} onChange={(next) => (told.push(next), setValue(next))} />;
     }
     const place = document.body.appendChild(document.createElement("div"));
-    await act(async () => createRoot(place).render(<Page />));
+    await act(async () => rootIn(place).render(<Page />));
     const field = place.querySelector("input")!;
     expect(field.value).toBe("8,5");
     const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
