@@ -432,6 +432,10 @@
             ],
             "description": "Their work, for whoever hands in."
           },
+          "moves_dates": {
+            "description": "Whether they may give somebody other dates.",
+            "type": "boolean"
+          },
           "rules": {
             "$ref": "#/components/schemas/ActivityAssignmentRules",
             "description": "What it asks for."
@@ -441,7 +445,8 @@
           "rules",
           "mine",
           "counts",
-          "grades"
+          "grades",
+          "moves_dates"
         ],
         "type": "object"
       },
@@ -840,6 +845,45 @@
         ],
         "type": "object"
       },
+      "ActivityAssignmentOwnDates": {
+        "description": "The dates of one person, instead of those of the assignment.",
+        "properties": {
+          "closed": {
+            "description": "Whether that moment passed, so they hand in nothing else.",
+            "type": "boolean"
+          },
+          "cutoff_at": {
+            "description": "Their last moment to hand in; that of the assignment without it.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "due_at": {
+            "description": "When theirs is due; that of the assignment without it.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "reason": {
+            "description": "Why, for whoever may change it.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "due_at",
+          "cutoff_at",
+          "closed",
+          "reason"
+        ],
+        "type": "object"
+      },
       "ActivityAssignmentPerson": {
         "description": "Somebody, by the name they show.",
         "properties": {
@@ -964,6 +1008,11 @@
               "null"
             ]
           },
+          "dates_version": {
+            "description": "The version of what sets them, to change them; 0 without any.",
+            "format": "int32",
+            "type": "integer"
+          },
           "due_at": {
             "description": "When it is due for them.",
             "format": "date-time",
@@ -994,6 +1043,17 @@
               }
             ],
             "description": "Their grade."
+          },
+          "own_dates": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ActivityAssignmentOwnDates"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The dates that are only theirs."
           },
           "person": {
             "$ref": "#/components/schemas/ActivityAssignmentPerson",
@@ -1040,6 +1100,8 @@
           "version",
           "due_at",
           "cutoff_at",
+          "own_dates",
+          "dates_version",
           "mark",
           "to_grade",
           "history"
@@ -1254,6 +1316,27 @@
             "description": "Whether they take part in the course now.",
             "type": "boolean"
           },
+          "cutoff_at": {
+            "description": "Their last moment to hand in.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "dates_version": {
+            "description": "The version of what sets them, to change them; 0 without any.",
+            "format": "int32",
+            "type": "integer"
+          },
+          "due_at": {
+            "description": "When theirs is due.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "files": {
             "description": "How many files it has; 0 for a draft, whose content is only its author's.",
             "format": "int64",
@@ -1301,6 +1384,17 @@
             "description": "The name they show.",
             "type": "string"
           },
+          "own_dates": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ActivityAssignmentOwnDates"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The dates that are only theirs."
+          },
           "state": {
             "anyOf": [
               {
@@ -1335,6 +1429,10 @@
           "state",
           "handed_in_at",
           "late",
+          "due_at",
+          "cutoff_at",
+          "own_dates",
+          "dates_version",
           "files",
           "words",
           "to_grade",
@@ -21484,6 +21582,117 @@
           }
         ],
         "summary": "What comes before and after the work of a person in the list, to go through it one by one (query `search`, `group`, `standing`, `order`)",
+        "tags": [
+          "activity_assignment"
+        ]
+      }
+    },
+    "/activity_assignment/assignments/{id}/submissions/{work}/dates": {
+      "put": {
+        "operationId": "put_activity_assignment_assignments_id_submissions_work_dates",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "work",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Any value; a request that changes something with a session cookie must carry it.",
+            "in": "header",
+            "name": "x-kampus",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "description": "The dates to give to one person. The ones left out are those of the assignment again.",
+                "properties": {
+                  "closed": {
+                    "default": false,
+                    "description": "Whether they hand in nothing else from now on, whatever the last moment says.",
+                    "type": "boolean"
+                  },
+                  "cutoff_at": {
+                    "default": null,
+                    "description": "Their last moment to hand in.",
+                    "format": "date-time",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "due_at": {
+                    "default": null,
+                    "description": "When theirs is due.",
+                    "format": "date-time",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "reason": {
+                    "default": null,
+                    "description": "Why, for whoever manages the exceptions.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActivityAssignmentReviewing"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActivityAssignmentProblem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "Give a person other dates than the assignment, close it for them, or leave them those of the assignment again (`If-Match` with the version of their dates, 0 without any)",
         "tags": [
           "activity_assignment"
         ]

@@ -847,6 +847,23 @@ export type paths = {
         patch?: never;
         trace?: never;
     };
+    "/activity_assignment/assignments/{id}/submissions/{work}/dates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Give a person other dates than the assignment, close it for them, or leave them those of the assignment again (`If-Match` with the version of their dates, 0 without any) */
+        put: operations["put_activity_assignment_assignments_id_submissions_work_dates"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/activity_assignment/assignments/{id}/submissions/{work}/grade": {
         parameters: {
             query?: never;
@@ -6539,6 +6556,8 @@ export type components = {
             grades: boolean;
             /** @description Their work, for whoever hands in. */
             mine: components["schemas"]["ActivityAssignmentMine"] | null;
+            /** @description Whether they may give somebody other dates. */
+            moves_dates: boolean;
             /** @description What it asks for. */
             rules: components["schemas"]["ActivityAssignmentRules"];
         };
@@ -6699,6 +6718,23 @@ export type components = {
              */
             version: number;
         };
+        /** @description The dates of one person, instead of those of the assignment. */
+        ActivityAssignmentOwnDates: {
+            /** @description Whether that moment passed, so they hand in nothing else. */
+            closed: boolean;
+            /**
+             * Format: date-time
+             * @description Their last moment to hand in; that of the assignment without it.
+             */
+            cutoff_at: string | null;
+            /**
+             * Format: date-time
+             * @description When theirs is due; that of the assignment without it.
+             */
+            due_at: string | null;
+            /** @description Why, for whoever may change it. */
+            reason: string | null;
+        };
         /** @description Somebody, by the name they show. */
         ActivityAssignmentPerson: {
             /**
@@ -6747,6 +6783,11 @@ export type components = {
              */
             cutoff_at: string | null;
             /**
+             * Format: int32
+             * @description The version of what sets them, to change them; 0 without any.
+             */
+            dates_version: number;
+            /**
              * Format: date-time
              * @description When it is due for them.
              */
@@ -6760,6 +6801,8 @@ export type components = {
             key: string;
             /** @description Their grade. */
             mark: components["schemas"]["ActivityAssignmentMark"] | null;
+            /** @description The dates that are only theirs. */
+            own_dates: components["schemas"]["ActivityAssignmentOwnDates"] | null;
             /** @description The person. */
             person: components["schemas"]["ActivityAssignmentPerson"];
             /** @description Where their work stands; none before they keep anything. */
@@ -6850,6 +6893,21 @@ export type components = {
             /** @description Whether they take part in the course now. */
             active: boolean;
             /**
+             * Format: date-time
+             * @description Their last moment to hand in.
+             */
+            cutoff_at: string | null;
+            /**
+             * Format: int32
+             * @description The version of what sets them, to change them; 0 without any.
+             */
+            dates_version: number;
+            /**
+             * Format: date-time
+             * @description When theirs is due.
+             */
+            due_at: string | null;
+            /**
              * Format: int64
              * @description How many files it has; 0 for a draft, whose content is only its author's.
              */
@@ -6880,6 +6938,8 @@ export type components = {
             late: boolean;
             /** @description The name they show. */
             name: string;
+            /** @description The dates that are only theirs. */
+            own_dates: components["schemas"]["ActivityAssignmentOwnDates"] | null;
             /** @description Where their work stands; none before they keep anything. */
             state: components["schemas"]["ActivityAssignmentState"] | null;
             /** @description Whether it waits for a grade. */
@@ -15774,6 +15834,68 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ActivityAssignmentAround"];
+                };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ActivityAssignmentProblem"];
+                };
+            };
+        };
+    };
+    put_activity_assignment_assignments_id_submissions_work_dates: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Any value; a request that changes something with a session cookie must carry it. */
+                "x-kampus": string;
+            };
+            path: {
+                id: string;
+                work: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /**
+                     * @description Whether they hand in nothing else from now on, whatever the last moment says.
+                     * @default false
+                     */
+                    closed?: boolean;
+                    /**
+                     * Format: date-time
+                     * @description Their last moment to hand in.
+                     * @default null
+                     */
+                    cutoff_at?: string | null;
+                    /**
+                     * Format: date-time
+                     * @description When theirs is due.
+                     * @default null
+                     */
+                    due_at?: string | null;
+                    /**
+                     * @description Why, for whoever manages the exceptions.
+                     * @default null
+                     */
+                    reason?: string | null;
+                };
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActivityAssignmentReviewing"];
                 };
             };
             /** @description A problem (RFC 9457) */

@@ -2867,10 +2867,14 @@
           "fields": [
             "module",
             "section",
-            "type"
+            "type",
+            "account",
+            "group"
           ],
-          "personal_fields": [],
-          "summary": "An exception of a course module was granted, changed or removed",
+          "personal_fields": [
+            "account"
+          ],
+          "summary": "An exception of a course module for a person or a group was granted, changed or removed",
           "version": 1
         },
         {
@@ -4873,7 +4877,50 @@
       ],
       "commands": [],
       "condition_kinds": [],
-      "events": [],
+      "events": [
+        {
+          "audited": false,
+          "code": "activity_assignment.handed_in",
+          "fields": [
+            "module",
+            "course",
+            "account"
+          ],
+          "personal_fields": [
+            "account"
+          ],
+          "summary": "Somebody handed in their work in an assignment",
+          "version": 1
+        },
+        {
+          "audited": false,
+          "code": "activity_assignment.returned",
+          "fields": [
+            "module",
+            "course",
+            "account"
+          ],
+          "personal_fields": [
+            "account"
+          ],
+          "summary": "The work of somebody was given back to go on with it",
+          "version": 1
+        },
+        {
+          "audited": false,
+          "code": "activity_assignment.commented",
+          "fields": [
+            "module",
+            "course",
+            "account"
+          ],
+          "personal_fields": [
+            "account"
+          ],
+          "summary": "Something new was said of the work of somebody, whose grade stays as it was",
+          "version": 1
+        }
+      ],
       "field_kinds": [],
       "file_areas": [
         {
@@ -4896,10 +4943,60 @@
         }
       ],
       "flags": [],
-      "jobs": [],
+      "jobs": [
+        {
+          "code": "activity_assignment.tell_due_soon",
+          "max_attempts": 3,
+          "schedule": {
+            "cron": "20 * * * *",
+            "time_zone": "UTC"
+          },
+          "summary": "Tell those who have not handed in an assignment that is due soon"
+        }
+      ],
       "menu_kinds": [],
       "name": "activity_assignment",
-      "notification_types": [],
+      "notification_types": [
+        {
+          "channels": [],
+          "code": "activity_assignment.work_handed_in",
+          "required": false,
+          "summary": "Somebody handed in work that you grade"
+        },
+        {
+          "channels": [
+            "inbox",
+            "email"
+          ],
+          "code": "activity_assignment.work_returned",
+          "required": false,
+          "summary": "Your work was given back"
+        },
+        {
+          "channels": [
+            "inbox"
+          ],
+          "code": "activity_assignment.work_commented",
+          "required": false,
+          "summary": "Your work has new comments"
+        },
+        {
+          "channels": [
+            "inbox"
+          ],
+          "code": "activity_assignment.dates_given",
+          "required": false,
+          "summary": "You have other dates in an assignment"
+        },
+        {
+          "channels": [
+            "inbox"
+          ],
+          "code": "activity_assignment.due_soon",
+          "required": false,
+          "summary": "An assignment you have not handed in is due soon"
+        }
+      ],
       "outlines": [],
       "page_kinds": [],
       "permissions": [
