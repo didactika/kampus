@@ -42,7 +42,7 @@ use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post, put};
 use axum::{Extension, Json, Router};
 use kampus_access::{PrincipalId, ScopeId};
-use kampus_common::{Error, Result};
+use kampus_common::{Error, PageRequest, Result};
 use kampus_courses::{CourseId, Place, SectionId};
 use kampus_db::references::ExternalReference;
 use kampus_files::FileId;
@@ -216,6 +216,11 @@ const VISITS: &[Operation] = &[
         "When each of some people was last in a course: query `account`, once for each, up to a hundred",
     )
     .returns::<crate::LastVisits>(),
+    Operation::get(
+        "/courses/{id}/online",
+        "Who is in a course now, among the people of its list the caller may see (query `limit`)",
+    )
+    .returns::<crate::Online>(),
 ];
 
 /// The most people whose last visit is asked for at once.
@@ -288,6 +293,7 @@ pub fn routes(context: &ServiceContext) -> Router {
             put(upsert),
         )
         .route("/courses/{id}/last-visits", get(last_visits))
+        .route("/courses/{id}/online", get(online))
         .merge(personal)
         .with_state(shared)
 }
@@ -820,6 +826,29 @@ async fn last_visits(
     let scope = activities.course_scope(course).await?;
     let actor = shared.acting(&caller, VISITS_VIEW, scope).await?;
     Ok(Json(activities.last_visits(actor, course, &people).await?).into_response())
+}
+
+/// How many people are told.
+#[derive(Debug, Deserialize)]
+struct Told {
+    /// How many.
+    limit: Option<u32>,
+}
+
+/// Who is in a course now.
+async fn online(
+    State(shared): State<Shared>,
+    Extension(caller): Extension<Caller>,
+    Path(course): Path<String>,
+    Query(told): Query<Told>,
+) -> ApiResult<Response> {
+    let course: CourseId = id(&course)?;
+    let page = PageRequest::new(told.limit, None)?;
+    let found = shared
+        .activities()?
+        .online(caller.signed_in()?, course, &page, &shared.context)
+        .await?;
+    Ok(Json(found).into_response())
 }
 
 /// An exception to grant.

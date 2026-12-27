@@ -42,6 +42,7 @@ pub mod exception;
 pub(crate) mod lifecycle;
 pub mod material;
 pub mod module;
+pub mod online;
 pub mod opened;
 pub mod people;
 pub mod purge;

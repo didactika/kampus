@@ -54,6 +54,7 @@ kampus-access.workspace = true
 kampus-courses = { path = "../courses" }
 kampus-events = { path = "../events" }
 kampus-customise = { path = "../customise" }
+kampus-enrol = { path = "../enrol" }
 kampus-files = { path = "../files" }
 kampus-identity = { path = "../identity" }
 kampus-settings = { path = "../settings" }

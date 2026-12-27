@@ -37,8 +37,10 @@
 pub mod conditions;
 pub mod customise;
 pub mod files;
+pub mod preferences;
 pub mod reports;
 pub mod types;
 pub mod visits;
 
+pub use preferences::{PREFERENCES, SHOWN_ONLINE};
 pub use visits::{SETTINGS, VISIT_RETENTION};
