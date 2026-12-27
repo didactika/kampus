@@ -37,14 +37,15 @@
 use kampus_common::Result;
 use kampus_files::FileId;
 use serde_json::{Value, json};
-use sqlx::Row;
+use sqlx::{PgConnection, Row};
 use uuid::Uuid;
 
 use super::sql;
 use crate::Forums;
 
 impl Forums {
-    /// What an account wrote, with the title of each discussion they started, and up to where they read.
+    /// What an account wrote, with the title of each discussion they started, up to where they read and what they
+    /// follow.
     ///
     /// # Errors
     ///
@@ -91,7 +92,22 @@ impl Forums {
         .fetch_one(&mut *conn)
         .await
         .map_err(kampus_db::classify)?;
-        Ok(json!({ "messages": messages, "read": read }))
+        let follows: Value = sqlx::query_scalar(sql(format!(
+            "select jsonb_build_object(
+                 'forums', (select coalesce(jsonb_agg(jsonb_build_object('module', f.course_module_id, 'told', f.told)
+                     order by f.course_module_id), '[]'::jsonb) from {} f where f.account_id = $1),
+                 'discussions', (select coalesce(jsonb_agg(jsonb_build_object('discussion', f.discussion_id,
+                     'follows', f.follows) order by f.discussion_id), '[]'::jsonb) from {} f where f.account_id = $1),
+                 'once_a_day', coalesce((select p.daily from {} p where p.account_id = $1), false))",
+            self.table("following"),
+            self.table("discussion_following"),
+            self.table("person")
+        )))
+        .bind(account)
+        .fetch_one(&mut *conn)
+        .await
+        .map_err(kampus_db::classify)?;
+        Ok(json!({ "messages": messages, "read": read, "follows": follows }))
     }
 
     /// Takes away what an account wrote and read: a message with answers leaves its place, without its text or its author,
@@ -181,17 +197,30 @@ impl Forums {
                 .await
                 .map_err(kampus_db::classify)?;
         }
-        for own in ["reading", "participant"] {
+        self.forget_own_in(&mut tx, account).await?;
+        tx.commit().await.map_err(kampus_db::classify)?;
+        Ok(json!({ "messages": blanked }))
+    }
+
+    /// Takes away what is only about an account: what they read, how much they wrote and what they follow.
+    async fn forget_own_in(&self, conn: &mut PgConnection, account: Uuid) -> Result<()> {
+        for own in [
+            "reading",
+            "participant",
+            "following",
+            "discussion_following",
+            "person",
+            "summary_item",
+        ] {
             sqlx::query(sql(format!(
                 "delete from {} where account_id = $1",
                 self.table(own)
             )))
             .bind(account)
-            .execute(&mut *tx)
+            .execute(&mut *conn)
             .await
             .map_err(kampus_db::classify)?;
         }
-        tx.commit().await.map_err(kampus_db::classify)?;
-        Ok(json!({ "messages": blanked }))
+        Ok(())
     }
 }

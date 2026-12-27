@@ -232,15 +232,11 @@ impl Notify {
                 .enqueue_in(&mut tx, DELIVER_JOB, &json!({}), None)
                 .await?;
         }
-        for row in &created {
-            self.tell_delivered_in(
-                &mut tx,
-                NotificationId::from_uuid(row.get("id")),
-                type_code,
-                PrincipalId::from_uuid(row.get("recipient_id")),
-            )
-            .await?;
-        }
+        let told = created.iter().map(|row| {
+            let recipient = PrincipalId::from_uuid(row.get("recipient_id"));
+            (NotificationId::from_uuid(row.get("id")), recipient)
+        });
+        self.tell_delivered_in(&mut tx, type_code, told).await?;
         tx.commit().await.map_err(kampus_db::classify)?;
         Ok(u64::try_from(created.len()).unwrap_or(u64::MAX))
     }

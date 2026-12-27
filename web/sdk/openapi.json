@@ -2023,6 +2023,10 @@
             "format": "date-time",
             "type": "string"
           },
+          "follows": {
+            "description": "Whether the caller is told of what is written in it.",
+            "type": "boolean"
+          },
           "group": {
             "anyOf": [
               {
@@ -2088,6 +2092,7 @@
           "closed",
           "answers",
           "unread",
+          "follows",
           "last",
           "answer_first",
           "may_answer",
@@ -2125,6 +2130,29 @@
         ],
         "type": "object"
       },
+      "ActivityForumFollowing": {
+        "description": "What the caller follows of a forum.",
+        "properties": {
+          "always": {
+            "description": "Whether everybody is told of each discussion that starts, so they cannot choose less.",
+            "type": "boolean"
+          },
+          "daily": {
+            "description": "Whether they are told once a day, of all their forums, and not as it happens.",
+            "type": "boolean"
+          },
+          "told": {
+            "$ref": "#/components/schemas/ActivityForumTold",
+            "description": "How much of it they are told of."
+          }
+        },
+        "required": [
+          "told",
+          "always",
+          "daily"
+        ],
+        "type": "object"
+      },
       "ActivityForumForum": {
         "description": "A forum as the caller finds it.",
         "properties": {
@@ -2132,6 +2160,10 @@
             "description": "For how many minutes they may change what they wrote.",
             "format": "int64",
             "type": "integer"
+          },
+          "following": {
+            "$ref": "#/components/schemas/ActivityForumFollowing",
+            "description": "What they follow of it."
           },
           "for_everybody": {
             "description": "Whether they may start one for everybody; without it, only for a group.",
@@ -2209,6 +2241,7 @@
           "edit_minutes",
           "limit",
           "unread",
+          "following",
           "main"
         ],
         "type": "object"
@@ -2650,6 +2683,26 @@
           "close"
         ],
         "type": "object"
+      },
+      "ActivityForumTold": {
+        "description": "How much of a forum somebody is told of, from less to more.",
+        "oneOf": [
+          {
+            "const": "mine",
+            "description": "Only what is written in the discussions they follow.",
+            "type": "string"
+          },
+          {
+            "const": "started",
+            "description": "Each discussion that starts too.",
+            "type": "string"
+          },
+          {
+            "const": "everything",
+            "description": "Every message.",
+            "type": "string"
+          }
+        ]
       },
       "ActivityForumVersion": {
         "description": "A message as it was before a change.",
@@ -23701,6 +23754,78 @@
         ]
       }
     },
+    "/activity_forum/discussions/{id}/following": {
+      "put": {
+        "operationId": "put_activity_forum_discussions_id_following",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Any value; a request that changes something with a session cookie must carry it.",
+            "in": "header",
+            "name": "x-kampus",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "description": "Whether somebody follows a discussion.",
+                "properties": {
+                  "follows": {
+                    "description": "Whether they do.",
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "follows"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Done, with nothing to answer"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "Follow a discussion, or stop hearing of it",
+        "tags": [
+          "activity_forum"
+        ]
+      }
+    },
     "/activity_forum/discussions/{id}/messages": {
       "get": {
         "operationId": "get_activity_forum_discussions_id_messages",
@@ -23942,6 +24067,70 @@
         ]
       }
     },
+    "/activity_forum/following": {
+      "put": {
+        "operationId": "put_activity_forum_following",
+        "parameters": [
+          {
+            "description": "Any value; a request that changes something with a session cookie must carry it.",
+            "in": "header",
+            "name": "x-kampus",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "description": "How often somebody is told.",
+                "properties": {
+                  "daily": {
+                    "description": "Whether it is once a day.",
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "daily"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Done, with nothing to answer"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "Choose whether the caller is told of what happens in all their forums once a day, or as it happens",
+        "tags": [
+          "activity_forum"
+        ]
+      }
+    },
     "/activity_forum/forums/{id}": {
       "get": {
         "operationId": "get_activity_forum_forums_id",
@@ -24148,6 +24337,101 @@
           }
         ],
         "summary": "Start a discussion, or one for each of some groups; the same `key` again writes nothing new",
+        "tags": [
+          "activity_forum"
+        ]
+      }
+    },
+    "/activity_forum/forums/{id}/following": {
+      "put": {
+        "operationId": "put_activity_forum_forums_id_following",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Any value; a request that changes something with a session cookie must carry it.",
+            "in": "header",
+            "name": "x-kampus",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "description": "How much of a forum somebody is told of.",
+                "properties": {
+                  "told": {
+                    "description": "Of what.",
+                    "oneOf": [
+                      {
+                        "const": "mine",
+                        "description": "Only what is written in the discussions they follow.",
+                        "type": "string"
+                      },
+                      {
+                        "const": "started",
+                        "description": "Each discussion that starts too.",
+                        "type": "string"
+                      },
+                      {
+                        "const": "everything",
+                        "description": "Every message.",
+                        "type": "string"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "told"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActivityForumFollowing"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "Choose how much of a forum the caller is told of",
         "tags": [
           "activity_forum"
         ]

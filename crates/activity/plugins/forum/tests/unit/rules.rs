@@ -37,7 +37,7 @@
 use std::collections::BTreeMap;
 
 use kampus_activity_forum::service::rules::{Rules, of};
-use kampus_activity_forum::{Closed, Kind};
+use kampus_activity_forum::{Closed, Kind, Told};
 use kampus_common::Timestamp;
 use serde_json::{Value, json};
 
@@ -68,6 +68,30 @@ fn announcements_are_answered_only_when_they_say_so() {
     assert!(!rules(&json!({ "kind": "announcements" })).answered());
     assert!(rules(&json!({ "kind": "announcements", "answered_announcements": true })).answered());
     assert!(rules(&json!({ "kind": "questions" })).answered());
+}
+
+#[test]
+fn how_much_people_are_told_goes_by_the_kind_unless_the_forum_says() {
+    let told = |settings: Value| {
+        let rules = rules(&settings);
+        (rules.told, rules.always)
+    };
+    for (kind, usual) in [
+        ("discussions", (Told::Mine, false)),
+        ("single", (Told::Mine, false)),
+        ("questions", (Told::Started, false)),
+        ("announcements", (Told::Started, true)),
+    ] {
+        assert_eq!(
+            told(json!({ "kind": kind, "following": "usual" })),
+            usual,
+            "{kind}"
+        );
+    }
+    let of = |following: &str| told(json!({ "kind": "announcements", "following": following }));
+    assert_eq!(of("mine"), (Told::Mine, false));
+    assert_eq!(of("everything"), (Told::Everything, false));
+    assert_eq!(told(json!({ "following": "always" })), (Told::Started, true));
 }
 
 #[test]

@@ -37,6 +37,7 @@
 //! and what is written in a discussion is written one after another.
 
 mod files;
+mod follow;
 mod here;
 pub(crate) mod life;
 mod list;
@@ -46,7 +47,9 @@ mod personal;
 mod reading;
 pub mod rules;
 mod search;
+mod summarise;
 pub(crate) mod summary;
+mod tell;
 mod versions;
 mod write;
 
@@ -58,9 +61,12 @@ use kampus_db::Database;
 use kampus_events::Events;
 use kampus_files::Files;
 use kampus_module::ServiceContext;
+use kampus_notify::Notify;
 use kampus_progress::Progress;
 use kampus_settings::Settings;
+use kampus_tasks::Tasks;
 use kampus_users::Users;
+use uuid::Uuid;
 
 use crate::module::NAME;
 
@@ -93,12 +99,21 @@ pub struct Forums {
     events: Events,
     /// Files, which keeps those of the messages.
     files: Files,
+    /// Notifications, which tell those who follow.
+    notify: Notify,
     /// Progress, which counts who took part.
     progress: Progress,
     /// Settings, which has what a course hands down to its forums.
     settings: Settings,
+    /// Jobs, which tell people once the change is made.
+    tasks: Tasks,
     /// Users, for the names people show.
     users: Users,
+}
+
+/// An id for each row that is about to be written.
+fn ids_of<T>(rows: &[T]) -> Vec<Uuid> {
+    rows.iter().map(|_| Uuid::now_v7()).collect()
 }
 
 /// Adds the forums to the services of the process.
@@ -114,8 +129,10 @@ pub fn register(context: ServiceContext) -> Result<ServiceContext> {
         courses: context.service()?,
         events: context.service()?,
         files: context.service()?,
+        notify: context.service()?,
         progress: context.service()?,
         settings: context.service()?,
+        tasks: context.service()?,
         users: context.service()?,
     };
     Ok(context.with(forums))

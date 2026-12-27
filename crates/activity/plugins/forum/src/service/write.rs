@@ -42,7 +42,7 @@ use kampus_access::{Actor, PrincipalId};
 use kampus_activities::ModuleId;
 use kampus_common::text::fold::folded;
 use kampus_common::text::{plain_of_rich, sanitise_rich};
-use kampus_common::{Error, FieldError, Result};
+use kampus_common::{Error, FieldError, Result, Timestamp};
 use kampus_courses::GroupId;
 use kampus_events::Publish;
 use kampus_files::FileId;
@@ -55,7 +55,11 @@ use uuid::Uuid;
 use super::here::Here;
 use super::{MAX_BODY, MAX_TITLE, author, changed, no_message, sql};
 use crate::events::{EDITED, WRITTEN};
+use crate::jobs::TELL;
 use crate::{Forums, Message};
+
+/// How many minutes pass at most between a message and telling those who follow it.
+const MINUTES_BEFORE_TELLING: i64 = 5;
 
 /// A discussion somebody starts.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize, schemars::JsonSchema)]
@@ -179,6 +183,34 @@ struct Spot {
     key: Option<Uuid>,
 }
 
+/// Something that happened to a message, as whoever listens is told.
+pub(super) struct Happened {
+    /// What happened.
+    code: &'static str,
+    /// The discussion.
+    discussion: Uuid,
+    /// The message.
+    message: Uuid,
+    /// Whoever wrote it.
+    account: Option<Uuid>,
+    /// Whether it is an answer for one person.
+    private: bool,
+    /// Whom it is for, when it is private.
+    to: Option<Uuid>,
+}
+
+/// What happened to a message that was held to be changed.
+pub(super) fn happened(code: &'static str, discussion: Uuid, row: &sqlx::postgres::PgRow) -> Happened {
+    Happened {
+        code,
+        discussion,
+        message: row.get("id"),
+        account: row.get("account_id"),
+        private: row.get("private"),
+        to: row.get("to_account_id"),
+    }
+}
+
 /// Refuses whoever may not change a message now.
 pub(super) fn may_change(here: &Here, of: &super::list::Kept, row: &sqlx::postgres::PgRow) -> Result<()> {
     let deleted = row.get::<Option<time::OffsetDateTime>, _>("deleted_at").is_some();
@@ -280,8 +312,7 @@ impl Forums {
                 }
             }
             self.takes_part_in(&mut tx, (id, me), (1, 0)).await?;
-            self.tell_in(&mut tx, WRITTEN, &here, (discussion, message, Some(me.as_uuid())))
-                .await?;
+            self.wrote_in(&mut tx, &here, (message, me), &spot).await?;
             made.push(discussion);
         }
         tx.commit().await.map_err(kampus_db::classify)?;
@@ -384,8 +415,7 @@ impl Forums {
         self.keep_files_in(&mut tx, (message, &here), &what.files, me)
             .await?;
         self.takes_part_in(&mut tx, (id, me), (0, 1)).await?;
-        self.tell_in(&mut tx, WRITTEN, &here, (discussion, message, Some(me.as_uuid())))
-            .await?;
+        self.wrote_in(&mut tx, &here, (message, me), &spot).await?;
         tx.commit().await.map_err(kampus_db::classify)?;
         self.message_of(&here, discussion, message).await
     }
@@ -494,8 +524,8 @@ impl Forums {
         .map_err(kampus_db::classify)?;
         self.keep_files_in(&mut tx, (message, &here), &what.files, me)
             .await?;
-        self.tell_in(&mut tx, EDITED, &here, (of.id, message, row.get("account_id")))
-            .await?;
+        let event = happened(EDITED, of.id, &row);
+        self.tell_in(&mut tx, &here, event).await?;
         tx.commit().await.map_err(kampus_db::classify)?;
         self.message_of(&here, of.id, message).await
     }
@@ -517,7 +547,7 @@ impl Forums {
         .await
         .map_err(kampus_db::classify)?;
         sqlx::query(sql(format!(
-            "select id, discussion_id, number, parent_id, account_id, private, created_at, deleted_at, version,
+            "select id, discussion_id, number, parent_id, account_id, private, to_account_id, created_at, deleted_at, version,
                  exists (select 1 from {t} c where c.parent_id = m.id) as answered
              from {t} m where id = $1",
             t = self.table("message")
@@ -589,8 +619,9 @@ impl Forums {
         .execute(&mut *conn)
         .await
         .map_err(kampus_db::classify)?;
-        self.reads_own_in(conn, (spot.discussion, me.as_uuid()), spot.number)
+        self.reads_own_in(&mut *conn, (spot.discussion, me.as_uuid()), spot.number)
             .await?;
+        self.follows_own_in(conn, (spot.discussion, me.as_uuid())).await?;
         Ok(id)
     }
 
@@ -604,7 +635,7 @@ impl Forums {
     ) -> Result<()> {
         let now: i32 = sqlx::query_scalar(sql(format!(
             "insert into {} as p (id, course_module_id, account_id, discussions, answers)
-             values (gen_random_uuid(), $1, $2, greatest($3, 0), greatest($4, 0))
+             values ($5, $1, $2, greatest($3, 0), greatest($4, 0))
              on conflict (course_module_id, account_id) do update
                  set discussions = greatest(p.discussions + $3, 0), answers = greatest(p.answers + $4, 0),
                      last_at = case when $3 + $4 > 0 then now() else p.last_at end
@@ -615,6 +646,7 @@ impl Forums {
         .bind(account.as_uuid())
         .bind(discussions)
         .bind(answers)
+        .bind(Uuid::now_v7())
         .fetch_one(&mut *conn)
         .await
         .map_err(kampus_db::classify)?;
@@ -629,22 +661,44 @@ impl Forums {
         Ok(())
     }
 
-    /// Tells that something happened to a message.
-    pub(super) async fn tell_in(
+    /// Tells that a message was written, and those who follow it a little later: whoever wrote it may still take it back.
+    async fn wrote_in(
         &self,
         conn: &mut PgConnection,
-        code: &str,
         here: &Here,
-        (discussion, message, account): (Uuid, Uuid, Option<Uuid>),
+        (message, me): (Uuid, PrincipalId),
+        spot: &Spot,
     ) -> Result<()> {
+        let event = Happened {
+            code: WRITTEN,
+            discussion: spot.discussion,
+            message,
+            account: Some(me.as_uuid()),
+            private: spot.to.is_some(),
+            to: spot.to,
+        };
+        self.tell_in(&mut *conn, here, event).await?;
+        let wait = time::Duration::minutes(here.rules.edit_minutes.clamp(0, MINUTES_BEFORE_TELLING));
+        let at = Timestamp::from_offset_date_time(here.now.as_offset_date_time() + wait);
+        self.tasks
+            .enqueue_in(conn, TELL, &json!({ "message": message }), Some(at))
+            .await
+            .map(drop)
+    }
+
+    /// Tells that something happened to a message. A private one says so and for whom, so that whoever listens tells
+    /// nobody else of it.
+    pub(super) async fn tell_in(&self, conn: &mut PgConnection, here: &Here, event: Happened) -> Result<()> {
         let payload = json!({
             "module": here.module(),
             "course": here.opened.course,
-            "discussion": discussion,
-            "message": message,
-            "account": account,
+            "discussion": event.discussion,
+            "message": event.message,
+            "account": event.account,
+            "private": event.private,
+            "to": event.to,
         });
-        self.publish_in(conn, here, Publish::new(code, Some(message), payload))
+        self.publish_in(conn, here, Publish::new(event.code, Some(event.message), payload))
             .await
     }
 

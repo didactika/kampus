@@ -39,6 +39,7 @@
 pub mod db;
 pub mod events;
 pub mod http;
+pub mod jobs;
 pub mod model;
 pub mod module;
 pub mod permissions;
@@ -47,8 +48,8 @@ pub mod service;
 pub mod settings;
 
 pub use model::{
-    Closed, Discussion, Discussions, Forum, Found, Kind, Last, Limit, Main, Message, MessageFile, Messages,
-    Named, Rights, Version, Versions,
+    Closed, Discussion, Discussions, Following, Forum, Found, Kind, Last, Limit, Main, Message, MessageFile,
+    Messages, Named, Rights, Told, Version, Versions,
 };
 pub use module::MODULE;
 pub use service::Forums;

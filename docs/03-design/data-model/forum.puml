@@ -70,6 +70,28 @@ entity participant {
   answers
   last_at
 }
+entity following {
+  id <<PK>>
+  course_module_id <<FK>>
+  account_id <<FK>>
+  told
+}
+entity discussion_following {
+  id <<PK>>
+  discussion_id <<FK>>
+  account_id <<FK>>
+  follows
+}
+entity person {
+  id <<PK>>
+  account_id <<FK>>
+  daily
+}
+entity summary_item {
+  id <<PK>>
+  message_id <<FK>>
+  account_id <<FK>>
+}
 entity "activities.course_module" as course_module
 entity "identity.account" as account
 entity "courses.group" as group
@@ -89,4 +111,11 @@ reading }o--|| discussion
 reading }o--|| account
 participant }o--|| course_module
 participant }o--|| account
+following }o--|| course_module
+following }o--|| account
+discussion_following }o--|| discussion
+discussion_following }o--|| account
+person |o--|| account
+summary_item }o--|| message
+summary_item }o--|| account
 @enduml

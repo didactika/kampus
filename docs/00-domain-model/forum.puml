@@ -39,6 +39,10 @@ class Version {
 class Reading {
   number
 }
+class Following {
+  told
+  daily
+}
 class Participation {
   discussions
   answers
@@ -56,6 +60,9 @@ Message "*" --> "0..1" Account : wrote it
 Message "1" *-- "*" Version
 Discussion "1" *-- "*" Reading
 Reading "*" --> "1" Account
+Forum "1" *-- "*" Following
+Discussion "1" *-- "*" Following
+Following "*" --> "1" Account
 Forum "1" *-- "*" Participation
 Participation "*" --> "1" Account
 note right of Reading

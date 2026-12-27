@@ -44,7 +44,7 @@ use sqlx::{PgConnection, Row};
 use uuid::Uuid;
 
 use super::here::Here;
-use super::write::may_change;
+use super::write::{happened, may_change};
 use super::{author, denied, no_discussion, sql};
 use crate::events::{DELETED, DISCUSSION_CHANGED, DISCUSSION_DELETED};
 use crate::{Discussion, Forums};
@@ -79,13 +79,12 @@ impl Forums {
         self.keep_files_in(&mut tx, (message, &here), &[], me).await?;
         self.take_away_in(&mut tx, message, answered).await?;
         self.count_again_in(&mut tx, of.id, row.get("private")).await?;
-        let whose: Option<Uuid> = row.get("account_id");
-        if let Some(whose) = whose {
+        if let Some(whose) = row.get("account_id") {
             self.takes_part_in(&mut tx, (here.module(), PrincipalId::from_uuid(whose)), (0, -1))
                 .await?;
         }
-        self.tell_in(&mut tx, DELETED, &here, (of.id, message, whose))
-            .await?;
+        let event = happened(DELETED, of.id, &row);
+        self.tell_in(&mut tx, &here, event).await?;
         tx.commit().await.map_err(kampus_db::classify)
     }
 

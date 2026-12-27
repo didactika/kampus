@@ -67,6 +67,54 @@ impl Kind {
     }
 }
 
+/// How much of a forum somebody is told of, from less to more.
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Default, Serialize, Deserialize, schemars::JsonSchema,
+)]
+#[serde(rename_all = "snake_case")]
+pub enum Told {
+    /// Only what is written in the discussions they follow.
+    #[default]
+    Mine,
+    /// Each discussion that starts too.
+    Started,
+    /// Every message.
+    Everything,
+}
+
+impl Told {
+    /// What a word says.
+    #[must_use]
+    pub fn read(name: &str) -> Self {
+        match name {
+            "everything" => Self::Everything,
+            "started" => Self::Started,
+            _ => Self::Mine,
+        }
+    }
+
+    /// Its word.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Mine => "mine",
+            Self::Started => "started",
+            Self::Everything => "everything",
+        }
+    }
+}
+
+/// What the caller follows of a forum.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, schemars::JsonSchema)]
+pub struct Following {
+    /// How much of it they are told of.
+    pub told: Told,
+    /// Whether everybody is told of each discussion that starts, so they cannot choose less.
+    pub always: bool,
+    /// Whether they are told once a day, of all their forums, and not as it happens.
+    pub daily: bool,
+}
+
 /// Something with a name, a person or a group; without one when it is no longer there.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
 pub struct Named {
@@ -128,6 +176,8 @@ pub struct Forum {
     pub limit: Option<Limit>,
     /// In how many discussions there is something they have not read.
     pub unread: i64,
+    /// What they follow of it.
+    pub following: Following,
     /// The discussion of a forum that is one, or one for each group the caller reads.
     pub main: Vec<Main>,
 }
@@ -162,6 +212,7 @@ pub struct Last {
 
 /// A discussion.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
+#[allow(clippy::struct_excessive_bools, reason = "each is a thing of its own")]
 pub struct Discussion {
     /// Its identifier.
     pub id: Uuid,
@@ -181,6 +232,8 @@ pub struct Discussion {
     pub answers: Option<i64>,
     /// How many messages the caller has not read, up to a hundred.
     pub unread: i64,
+    /// Whether the caller is told of what is written in it.
+    pub follows: bool,
     /// The last message; none while the answers of others wait for the one of the caller.
     pub last: Option<Last>,
     /// Whether the answers of others wait for the one of the caller.

@@ -135,28 +135,33 @@ impl Notify {
                 .enqueue_in(&mut tx, DELIVER_JOB, &json!({}), None)
                 .await?;
         }
-        self.tell_delivered_in(&mut tx, created.id, type_code, recipient)
+        self.tell_delivered_in(&mut tx, type_code, [(created.id, recipient)])
             .await?;
         tx.commit().await.map_err(kampus_db::classify)?;
         Ok(Some(created))
     }
 
-    /// Publishes that a notification reached a person, in the transaction that creates it.
+    /// Publishes that notifications of a type reached their people, in the transaction that creates them.
     pub(super) async fn tell_delivered_in(
         &self,
         conn: &mut sqlx::PgConnection,
-        notification: NotificationId,
         type_code: &str,
-        recipient: PrincipalId,
+        reached: impl IntoIterator<Item = (NotificationId, PrincipalId)>,
     ) -> Result<()> {
-        let mut event = kampus_events::Publish::new(
-            events::DELIVERED,
-            Some(notification.as_uuid()),
-            json!({ "notification": notification, "type": type_code, "recipient": recipient }),
-        );
-        event.summary = Some(format!("{} {notification}", events::DELIVERED));
+        let told = reached
+            .into_iter()
+            .map(|(notification, recipient)| {
+                let mut event = kampus_events::Publish::new(
+                    events::DELIVERED,
+                    Some(notification.as_uuid()),
+                    json!({ "notification": notification, "type": type_code, "recipient": recipient }),
+                );
+                event.summary = Some(format!("{} {notification}", events::DELIVERED));
+                event
+            })
+            .collect();
         kampus_events::Events::new(self.db.clone())
-            .publish_in(conn, event)
+            .publish_many_in(conn, told)
             .await
             .map(drop)
     }

@@ -5481,6 +5481,20 @@
             },
             {
               "accepts": {
+                "default": "usual",
+                "options": [
+                  "usual",
+                  "mine",
+                  "started",
+                  "everything",
+                  "always"
+                ],
+                "type": "choice"
+              },
+              "key": "following"
+            },
+            {
+              "accepts": {
                 "default": false,
                 "type": "boolean"
               },
@@ -5554,10 +5568,13 @@
             "course",
             "discussion",
             "message",
-            "account"
+            "account",
+            "private",
+            "to"
           ],
           "personal_fields": [
-            "account"
+            "account",
+            "to"
           ],
           "summary": "Somebody wrote a message in a forum",
           "version": 1
@@ -5570,10 +5587,13 @@
             "course",
             "discussion",
             "message",
-            "account"
+            "account",
+            "private",
+            "to"
           ],
           "personal_fields": [
-            "account"
+            "account",
+            "to"
           ],
           "summary": "A message of a forum changed",
           "version": 1
@@ -5586,10 +5606,13 @@
             "course",
             "discussion",
             "message",
-            "account"
+            "account",
+            "private",
+            "to"
           ],
           "personal_fields": [
-            "account"
+            "account",
+            "to"
           ],
           "summary": "A message of a forum was deleted",
           "version": 1
@@ -5637,10 +5660,61 @@
         }
       ],
       "flags": [],
-      "jobs": [],
+      "jobs": [
+        {
+          "code": "activity_forum.tell",
+          "max_attempts": 5,
+          "schedule": null,
+          "summary": "Tell those who follow a forum of a message"
+        },
+        {
+          "code": "activity_forum.summarise",
+          "max_attempts": 3,
+          "schedule": {
+            "cron": "0 17 * * *",
+            "time_zone": "UTC"
+          },
+          "summary": "Send what happened in the forums to whoever takes it once a day"
+        }
+      ],
       "menu_kinds": [],
       "name": "activity_forum",
-      "notification_types": [],
+      "notification_types": [
+        {
+          "channels": [
+            "inbox",
+            "email"
+          ],
+          "code": "activity_forum.announcement",
+          "required": false,
+          "summary": "A new announcement in a course"
+        },
+        {
+          "channels": [
+            "inbox"
+          ],
+          "code": "activity_forum.discussion",
+          "required": false,
+          "summary": "A new discussion in a forum"
+        },
+        {
+          "channels": [
+            "inbox"
+          ],
+          "code": "activity_forum.answer",
+          "required": false,
+          "summary": "A new message in a discussion you follow"
+        },
+        {
+          "channels": [
+            "inbox",
+            "email"
+          ],
+          "code": "activity_forum.summary",
+          "required": false,
+          "summary": "What happened in a day in the forums you follow"
+        }
+      ],
       "outlines": [],
       "page_kinds": [],
       "permissions": [
@@ -5753,7 +5827,7 @@
       "privacy_handlers": [
         {
           "code": "activity_forum.messages",
-          "purpose": "What the person wrote in the forums of their courses, and what they have read there"
+          "purpose": "What the person wrote in the forums of their courses, what they have read there and what they follow"
         }
       ],
       "progress_rules": [],

@@ -662,23 +662,49 @@ impl Activities {
         {
             return Ok(Vec::new());
         }
+        let among = people.iter().copied().collect();
+        let met = self.meeting(module, among, services).await?;
+        Ok(people
+            .iter()
+            .filter(|person| met.contains(person))
+            .copied()
+            .collect())
+    }
+
+    /// The people, among those given, who meet the conditions on a course module and on the sections around it, or need
+    /// not. Nobody is asked about one by one where there are none.
+    pub(super) async fn meeting(
+        &self,
+        module: &Module,
+        people: BTreeSet<PrincipalId>,
+        services: &ServiceContext,
+    ) -> Result<BTreeSet<PrincipalId>> {
         let above = self.courses.sections_above(&[module.section]).await?;
         let targets: Vec<Restricted> = std::iter::once(Restricted::Module(module.id))
             .chain(above.into_values().flatten().map(Restricted::Section))
             .collect();
-        if self.trees(&targets).await?.is_empty() {
-            return Ok(people.to_vec());
+        let trees = self.trees(&targets).await?;
+        if trees.is_empty() {
+            return Ok(people);
         }
-        let mut found = Vec::new();
+        let asked: Vec<PrincipalId> = people.iter().copied().collect();
+        let mut met = self
+            .access
+            .holding_among(&asked, CONDITIONS_IGNORE, module.scope)
+            .await?;
         for person in people {
-            let availability = self
-                .availability(&Actor::Principal(*person), module, services)
-                .await?;
-            if availability.available {
-                found.push(*person);
+            if met.contains(&person) {
+                continue;
+            }
+            let leaves = self.met_leaves(&trees, person.as_uuid(), services).await?;
+            if trees
+                .values()
+                .all(|tree| tree.holds(&tree.root, &leaves) == Some(true))
+            {
+                met.insert(person);
             }
         }
-        Ok(found)
+        Ok(met)
     }
 
     /// The course modules of a section the actor sees, each with whether they may open it; those whose

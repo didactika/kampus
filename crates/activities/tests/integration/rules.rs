@@ -873,7 +873,7 @@ async fn course_modules_are_found_and_updated_by_the_identifier_a_system_gives_t
 }
 
 /// Conditions of one leaf.
-fn when(kind: &str, params: serde_json::Value) -> Conditions {
+pub(crate) fn when(kind: &str, params: serde_json::Value) -> Conditions {
     Conditions {
         show_when_unmet: true,
         tree: leaf(kind, params),

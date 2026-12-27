@@ -166,9 +166,10 @@ A setting of kind `Content` needs nothing else. The files are named in the text 
 | A person hands in, or takes it back | `Progress::notify_submission_in`, `withdraw_submission_in`, in its transaction |
 | A teacher does it for many people | `Progress::set_submitted_in`, in its transaction; a job evaluates them |
 | It tells many people the same, as a reminder does | `Notify::notify_people`, in one statement and once for each cause; `Roster::missing` gives who |
+| It tells people of something others did, as a forum does | `Activities::admitted` first: of some people, those who open the course module now, so nobody is told of what they would not find |
 | A grade is given | `Records::submit_activity_grades_in`, in its transaction |
 
-A notification of a type carries `about` (the title of the activity), `course_name`, `course` and `module`, so it says what it is about and opens it.
+A notification of a type carries `about` (the title of the activity), `course_name`, `course` and `module`, so it says what it is about and opens it. With `asked`, an object of texts, the page of the activity opens with them in its address, at what the notification tells of.
 
 ## The list of the activities of a course
 

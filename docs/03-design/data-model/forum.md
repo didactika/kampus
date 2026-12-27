@@ -21,6 +21,10 @@ PostgreSQL schema `activity_forum`, owned by `kampus-activity-forum`. The instru
 | `message_file` | `id`, `message_id` FK → `message` (`CASCADE`), `file_id` FK → `files.file` (`CASCADE`), `position` | `UNIQUE` (`file_id`) |
 | `reading` | `id`, `discussion_id` FK → `discussion` (`CASCADE`), `account_id` FK → `identity.account` (`CASCADE`), `number` | `UNIQUE` (`discussion_id`, `account_id`) |
 | `participant` | `id`, `course_module_id` FK → `activities.course_module` (`CASCADE`), `account_id` FK → `identity.account` (`CASCADE`), `discussions`, `answers`, `last_at` | `UNIQUE` (`course_module_id`, `account_id`) |
+| `following` | `id`, `course_module_id` FK → `activities.course_module` (`CASCADE`), `account_id` FK → `identity.account` (`CASCADE`), `told` | `UNIQUE` (`course_module_id`, `account_id`). `mine`, `started` or `everything` (RN-352); without a row, what the forum says |
+| `discussion_following` | `id`, `discussion_id` FK → `discussion` (`CASCADE`), `account_id` FK → `identity.account` (`CASCADE`), `follows` | `UNIQUE` (`discussion_id`, `account_id`). `false` is whoever does not want to hear of it |
+| `person` | `id`, `account_id` FK → `identity.account` (`CASCADE`), `daily` | `UNIQUE` (`account_id`). What a person chose for all their forums (RN-354) |
+| `summary_item` | `id`, `message_id` FK → `message` (`CASCADE`), `account_id` FK → `identity.account` (`CASCADE`) | `UNIQUE` (`message_id`, `account_id`). What waits for the next summary of a person; it goes once it is sent |
 
 ## Reading a page
 
@@ -35,6 +39,10 @@ A forum may hold hundreds of thousands of messages, and nobody reads it whole. A
 ## Writing
 
 Whoever writes takes the next number of the discussion by updating its row, which holds it until the end of the transaction. What one person may do once, or some times, is checked with a lock of theirs in the forum. `sent_key` is made by the client for each message, so to send it again finds the one that was written (RN-351).
+
+## Telling
+
+A message is told by a job that is made with it, in the same transaction, and runs up to five minutes later. It works out who is told in a few statements however many people the course has: whoever chose something, whoever is told without choosing, and of them who would find the message. Only the conditions of an activity are asked person by person. Everybody is notified in one statement, and what is kept for the summaries in another. The summaries of a day are worked out message by message, and those who have the same one are notified at once.
 
 ## Searching
 

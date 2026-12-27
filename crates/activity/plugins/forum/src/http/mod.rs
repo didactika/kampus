@@ -50,7 +50,7 @@ use serde::Deserialize;
 use uuid::Uuid;
 
 use crate::service::{Answering, At, Changing, Listing, Starting, Through, Turn};
-use crate::{Discussion, Discussions, Forum, Forums, Found, Message, Messages, Versions};
+use crate::{Discussion, Discussions, Following, Forum, Forums, Found, Message, Messages, Told, Versions};
 
 /// The operations of this plugin, in the order the contract lists them.
 pub const OPERATIONS: &[&[Operation]] = &[&[
@@ -97,6 +97,24 @@ pub const OPERATIONS: &[&[Operation]] = &[&[
     )
     .body::<Through>()
     .no_content(),
+    Operation::put(
+        "/forums/{id}/following",
+        "Choose how much of a forum the caller is told of",
+    )
+    .body::<Choosing>()
+    .returns::<Following>(),
+    Operation::put(
+        "/discussions/{id}/following",
+        "Follow a discussion, or stop hearing of it",
+    )
+    .body::<Follows>()
+    .no_content(),
+    Operation::put(
+        "/following",
+        "Choose whether the caller is told of what happens in all their forums once a day, or as it happens",
+    )
+    .body::<Daily>()
+    .no_content(),
     Operation::patch(
         "/discussions/{id}",
         "Put a discussion before the others or back among them, and close it or open it again",
@@ -131,6 +149,30 @@ pub struct Arranging {
     /// Whether it is closed; as it is without it.
     #[serde(default)]
     pub closed: Option<bool>,
+}
+
+/// How much of a forum somebody is told of.
+#[derive(Debug, Clone, Copy, Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Choosing {
+    /// Of what.
+    pub told: Told,
+}
+
+/// Whether somebody follows a discussion.
+#[derive(Debug, Clone, Copy, Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Follows {
+    /// Whether they do.
+    pub follows: bool,
+}
+
+/// How often somebody is told.
+#[derive(Debug, Clone, Copy, Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Daily {
+    /// Whether it is once a day.
+    pub daily: bool,
 }
 
 /// A page of discussions.
@@ -231,6 +273,9 @@ pub fn routes(context: &ServiceContext) -> Router {
         .route("/forums/{id}/discussions", get(discussions).post(start))
         .route("/forums/{id}/reading", post(read_all))
         .route("/forums/{id}/search", get(search))
+        .route("/forums/{id}/following", put(follow))
+        .route("/following", put(take_daily))
+        .route("/discussions/{id}/following", put(follow_discussion))
         .route("/discussions/{id}", patch(arrange))
         .route("/discussions/{id}/messages", get(messages).post(answer))
         .route("/discussions/{id}/reading", post(note))
@@ -357,6 +402,44 @@ async fn note(
         .forums()?
         .read(&caller.actor, id(&discussion)?, shown, &shared.context)
         .await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+/// Chooses how much of a forum the caller is told of.
+async fn follow(
+    State(shared): State<Arc<Shared>>,
+    Extension(caller): Extension<Caller>,
+    Path(module): Path<String>,
+    Body(choosing): Body<Choosing>,
+) -> ApiResult<Json<Following>> {
+    let found = shared
+        .forums()?
+        .follow(&caller.actor, id(&module)?, choosing.told, &shared.context)
+        .await?;
+    Ok(Json(found))
+}
+
+/// Follows a discussion or stops hearing of it.
+async fn follow_discussion(
+    State(shared): State<Arc<Shared>>,
+    Extension(caller): Extension<Caller>,
+    Path(discussion): Path<String>,
+    Body(how): Body<Follows>,
+) -> ApiResult<StatusCode> {
+    shared
+        .forums()?
+        .follow_discussion(&caller.actor, id(&discussion)?, how.follows, &shared.context)
+        .await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+/// Chooses whether the caller is told once a day.
+async fn take_daily(
+    State(shared): State<Arc<Shared>>,
+    Extension(caller): Extension<Caller>,
+    Body(how): Body<Daily>,
+) -> ApiResult<StatusCode> {
+    shared.forums()?.take_daily(&caller.actor, how.daily).await?;
     Ok(StatusCode::NO_CONTENT)
 }
 

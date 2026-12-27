@@ -1,0 +1,21 @@
+@startsalt
+{+
+  {* Kampus | forum | Search | Help | Account }
+  ==
+  Home > forum > Pages of the forum and of a discussion
+  --
+  <b>Follow a forum
+  Be told of what matters to them in a forum, and of nothing else
+  --
+  {
+    1. Opens the notices of the forum | [ Open ]
+    2. Chooses the discussions they follow, each n… | ^the discussions they follow, …^
+  }
+  --
+  <&warning> They write in a discussion, or pr…: Follows that discussion, unless they ha…
+  <&warning> Everybody is told of what starts …: Does not offer less than that, and says…
+  <&warning> They want one notice a day: Keeps what happens in all their forums …
+  --
+  [ Continue ] | [ Cancel ] | [ ? Help ]
+}
+@endsalt

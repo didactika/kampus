@@ -59,6 +59,7 @@ pub use model::{
     ModuleState, Operator, Requirement, Restricted, TypeSetting,
 };
 pub use module::MODULE;
+pub use service::admitted::Admitted;
 pub use service::content::{ContentPlace, PlacedText};
 pub use service::dates::Dated;
 pub use service::exception::{Exception, ExceptionId, Target, Values};

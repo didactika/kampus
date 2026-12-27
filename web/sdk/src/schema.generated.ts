@@ -1172,6 +1172,23 @@ export type paths = {
         patch: operations["patch_activity_forum_discussions_id"];
         trace?: never;
     };
+    "/activity_forum/discussions/{id}/following": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Follow a discussion, or stop hearing of it */
+        put: operations["put_activity_forum_discussions_id_following"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/activity_forum/discussions/{id}/messages": {
         parameters: {
             query?: never;
@@ -1207,6 +1224,23 @@ export type paths = {
         patch?: never;
         trace?: never;
     };
+    "/activity_forum/following": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Choose whether the caller is told of what happens in all their forums once a day, or as it happens */
+        put: operations["put_activity_forum_following"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/activity_forum/forums/{id}": {
         parameters: {
             query?: never;
@@ -1236,6 +1270,23 @@ export type paths = {
         put?: never;
         /** Start a discussion, or one for each of some groups; the same `key` again writes nothing new */
         post: operations["post_activity_forum_forums_id_discussions"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/activity_forum/forums/{id}/following": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Choose how much of a forum the caller is told of */
+        put: operations["put_activity_forum_forums_id_following"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -7417,6 +7468,8 @@ export type components = {
              * @description When it was started.
              */
             created_at: string;
+            /** @description Whether the caller is told of what is written in it. */
+            follows: boolean;
             /** @description The group it is of; everybody's without it. */
             group: components["schemas"]["ActivityForumNamed"] | null;
             /**
@@ -7452,6 +7505,15 @@ export type components = {
              */
             total: number;
         };
+        /** @description What the caller follows of a forum. */
+        ActivityForumFollowing: {
+            /** @description Whether everybody is told of each discussion that starts, so they cannot choose less. */
+            always: boolean;
+            /** @description Whether they are told once a day, of all their forums, and not as it happens. */
+            daily: boolean;
+            /** @description How much of it they are told of. */
+            told: components["schemas"]["ActivityForumTold"];
+        };
         /** @description A forum as the caller finds it. */
         ActivityForumForum: {
             /**
@@ -7459,6 +7521,8 @@ export type components = {
              * @description For how many minutes they may change what they wrote.
              */
             edit_minutes: number;
+            /** @description What they follow of it. */
+            following: components["schemas"]["ActivityForumFollowing"];
             /** @description Whether they may start one for everybody; without it, only for a group. */
             for_everybody: boolean;
             /** @description The groups they may start one for. */
@@ -7670,6 +7734,8 @@ export type components = {
             /** @description Put a discussion before the others. */
             pin: boolean;
         };
+        /** @description How much of a forum somebody is told of, from less to more. */
+        ActivityForumTold: "mine" | "started" | "everything";
         /** @description A message as it was before a change. */
         ActivityForumVersion: {
             /** @description Whoever left it so. */
@@ -17296,6 +17362,45 @@ export interface operations {
             };
         };
     };
+    put_activity_forum_discussions_id_following: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Any value; a request that changes something with a session cookie must carry it. */
+                "x-kampus": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description Whether they do. */
+                    follows: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description Done, with nothing to answer */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     get_activity_forum_discussions_id_messages: {
         parameters: {
             query?: never;
@@ -17439,6 +17544,43 @@ export interface operations {
             };
         };
     };
+    put_activity_forum_following: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Any value; a request that changes something with a session cookie must carry it. */
+                "x-kampus": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description Whether it is once a day. */
+                    daily: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description Done, with nothing to answer */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     get_activity_forum_forums_id: {
         parameters: {
             query?: never;
@@ -17547,6 +17689,47 @@ export interface operations {
                 };
                 content: {
                     "application/json": string[];
+                };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    put_activity_forum_forums_id_following: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Any value; a request that changes something with a session cookie must carry it. */
+                "x-kampus": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description Of what. */
+                    told: "mine" | "started" | "everything";
+                };
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActivityForumFollowing"];
                 };
             };
             /** @description A problem (RFC 9457) */

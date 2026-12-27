@@ -49,7 +49,7 @@ import { Button, Icon, ListToolbar, Loading, SelectField, StatusBadge } from "@k
 import { browserApi, EmptyState, Failure, type Served, useAction, useAddress, useGo, useI18n, usePagedRead, useRead, useViewing } from "@kampus/web/host/client";
 
 import { type Discussion, discussionHref, type Discussions, discussionsAddress, type Forum, type Found, type Place, refusals, searches, USUAL } from "./forum";
-import { Composer } from "./lazy";
+import { Composer, NoticesDialog } from "./lazy";
 import type { Written } from "./Composer";
 import { useUnsent } from "./useUnsent";
 
@@ -71,6 +71,7 @@ export function DiscussionList({ place, forum, served }: DiscussionListProps) {
   const action = useAction({ words: refusals(t) });
   const { busy, run, refreshing } = useAction({ refresh: true });
   const [starting, setStarting] = useState(false);
+  const [choosing, setChoosing] = useState(false);
   const { onDirty, leave, asking } = useUnsent();
   const found = searches(asked.q);
   const filtered = asked.show !== USUAL.show || asked.group !== USUAL.group;
@@ -133,6 +134,9 @@ export function DiscussionList({ place, forum, served }: DiscussionListProps) {
         }
         actions={
           <>
+            <Button variant="outlined" icon="notifications" disabled={viewing} onClick={() => setChoosing(true)}>
+              {t("activity_forum.notices")}
+            </Button>
             <Button
               variant="outlined"
               icon="done_all"
@@ -146,6 +150,7 @@ export function DiscussionList({ place, forum, served }: DiscussionListProps) {
           </>
         }
       />
+      {choosing ? <NoticesDialog module={place.module} kind={forum.kind} following={forum.following} onClose={() => setChoosing(false)} /> : null}
       {forum.why_not && forum.why_not !== "activity_forum.not_yours_to_start" ? (
         <Typography variant="body2" color="text.secondary">
           {t(`activity_forum.why.${forum.why_not.replace("activity_forum.", "")}`)}

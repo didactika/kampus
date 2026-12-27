@@ -1,0 +1,28 @@
+@startuml
+!theme plain
+skinparam linetype polyline
+hide empty description
+
+state "Follow a forum" as uc {
+  state "Shows what they are told of now: what the forum says until they choose" as S1
+  state "Keeps it for that forum" as S2
+  state "When something is written, tells those who follow it and would find it" as S3
+  [*] --> S1 : Opens the notices of the forum
+  S1 --> S2 : Chooses the discussions they follow, each new one too, or every message
+  S2 --> S3
+  S3 --> [*]
+  state "Follows that discussion, unless they had said that they do not want to hear of it" as A1
+  S1 --> A1 : They write in a discussion, or press to follow it
+  A1 --> S3
+  state "Does not offer less than that, and says why" as A2
+  S2 --> A2 : Everybody is told of what starts in the forum
+  A2 --> [*]
+  state "Keeps what happens in all their forums and tells it once, at the end of the day" as A3
+  S2 --> A3 : They want one notice a day
+  A3 --> [*]
+  state "Tells them nothing" as A4
+  S3 --> A4 : It was deleted, they have read it or it waits for their answer
+  A4 --> [*]
+}
+
+@enduml

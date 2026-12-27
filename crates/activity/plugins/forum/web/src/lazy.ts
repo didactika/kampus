@@ -47,5 +47,8 @@ export const Conversation = dynamic(() => import("./Conversation").then((module)
 /** `<DiscussionList />`, with its own props. */
 export const DiscussionList = dynamic(() => import("./DiscussionList").then((module) => module.DiscussionList));
 
+/** `<NoticesDialog />`, with its own props. */
+export const NoticesDialog = dynamic(() => import("./NoticesDialog").then((module) => module.NoticesDialog));
+
 /** `<VersionsDialog />`, with its own props. */
 export const VersionsDialog = dynamic(() => import("./VersionsDialog").then((module) => module.VersionsDialog));

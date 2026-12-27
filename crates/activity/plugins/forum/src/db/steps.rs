@@ -237,8 +237,86 @@ const PARTICIPANT: Table = Table {
     ..Table::EMPTY
 };
 
+/// The most characters of how much somebody is told of.
+const WORD: u16 = 16;
+
+/// How much of a forum a person chose to be told of.
+const FOLLOWING: Table = Table {
+    name: "following",
+    columns: &[
+        Column::new("id", Type::Uuid),
+        Column::new("course_module_id", Type::Uuid),
+        Column::new("account_id", Type::Uuid),
+        Column::new("told", Type::Varchar(WORD)),
+    ],
+    primary_key: &["id"],
+    unique: &[&["course_module_id", "account_id"]],
+    foreign_keys: &[
+        OF_MODULE,
+        to(&["account_id"], Some("identity"), "account", OnDelete::Cascade),
+    ],
+    ..Table::EMPTY
+};
+
+/// Whether a person follows a discussion or does not want to hear of it; without a row, what they chose for the forum says.
+const DISCUSSION_FOLLOWING: Table = Table {
+    name: "discussion_following",
+    columns: &[
+        Column::new("id", Type::Uuid),
+        Column::new("discussion_id", Type::Uuid),
+        Column::new("account_id", Type::Uuid),
+        Column::new("follows", Type::Boolean),
+    ],
+    primary_key: &["id"],
+    unique: &[&["discussion_id", "account_id"]],
+    foreign_keys: &[
+        to(&["discussion_id"], None, "discussion", OnDelete::Cascade),
+        to(&["account_id"], Some("identity"), "account", OnDelete::Cascade),
+    ],
+    ..Table::EMPTY
+};
+
+/// What a person chose for all their forums.
+const PERSON: Table = Table {
+    name: "person",
+    columns: &[
+        Column::new("id", Type::Uuid),
+        Column::new("account_id", Type::Uuid),
+        Column::new("daily", Type::Boolean).default(ColumnDefault::Bool(false)),
+    ],
+    primary_key: &["id"],
+    unique: &[&["account_id"]],
+    foreign_keys: &[to(
+        &["account_id"],
+        Some("identity"),
+        "account",
+        OnDelete::Cascade,
+    )],
+    ..Table::EMPTY
+};
+
+/// A message that waits for the next summary of a person; it goes once it is sent.
+const SUMMARY_ITEM: Table = Table {
+    name: "summary_item",
+    columns: &[
+        Column::new("id", Type::Uuid),
+        Column::new("message_id", Type::Uuid),
+        Column::new("account_id", Type::Uuid),
+    ],
+    primary_key: &["id"],
+    unique: &[&["message_id", "account_id"]],
+    foreign_keys: &[
+        to(&["message_id"], None, "message", OnDelete::Cascade),
+        to(&["account_id"], Some("identity"), "account", OnDelete::Cascade),
+    ],
+    ..Table::EMPTY
+};
+
 /// The upgrade steps of this plugin.
-pub const STEPS: &[Step] = &[Step {
+pub const STEPS: &[Step] = &[FIRST, SECOND];
+
+/// The discussions, with their messages and up to where each person has read.
+const FIRST: Step = Step {
     sequence: 1,
     name: "discussions",
     revert: &[],
@@ -251,4 +329,18 @@ pub const STEPS: &[Step] = &[Step {
         Change::CreateTable(READING),
         Change::CreateTable(PARTICIPANT),
     ],
-}];
+};
+
+/// What each person follows, and what waits for their summary of the day.
+const SECOND: Step = Step {
+    sequence: 2,
+    name: "following",
+    revert: &[],
+    action: None,
+    changes: &[
+        Change::CreateTable(FOLLOWING),
+        Change::CreateTable(DISCUSSION_FOLLOWING),
+        Change::CreateTable(PERSON),
+        Change::CreateTable(SUMMARY_ITEM),
+    ],
+};

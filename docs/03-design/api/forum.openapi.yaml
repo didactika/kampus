@@ -3,7 +3,7 @@ info:
   title: Kampus forum API (design fragment)
   version: 0.1.0
   description: >-
-    What a person finds in a forum, what they write in it and how it is kept in order (RN-340 to RN-351). A forum is asked
+    What a person finds in a forum, what they write in it and how it is kept in order (RN-340 to RN-354). A forum is asked
     by its course module; whoever does not see it, signed in or not, reads that it is not there, and whoever may not open
     it yet is refused. Conventions of DEC-025 and DEC-026.
 paths:
@@ -20,6 +20,14 @@ paths:
   /api/v1/activity_forum/forums/{id}/search:
     parameters: [{ $ref: '#/components/parameters/Id' }]
     get: { summary: 'The latest messages with every word of a search, up to fifty (query `search`, RN-349)', responses: { '200': { description: Messages with the words around }, '403': { description: Not open to them yet }, '404': { description: No such forum }, '422': { description: Without a word of two letters (search_invalid) } } }
+  /api/v1/activity_forum/forums/{id}/following:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    put: { summary: 'Choose how much of a forum the caller is told of (RN-352)', requestBody: { required: true, content: { application/json: { schema: { type: object, required: [told], properties: { told: { enum: [mine, started, everything] } } } } } }, responses: { '200': { description: 'What they are told of, whether everybody is told of what starts, and whether it is once a day' }, '404': { description: No such forum }, '409': { description: Everybody is told of what starts in it } } }
+  /api/v1/activity_forum/discussions/{id}/following:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    put: { summary: 'Follow a discussion, or stop hearing of it (RN-352)', requestBody: { required: true, content: { application/json: { schema: { type: object, required: [follows], properties: { follows: { type: boolean } } } } } }, responses: { '204': { description: Kept }, '404': { description: No such discussion } } }
+  /api/v1/activity_forum/following:
+    put: { summary: 'Choose whether the caller is told once a day of what happens in all their forums (RN-354)', requestBody: { required: true, content: { application/json: { schema: { type: object, required: [daily], properties: { daily: { type: boolean } } } } } }, responses: { '204': { description: Kept }, '403': { description: Not as another role nor without an account } } }
   /api/v1/activity_forum/discussions/{id}:
     parameters: [{ $ref: '#/components/parameters/Id' }]
     patch: { summary: 'Put a discussion before the others or back, and close it or open it again (RN-347, RN-348)', requestBody: { required: true, content: { application/json: { schema: { type: object, properties: { pinned: { type: [boolean, 'null'] }, closed: { type: [boolean, 'null'] } } } } } }, responses: { '200': { description: The discussion }, '403': { description: Not allowed }, '404': { description: No such discussion (discussion_not_found) }, '409': { description: The only one of a forum goes before no other (one_discussion) } } }

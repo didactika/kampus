@@ -35,6 +35,7 @@
 //! The service API of activities, one file per area, and what they share: reading course modules from
 //! their rows, who sees one, and the types modules provide.
 
+pub mod admitted;
 pub mod condition;
 pub mod content;
 pub mod dates;

@@ -1,8 +1,8 @@
 # Tests by use case
 
-Date: 2026-12-27. Scope: the 81 use cases, against the end-to-end tests of the web client (`web/tests/e2e`) and the tests of the server (`crates/*/tests`).
+Date: 2026-12-27. Scope: the 82 use cases, against the end-to-end tests of the web client (`web/tests/e2e`) and the tests of the server (`crates/*/tests`).
 
-Result: **72 use cases are done in a browser**, against a running Kampus, by at least one end-to-end test; 7 are covered by the tests of the server alone, and 2 are not built in this version. The reason stands beside each one that has no end-to-end test.
+Result: **73 use cases are done in a browser**, against a running Kampus, by at least one end-to-end test; 7 are covered by the tests of the server alone, and 2 are not built in this version. The reason stands beside each one that has no end-to-end test.
 
 ## How to read it
 
@@ -74,6 +74,7 @@ An end-to-end test does what a person does, from the page where it starts to wha
 | [UC-073 startDiscussion](../01-requirements/use-cases/startDiscussion/README.md) | [forum](../../web/tests/e2e/forum.spec.ts): somebody starts a discussion, another answers a message of it, and each finds what is new<br>[forum](../../crates/activity/plugins/forum/tests/integration/groups.rs): `groups_apart_read_only_theirs_and_what_is_for_everybody` |  |
 | [UC-074 answerDiscussion](../01-requirements/use-cases/answerDiscussion/README.md) | [forum](../../web/tests/e2e/forum.spec.ts): the answers to a question are read after answering it<br>[forum](../../crates/activity/plugins/forum/tests/integration/talking.rs): `somebody_starts_a_discussion_and_others_answer_in_order` |  |
 | [UC-075 keepForumInOrder](../01-requirements/use-cases/keepForumInOrder/README.md) | [forum](../../web/tests/e2e/forum.spec.ts): whoever teaches keeps the discussions in order<br>[forum](../../crates/activity/plugins/forum/tests/integration/arranging.rs): `nobody_writes_in_a_closed_discussion_but_whoever_may_close_it` |  |
+| [UC-076 followForum](../01-requirements/use-cases/followForum/README.md) | [forum](../../web/tests/e2e/forum.spec.ts): somebody chooses what they are told of<br>[following](../../crates/activity/plugins/forum/tests/integration/following.rs): `whoever_writes_in_a_discussion_is_told_of_what_comes_after` |  |
 | [UC-080 handInAssignment](../01-requirements/use-cases/handInAssignment/README.md) | [assignment](../../web/tests/e2e/assignment.spec.ts): a learner writes, keeps a draft, hands in with a file, takes it back and reads the grade<br>[handing](../../crates/activity/plugins/assignment/tests/integration/handing.rs): `a_learner_keeps_a_draft_hands_it_in_and_takes_it_back`, `what_an_assignment_does_not_take_is_refused`<br>[dates](../../crates/activity/plugins/assignment/tests/integration/dates.rs): `work_past_the_due_date_is_late_unless_its_author_has_more_time`<br>[files](../../crates/activity/plugins/assignment/tests/integration/files.rs): `a_file_is_read_by_its_author_and_whoever_looks_at_their_work_and_by_nobody_else` |  |
 | [UC-081 gradeAssignment](../01-requirements/use-cases/gradeAssignment/README.md) | [assignment](../../web/tests/e2e/assignment.spec.ts): a teacher grades one after another with the keyboard, and gives work back<br>[grading](../../crates/activity/plugins/assignment/tests/integration/grading.rs): `a_grade_reaches_the_gradebook_and_its_author_and_every_change_is_remembered`, `a_hidden_grade_is_not_told_here_either_and_a_locked_one_does_not_change`<br>[people](../../crates/activity/plugins/assignment/tests/integration/people.rs): `the_people_of_an_assignment_are_found_by_where_their_work_stands` |  |
 

@@ -137,6 +137,7 @@ rectangle "Kampus" {
     usecase "Start a discussion" as UC_startDiscussion
     usecase "Answer in a discussion" as UC_answerDiscussion
     usecase "Keep a forum in order" as UC_keepForumInOrder
+    usecase "Follow a forum" as UC_followForum
   }
   package "assignment" {
     usecase "Hand in an assignment" as UC_handInAssignment
@@ -242,6 +243,7 @@ A_Student --> UC_readForum
 A_Student --> UC_startDiscussion
 A_Student --> UC_answerDiscussion
 A_Teacher --> UC_keepForumInOrder
+A_Student --> UC_followForum
 A_Student --> UC_handInAssignment
 A_Teacher --> UC_gradeAssignment
 A_Teacher --> UC_readReport

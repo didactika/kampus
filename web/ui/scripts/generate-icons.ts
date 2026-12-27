@@ -66,6 +66,7 @@ const NAMES = [
   "brightness_auto",
   "calculate",
   "calendar_month",
+  "campaign",
   "calendar_view_month",
   "calendar_view_week",
   "checklist",

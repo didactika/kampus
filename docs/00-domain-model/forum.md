@@ -7,7 +7,7 @@ sourceOfTruth: model
 
 # Forum
 
-The people of a course talk: they ask, answer and comment, whoever teaches announces, and everybody finds what they have not read. It is a type of activity in a plugin of this repository (`activity_forum`), so everything of [activities](./activities.md) holds for it: place, visibility, conditions, permissions, exceptions, groups, copy, bin, export and progress. This document has only what is its own. Requirement RF-052; decisions DEC-105 to DEC-107.
+The people of a course talk: they ask, answer and comment, whoever teaches announces, and everybody finds what they have not read. It is a type of activity in a plugin of this repository (`activity_forum`), so everything of [activities](./activities.md) holds for it: place, visibility, conditions, permissions, exceptions, groups, copy, bin, export and progress. This document has only what is its own. Requirement RF-052; decisions DEC-105 to DEC-108.
 
 ![Forum domain model](./forum.svg)
 
@@ -20,6 +20,7 @@ The people of a course talk: they ask, answer and comment, whoever teaches annou
 | Message | 3 | What somebody says, in answer to another or as the first | number, text, files, whether it is for one person alone |
 | Version | 4 | What a message was before a change | text, title, names of its files, who left it so and when |
 | Reading | 2 | Up to which message of a discussion a person has read | number |
+| Following | 2 | What a person wants to be told of | in a forum, of what; in a discussion, whether they are; in all, whether it is once a day |
 | Participation | 2 | How much a person took part | discussions started, answers given, last moment |
 
 ## Kinds
@@ -47,6 +48,9 @@ The people of a course talk: they ask, answer and comment, whoever teaches annou
 | RN-349 | A search finds the messages with all its words, whatever their accents and capitals, among those the person reads: the latest fifty. |
 | RN-350 | To start a discussion or to answer counts as handing in for the progress of the activity; when nothing of the person is left, it is undone. |
 | RN-351 | The same message sent twice, because the network failed or a button was pressed again, is written once. |
+| RN-352 | A person is told of what is written in the discussions they follow; also of each one that starts, or of every message, if they choose so in that forum. The setting `following` says what those who chose nothing are told of, in the discussions of everybody and in those of their own groups. By default: of each announcement everybody, and nobody chooses not to; of each question, everybody who does not choose otherwise; of discussions, whoever follows them. Whoever writes in a discussion follows it, unless they said that they do not want to hear of it. |
+| RN-353 | Of a message is told whoever follows it and would find it at that moment: they enter the course, the forum is shown to them and they meet its conditions, the discussion is one they read, and the answer does not wait for theirs. Not whoever wrote it nor whoever has already read it. An answer to one person is told to them alone. It is told once, some minutes after it was written, while its author may still take it back, and never says what was written. |
+| RN-354 | Whoever prefers it is told once a day of what happened in all their forums, in one notification with how many messages there are in each discussion, without those they have read since. |
 
 ## Main flows
 
@@ -54,10 +58,11 @@ The people of a course talk: they ask, answer and comment, whoever teaches annou
 - **Start a discussion** (UC-073), for everybody or for groups.
 - **Answer in a discussion** (UC-074), to everybody or to one person alone.
 - **Keep a forum in order** (UC-075): what goes first, what is closed and what is deleted.
+- **Follow a forum** (UC-076): what each person is told of, and whether once a day.
 
 ## Lifecycles
 
-A discussion is open, closed by hand or closed by itself, and is opened again by hand, or by whoever may close it when they write in it. A copy of a forum has its settings, without discussions. Starting it again deletes discussions, readings and participation. With the account of a person go their messages, their readings and their participation: a message with answers leaves its place, without its text, its title or who wrote it.
+A discussion is open, closed by hand or closed by itself, and is opened again by hand, or by whoever may close it when they write in it. A copy of a forum has its settings, without discussions. Starting it again deletes discussions, readings, participation and what each person followed. With the account of a person go their messages, their readings, their participation and what they followed: a message with answers leaves its place, without its text, its title or who wrote it.
 
 ## Customisation (DEC-008)
 
@@ -70,12 +75,14 @@ A discussion is open, closed by hand or closed by itself, and is opened again by
 
 | Kind | Items |
 | --- | --- |
-| Service API | `Forums`: `forum`, `discussions`, `start`, `messages`, `answer`, `edit`, `delete`, `arrange`, `read`, `read_all`, `search`, `versions` |
+| Service API | `Forums`: `forum`, `discussions`, `start`, `messages`, `answer`, `edit`, `delete`, `arrange`, `read`, `read_all`, `search`, `versions`, `follow`, `follow_discussion`, `take_daily`, `tell`, `summarise` |
 | API | [forum.openapi.yaml](../03-design/api/forum.openapi.yaml); its settings are those of its course module |
 | Settings | `activity_forum.edit_minutes`, of the platform, the tenant, the campus, a category or a course |
-| Events | `activity_forum.message_written`, `activity_forum.message_edited`, `activity_forum.message_deleted`, `activity_forum.discussion_deleted`, `activity_forum.discussion_changed`; none says what was written |
+| Events | `activity_forum.message_written`, `activity_forum.message_edited`, `activity_forum.message_deleted`, `activity_forum.discussion_deleted`, `activity_forum.discussion_changed`; none says what was written, and those of a message say whether it is for one person and for whom |
+| Jobs | `activity_forum.tell`, for each message; `activity_forum.summarise`, every day at 17:00 UTC, which may be changed |
+| Notifications | `activity_forum.announcement` and `activity_forum.summary`, also by email; `activity_forum.discussion` and `activity_forum.answer`; each person says by which channels |
 | Permissions | `activity_forum.discussion.start`, `activity_forum.discussion.lead`, `activity_forum.discussion.pin`, `activity_forum.discussion.close`, `activity_forum.message.answer`, `activity_forum.message.answer_privately`, `activity_forum.message.manage` |
-| Personal data | Messages with their files and what they were before, up to where each discussion was read and how much each person took part: given to them and erased with them |
+| Personal data | Messages with their files and what they were before, up to where each discussion was read, what each person follows and how much they took part: given to them and erased with them |
 | Data | [forum data model](../03-design/data-model/forum.md) |
 
 ## Open questions
