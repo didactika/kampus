@@ -1,0 +1,16 @@
+@startsalt
+{+
+  <b>Send by email
+  --
+  The report is sent with the search and the filters it has now.
+  Each person sees in it only what they may see.
+  --
+  How often
+  ^Each Monday, with the week before      ^
+  Who receives it
+  { [ Ana Lopez  x ] | [ Luis Perez  x ] }
+  "                                       "
+  --
+  { [ Cancel ] | [ Send it ] }
+}
+@endsalt

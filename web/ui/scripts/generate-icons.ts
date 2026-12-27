@@ -191,6 +191,7 @@ const NAMES = [
   "rocket_launch",
   "save",
   "schedule",
+  "schedule_send",
   "school",
   "rule",
   "science",

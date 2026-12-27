@@ -35,14 +35,13 @@
 /** The sign-in with a second factor: every answer of the API leaves the person something to do. */
 
 import { act } from "react";
-import { createRoot } from "react-dom/client";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ToastProvider } from "@kampus/ui";
 
 import { ApiError } from "../../src/api/problem";
 import { SignInForm } from "../../src/features/session/SignInForm";
-import "./support/render";
+import { rootIn } from "./support/render";
 
 const router = vi.hoisted(() => ({ replace: vi.fn(), refresh: vi.fn() }));
 const api = vi.hoisted(() => vi.fn());
@@ -59,7 +58,7 @@ const setup = { secret: "ABCDEFGH", uri: "otpauth://totp/x?secret=ABCDEFGH" };
 
 /** The page of the sign-in. */
 async function open() {
-  const root = createRoot(document.body.appendChild(document.createElement("div")));
+  const root = rootIn(document.body.appendChild(document.createElement("div")));
   await act(async () =>
     root.render(
       <ToastProvider closeLabel="Close">

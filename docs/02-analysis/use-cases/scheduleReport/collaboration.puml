@@ -1,0 +1,20 @@
+@startuml
+!theme plain
+hide empty members
+skinparam linetype polyline
+top to bottom direction
+
+class "Teacher" as user <<actor>>
+class "Page of a report" as C0 <<boundary>>
+class "Reports service" as C1 <<control>>
+class "Notify service" as C2 <<control>>
+class "Report schedule" as C3 <<entity>>
+class "Report export" as C4 <<entity>>
+
+user --> C0 : 1: acts
+C0 --> C1 : 2: arranges it
+C1 --> C3 : 3: keeps it
+C1 --> C4 : 4: makes one for each person
+C1 --> C2 : 5: says that it is ready
+
+@enduml

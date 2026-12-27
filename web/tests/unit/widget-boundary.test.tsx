@@ -35,11 +35,10 @@
 /** A widget that failed on the page: it says so, and it is drawn again when the person tries again. */
 
 import { act } from "react";
-import { createRoot } from "react-dom/client";
 import { describe, expect, it, vi } from "vitest";
 
 import { WidgetBoundary } from "../../src/features/layouts/WidgetBoundary";
-import "./support/render";
+import { rootIn } from "./support/render";
 
 const refresh = vi.hoisted(() => vi.fn());
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh }), unstable_rethrow: () => undefined }));
@@ -54,7 +53,7 @@ describe("a widget that failed on the page", () => {
       return <p>fine</p>;
     }
     const place = document.body.appendChild(document.createElement("div"));
-    await act(async () => createRoot(place).render(<WidgetBoundary><Widget /></WidgetBoundary>));
+    await act(async () => rootIn(place).render(<WidgetBoundary><Widget /></WidgetBoundary>));
     expect(place.textContent).toContain("widget.failed");
     failing = false;
     await act(async () => place.querySelector("button")!.click());
