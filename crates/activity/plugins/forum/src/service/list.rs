@@ -48,7 +48,7 @@ use sqlx::{PgConnection, Row};
 use uuid::Uuid;
 
 use super::here::{Here, Placed};
-use super::{MOST_UNREAD, no_discussion, sql};
+use super::{MOST_UNREAD, ids_of, no_discussion, sql};
 use crate::{Discussion, Discussions, Forum, Forums, Kind, Last, Limit, Main, Named};
 
 /// Which discussions are listed.
@@ -92,6 +92,8 @@ pub(super) struct Kept {
     pub(super) waits: bool,
     /// How many messages they have not read.
     unread: i64,
+    /// Whether they said that they follow it, or that they do not want to hear of it.
+    follows: Option<bool>,
 }
 
 impl Kept {
@@ -121,6 +123,7 @@ impl Kept {
             read: row.get("read"),
             waits: row.get("waits"),
             unread: row.get("unread"),
+            follows: row.get("follows"),
         }
     }
 
@@ -167,6 +170,7 @@ impl Forums {
     pub(super) fn discussions_sql(&self, here: &Here, rest: &str) -> String {
         format!(
             "select d.*, coalesce(r.number, 0) as read, w.waits, u.unread, {listed_at} as listed_at,
+                 (select f.follows from {following} f where f.discussion_id = d.id and f.account_id = $2) as follows,
                  case when d.private_messages = 0 then 0 when $3 then d.private_messages::bigint else (
                      select count(*) from {message} m where m.discussion_id = d.id and m.private
                          and (m.to_account_id = $2 or m.account_id = $2)) end as own_private
@@ -185,6 +189,7 @@ impl Forums {
              where d.course_module_id = $1 and {IN_REACH} {rest}",
             discussion = self.table("discussion"),
             reading = self.table("reading"),
+            following = self.table("discussion_following"),
             message = self.table("message"),
             waits = self.waits_sql(here),
             listed_at = listed_at(here),
@@ -274,6 +279,7 @@ impl Forums {
         .fetch_one(&mut *conn)
         .await
         .map_err(kampus_db::classify)?;
+        let following = self.following_in(&mut conn, &here).await?;
         drop(conn);
         let main = if here.rules.kind == Kind::Single {
             self.main(&here, &named).await?
@@ -293,6 +299,7 @@ impl Forums {
             edit_minutes: here.rules.edit_minutes,
             limit,
             unread,
+            following,
             main,
         })
     }
@@ -407,13 +414,14 @@ impl Forums {
         self.wait_for_in(&mut tx, &format!("{id}.main")).await?;
         sqlx::query(sql(format!(
             "insert into {t} (id, course_module_id, main, of_group, group_id)
-             select gen_random_uuid(), $1, true, g.id is not null, g.id from unnest($2::uuid[]) as g (id)
+             select g.made, $1, true, g.id is not null, g.id from unnest($2::uuid[], $3::uuid[]) as g (id, made)
              where not exists (select 1 from {t} d where d.course_module_id = $1 and d.main
                  and d.group_id is not distinct from g.id and d.of_group = (g.id is not null))",
             t = self.table("discussion")
         )))
         .bind(id.as_uuid())
         .bind(groups)
+        .bind(ids_of(groups))
         .execute(&mut *tx)
         .await
         .map_err(kampus_db::classify)?;
@@ -545,6 +553,9 @@ impl Forums {
                     answers: tells
                         .then(|| i64::from(row.messages) - i64::from(!row.placed.main) + row.own_private),
                     unread: row.unread,
+                    follows: row
+                        .follows
+                        .unwrap_or_else(|| here.level.follows(&row.placed, &here.groups)),
                     last: tells.then(|| Last {
                         author: row.last_by.map(|id| named(&names, id)),
                         at: row.placed.last_at,

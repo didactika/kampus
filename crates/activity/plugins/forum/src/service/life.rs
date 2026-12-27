@@ -156,6 +156,18 @@ pub(crate) const KEPT: KeptRows = KeptRows {
                 KeptColumn::value("last_at"),
             ],
         },
+        KeptTable {
+            name: "following",
+            by: "course_module_id",
+            people: true,
+            columns: &[OF_MODULE, OF_PERSON, KeptColumn::value("told")],
+        },
+        KeptTable {
+            name: "discussion_following",
+            by: "discussion_id",
+            people: true,
+            columns: &[OF_DISCUSSION, OF_PERSON, KeptColumn::value("follows")],
+        },
     ],
     instance: None,
 };

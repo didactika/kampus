@@ -57,8 +57,10 @@ kampus-events = { path = "../../../events" }
 kampus-files = { path = "../../../files" }
 kampus-identity = { path = "../../../identity" }
 kampus-module.workspace = true
+kampus-notify = { path = "../../../notify" }
 kampus-progress = { path = "../../../progress" }
 kampus-settings = { path = "../../../settings" }
+kampus-tasks = { path = "../../../tasks" }
 kampus-users = { path = "../../../users" }
 schemars.workspace = true
 serde.workspace = true

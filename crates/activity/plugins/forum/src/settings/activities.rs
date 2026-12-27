@@ -52,6 +52,9 @@ pub const ONE_EACH: &str = "one_each";
 /// Whether announcements are answered.
 pub const ANSWERED_ANNOUNCEMENTS: &str = "answered_announcements";
 
+/// How much of it people are told of without choosing.
+pub const FOLLOWING: &str = "following";
+
 /// How many files a message takes.
 pub const MAX_FILES: &str = "max_files";
 
@@ -111,6 +114,13 @@ pub const ACTIVITY_TYPES: &[ActivityTypeDeclaration] = &[ActivityTypeDeclaration
             key: "closes_at",
             kind: ValueKind::Instant,
         },
+        ActivitySetting {
+            key: FOLLOWING,
+            kind: ValueKind::Choice {
+                options: &["usual", "mine", "started", "everything", "always"],
+                default: "usual",
+            },
+        },
         off(ONE_EACH),
         off(ANSWERED_ANNOUNCEMENTS),
         whole(MAX_FILES, (0, 20), 5),
@@ -120,6 +130,7 @@ pub const ACTIVITY_TYPES: &[ActivityTypeDeclaration] = &[ActivityTypeDeclaration
         whole(LIMIT_HOURS, (1, 720), 24),
     ],
     more: &[
+        FOLLOWING,
         ONE_EACH,
         ANSWERED_ANNOUNCEMENTS,
         MAX_FILES,

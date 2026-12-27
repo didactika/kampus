@@ -47,6 +47,7 @@ mod support;
 mod arranging;
 mod contract;
 mod files;
+mod following;
 mod groups;
 mod kinds;
 mod limits;

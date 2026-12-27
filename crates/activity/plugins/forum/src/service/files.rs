@@ -44,7 +44,7 @@ use sqlx::{PgConnection, Row};
 use uuid::Uuid;
 
 use super::here::Here;
-use super::{no_message, sql};
+use super::{ids_of, no_message, sql};
 use crate::settings::files::FILES;
 use crate::{Forums, MessageFile};
 
@@ -143,12 +143,13 @@ impl Forums {
     async fn place_files_in(&self, conn: &mut PgConnection, message: Uuid, files: &[Uuid]) -> Result<()> {
         sqlx::query(sql(format!(
             "insert into {} (id, message_id, file_id, position)
-             select gen_random_uuid(), $1, w.file, w.place from unnest($2::uuid[]) with ordinality as w (file, place)
+             select w.id, $1, w.file, w.place from unnest($2::uuid[], $3::uuid[]) with ordinality as w (file, id, place)
              on conflict (file_id) do update set position = excluded.position",
             self.table("message_file")
         )))
         .bind(message)
         .bind(files)
+        .bind(ids_of(files))
         .execute(conn)
         .await
         .map(drop)

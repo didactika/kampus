@@ -113,13 +113,14 @@ impl Forums {
             return Ok(());
         }
         sqlx::query(sql(format!(
-            "insert into {} as r (id, discussion_id, account_id, number) values (gen_random_uuid(), $1, $2, $3)
+            "insert into {} as r (id, discussion_id, account_id, number) values ($4, $1, $2, $3)
              on conflict (discussion_id, account_id) do update set number = greatest(r.number, excluded.number)",
             self.table("reading")
         )))
         .bind(of.id)
         .bind(me)
         .bind(number)
+        .bind(Uuid::now_v7())
         .execute(conn)
         .await
         .map(drop)
@@ -133,24 +134,29 @@ impl Forums {
         (discussion, me): (Uuid, Uuid),
         number: i32,
     ) -> Result<()> {
-        let sql_text = if number == 1 {
-            "insert into {} (id, discussion_id, account_id, number) values (gen_random_uuid(), $1, $2, $3)
-             on conflict (discussion_id, account_id) do nothing"
+        let reading = self.table("reading");
+        let noted = if number == 1 {
+            sqlx::query(sql(format!(
+                "insert into {reading} (discussion_id, account_id, number, id) values ($1, $2, $3, $4)
+                 on conflict (discussion_id, account_id) do nothing"
+            )))
         } else {
-            "update {} set number = $3 where discussion_id = $1 and account_id = $2 and number = $3 - 1"
+            sqlx::query(sql(format!(
+                "update {reading} set number = $3 where discussion_id = $1 and account_id = $2 and number = $3 - 1"
+            )))
         };
-        sqlx::query(sql(sql_text.replace("{}", &self.table("reading"))))
-            .bind(discussion)
-            .bind(me)
-            .bind(number)
-            .execute(conn)
-            .await
-            .map(drop)
-            .map_err(kampus_db::classify)
+        let noted = noted.bind(discussion).bind(me).bind(number);
+        let noted = if number == 1 {
+            noted.bind(Uuid::now_v7())
+        } else {
+            noted
+        };
+        noted.execute(conn).await.map(drop).map_err(kampus_db::classify)
     }
 
-    /// Notes that somebody has read everything of a forum, in one statement however much there is. What waits for their
-    /// answer goes on as something they have not read.
+    /// Notes that somebody has read everything of a forum, in one statement however much there is, which gives its rows
+    /// their ids: how many there are is known when it ends. What waits for their answer goes on as something they have not
+    /// read.
     ///
     /// # Errors
     ///

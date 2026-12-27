@@ -70,7 +70,7 @@ impl Forums {
             .collect();
         sqlx::query(sql(format!(
             "insert into {} (id, message_id, version, title, body, files, account_id, written_at)
-             select gen_random_uuid(), m.id, m.version, case when m.number = 1 then d.title end, m.body, $2,
+             select $3, m.id, m.version, case when m.number = 1 then d.title end, m.body, $2,
                  case when m.edited_at is null then m.account_id else m.edited_by end,
                  coalesce(m.edited_at, m.created_at)
              from {} m join {} d on d.id = m.discussion_id where m.id = $1",
@@ -80,6 +80,7 @@ impl Forums {
         )))
         .bind(message)
         .bind(files)
+        .bind(Uuid::now_v7())
         .execute(conn)
         .await
         .map(drop)

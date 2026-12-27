@@ -32,7 +32,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // ------------------------------------------------------------------------------
 
-//! What the forum keeps about a person, for the privacy module: what they wrote and up to where they read.
+//! What the forum keeps about a person, for the privacy module: what they wrote, up to where they read and what they
+//! follow.
 
 use kampus_module::{PrivacyFuture, PrivacyHandlerDeclaration, PrivacyRun};
 use serde_json::json;
@@ -42,7 +43,7 @@ use crate::Forums;
 /// The handlers of this plugin.
 pub const HANDLERS: &[PrivacyHandlerDeclaration] = &[PrivacyHandlerDeclaration {
     code: "activity_forum.messages",
-    purpose: "What the person wrote in the forums of their courses, and what they have read there",
+    purpose: "What the person wrote in the forums of their courses, what they have read there and what they follow",
     export,
     erase,
 }];

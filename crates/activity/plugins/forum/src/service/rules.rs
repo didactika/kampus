@@ -41,9 +41,10 @@ use kampus_common::Timestamp;
 use serde_json::Value;
 
 use crate::settings::activities::{
-    ANSWERED_ANNOUNCEMENTS, IDLE_DAYS, KIND, LIMIT_HOURS, LIMIT_MESSAGES, MAX_FILE_MB, MAX_FILES, ONE_EACH,
+    ANSWERED_ANNOUNCEMENTS, FOLLOWING, IDLE_DAYS, KIND, LIMIT_HOURS, LIMIT_MESSAGES, MAX_FILE_MB, MAX_FILES,
+    ONE_EACH,
 };
-use crate::{Closed, Kind};
+use crate::{Closed, Kind, Told};
 
 /// What a forum asks for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -62,8 +63,23 @@ pub struct Rules {
     pub max_file_mb: i64,
     /// After how many days without messages a discussion closes by itself.
     pub idle_days: Option<i64>,
+    /// How much of it whoever chose nothing is told of.
+    pub told: Told,
+    /// Whether everybody is told of what starts, whatever they chose.
+    pub always: bool,
     /// How many messages each person writes at most, and in how many hours.
     pub limit: Option<(i64, i64)>,
+}
+
+/// How much people are told of without choosing, and whether they choose less, for a setting and a kind: by default what
+/// is announced reaches everybody, what is asked reaches whoever does not say otherwise, and the rest whoever wants it.
+fn following(setting: &str, kind: Kind) -> (Told, bool) {
+    match (setting, kind) {
+        ("always", _) | ("usual", Kind::Announcements) => (Told::Started, true),
+        ("started", _) | ("usual", Kind::Questions) => (Told::Started, false),
+        ("everything", _) => (Told::Everything, false),
+        _ => (Told::Mine, false),
+    }
 }
 
 /// The rules the settings of a forum say, where somebody may change what they wrote for some minutes.
@@ -73,6 +89,8 @@ pub fn of(settings: &BTreeMap<String, Value>, edit_minutes: i64) -> Rules {
     let on = |key: &str| settings.get(key).and_then(Value::as_bool).unwrap_or(false);
     let kind = Kind::read(settings.get(KIND).and_then(Value::as_str).unwrap_or_default());
     let most = number(LIMIT_MESSAGES, 0);
+    let wanted = settings.get(FOLLOWING).and_then(Value::as_str).unwrap_or("usual");
+    let (told, always) = following(wanted, kind);
     Rules {
         kind,
         one_each: on(ONE_EACH) && kind == Kind::Discussions,
@@ -81,6 +99,8 @@ pub fn of(settings: &BTreeMap<String, Value>, edit_minutes: i64) -> Rules {
         max_files: number(MAX_FILES, 5),
         max_file_mb: number(MAX_FILE_MB, 50),
         idle_days: Some(number(IDLE_DAYS, 0)).filter(|days| *days > 0),
+        told,
+        always,
         limit: (most > 0).then(|| (most, number(LIMIT_HOURS, 24).max(1))),
     }
 }

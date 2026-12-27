@@ -45,12 +45,13 @@ use kampus_courses::permissions::GROUPS_ACCESS_ALL;
 use kampus_module::ServiceContext;
 use uuid::Uuid;
 
+use super::follow::Level;
 use super::person;
 use super::rules::{self, Rules};
 use crate::module::NAME;
 use crate::permissions::{ANSWER, ANSWER_PRIVATELY, CLOSE, LEAD, MANAGE, PIN, START};
 use crate::settings::campus::{DEFAULT_EDIT_MINUTES, EDIT_MINUTES};
-use crate::{Closed, Forums, Kind, Rights};
+use crate::{Closed, Forums, Kind, Rights, Told};
 
 /// A discussion, by what decides who reads it and who writes in it.
 #[derive(Debug, Clone, Copy)]
@@ -100,6 +101,8 @@ pub(super) struct Here {
     beyond: bool,
     /// Their groups.
     pub(super) groups: HashSet<Uuid>,
+    /// How much of the forum they are told of.
+    pub(super) level: Level,
     /// The moment they came.
     pub(super) now: Timestamp,
 }
@@ -253,11 +256,21 @@ impl Forums {
         // Nothing is written in what is frozen, as an archived course is, and it is read as before.
         let frozen = self.access.path_of(scope).await?.iter().any(|above| above.frozen);
         let may = |permission: &str| !frozen && has(permission);
+        let rules = rules::of(
+            &opened.module.settings,
+            edit_minutes.as_i64().unwrap_or(DEFAULT_EDIT_MINUTES),
+        );
+        let chosen = match me {
+            Some(me) => self.chosen(id, me.as_uuid()).await?,
+            None => None,
+        };
+        let least = if rules.always { Told::Started } else { Told::Mine };
         Ok(Here {
-            rules: rules::of(
-                &opened.module.settings,
-                edit_minutes.as_i64().unwrap_or(DEFAULT_EDIT_MINUTES),
-            ),
+            level: Level {
+                told: chosen.unwrap_or(rules.told).max(least),
+                chosen: chosen.is_some(),
+            },
+            rules,
             actor: *actor,
             opened,
             me,

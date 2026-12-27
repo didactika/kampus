@@ -51,31 +51,42 @@ pub const DISCUSSION_DELETED: &str = "activity_forum.discussion_deleted";
 /// A discussion was put before the others, or back among them, closed or opened again.
 pub const DISCUSSION_CHANGED: &str = "activity_forum.discussion_changed";
 
+/// What is told of a message: `private` says that it is an answer for one person, and `to` for whom.
+const MESSAGE: &[&str] = &[
+    "module",
+    "course",
+    "discussion",
+    "message",
+    "account",
+    "private",
+    "to",
+];
+
 /// The events of this plugin.
 pub const EVENTS: &[EventDeclaration] = &[
     EventDeclaration {
         code: WRITTEN,
         version: 1,
         summary: "Somebody wrote a message in a forum",
-        fields: &["module", "course", "discussion", "message", "account"],
+        fields: MESSAGE,
         audited: false,
-        personal_fields: &["account"],
+        personal_fields: &["account", "to"],
     },
     EventDeclaration {
         code: EDITED,
         version: 1,
         summary: "A message of a forum changed",
-        fields: &["module", "course", "discussion", "message", "account"],
+        fields: MESSAGE,
         audited: true,
-        personal_fields: &["account"],
+        personal_fields: &["account", "to"],
     },
     EventDeclaration {
         code: DELETED,
         version: 1,
         summary: "A message of a forum was deleted",
-        fields: &["module", "course", "discussion", "message", "account"],
+        fields: MESSAGE,
         audited: true,
-        personal_fields: &["account"],
+        personal_fields: &["account", "to"],
     },
     EventDeclaration {
         code: DISCUSSION_DELETED,
