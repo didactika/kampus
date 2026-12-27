@@ -121,6 +121,9 @@ pub struct GrantFilter {
     /// Only those of this role.
     #[serde(default)]
     pub role: Option<RoleId>,
+    /// Only those given by hand, or, when false, only those a module gave, such as an enrolment.
+    #[serde(default)]
+    pub by_hand: Option<bool>,
     /// How many, a thousand at most and when absent.
     #[serde(default)]
     pub limit: Option<u32>,
@@ -409,6 +412,7 @@ impl Access {
                     g.valid_from, g.valid_until
              from {} g join {} s on s.id = g.scope_id
              where {condition} and ($2::uuid is null or g.role_id = $2) and ($3::uuid is null or g.id < $3)
+                   and ($5::bool is null or (g.origin = 'manual') = $5)
              order by g.id desc limit $4",
             self.table("grant"),
             self.table("scope")
@@ -417,6 +421,7 @@ impl Access {
         .bind(filter.role.map(|r| r.as_uuid()))
         .bind(filter.after.map(|a| a.as_uuid()))
         .bind(i64::from(filter.limit.unwrap_or(MOST_GRANTS)))
+        .bind(filter.by_hand)
         .fetch_all(self.db.pool())
         .await
         .map_err(kampus_db::classify)?;

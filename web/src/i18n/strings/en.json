@@ -1043,6 +1043,7 @@
   "admin.scope.grants.give": "Give a role here",
   "admin.scope.grants.give.lead": "The person holds the role here and in everything below.",
   "admin.scope.grants.given": "Role given.",
+  "admin.scope.grants.more": "Every role given by hand is listed. Of those an enrolment or a rule gives, the {n} newest.",
   "admin.scope.grants.none": "No role has been given here.",
   "admin.scope.grants.period.wrong": "The role has to end after it starts, and not in the past.",
   "admin.scope.grants.role": "Role",

@@ -43,6 +43,9 @@ export type Choice = "allow" | "deny" | "forbid" | "none";
 /** The values offered for a permission of a role, in order. */
 export const CHOICES: readonly Choice[] = ["allow", "deny", "forbid", "none"];
 
+/** How many of the roles that modules gave in a place are listed, the newest. */
+export const GIVEN_BY_MODULES = 200;
+
 /** The icon and the tone of a value. */
 export const LOOK: Readonly<Record<Choice, { readonly icon: string; readonly color: string; readonly bg: string }>> = {
   allow: { icon: "check", color: "var(--k-palette-success-onContainer)", bg: "var(--k-palette-success-container)" },

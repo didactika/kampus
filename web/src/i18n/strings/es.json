@@ -1043,6 +1043,7 @@
   "admin.scope.grants.give": "Asignar un rol aquí",
   "admin.scope.grants.give.lead": "La persona tendrá el rol aquí y en todo lo que hay dentro.",
   "admin.scope.grants.given": "Rol asignado.",
+  "admin.scope.grants.more": "Se muestran todos los roles dados a mano y los {n} más recientes de los que da una matrícula o una regla.",
   "admin.scope.grants.none": "No se ha asignado ningún rol aquí.",
   "admin.scope.grants.period.wrong": "El rol debe terminar después de su inicio y no en el pasado.",
   "admin.scope.grants.role": "Rol",

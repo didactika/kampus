@@ -39,8 +39,8 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
 import { optional } from "../../../../../api/server";
-import type { GrantView } from "../../../../../api/types";
 import { accountsById, NOBODY } from "../../../../../features/admin/people/by-id";
+import { grantsOf } from "../../../../../features/admin/roles/grants-data";
 import { overridesData } from "../../../../../features/admin/roles/overrides-data";
 import { ScopeGrants } from "../../../../../features/admin/roles/ScopeGrants";
 import { ScopeOverrides } from "../../../../../features/admin/roles/ScopeOverrides";
@@ -73,7 +73,7 @@ export default async function PermissionsPage({ params, searchParams }: Permissi
   const changes = can.has("access.override.update");
   const tab = changes && asked["tab"] === "permissions" ? "permissions" : "roles";
   const data = await overridesData(course.scope, "course");
-  const grants = tab === "roles" ? await optional<GrantView[]>(`/access/scopes/${course.scope}/grants`, []) : [];
+  const grants = tab === "roles" ? await grantsOf(course.scope) : [];
   const accounts = (await abilitiesIn(course.campus)).has("identity.account.read");
   const [people, names] = await Promise.all([
     accounts ? accountsById(course.campus, grants.map((grant) => grant.principal), (address) => optional(address, NOBODY)) : new Map(),
