@@ -55,6 +55,7 @@ const TYPES = {
   widget: { package: true, file: 'src/settings/customise.rs', declares: /pub const WIDGETS: &\[WidgetDeclaration\]/, what: 'the widget in WIDGETS', texts: ['name', 'about'] },
   outline: { package: true, file: 'src/settings/courses.rs', declares: /pub const OUTLINES: &\[OutlineDeclaration\]/, what: 'the outline in OUTLINES', texts: ['name', 'about'] },
   activity: { package: true, file: 'src/settings/activities.rs', declares: /pub const ACTIVITY_TYPES: &\[ActivityTypeDeclaration\]/, what: 'the type of activity in ACTIVITY_TYPES', texts: ['name', 'about'] },
+  question: { package: false, file: 'src/settings/questions.rs', declares: /pub const QUESTION_TYPES: &\[QuestionTypeDeclaration\]/, what: 'the type of question in QUESTION_TYPES', texts: ['name', 'about'] },
   local: { package: false, texts: ['name'] },
 };
 
