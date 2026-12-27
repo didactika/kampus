@@ -20,7 +20,7 @@ Requirements: [README](../../../01-requirements/use-cases/gradeAssignment/README
 | Class | Stereotype | Responsibility |
 | --- | --- | --- |
 | Submissions of the assignment, `/assignments/{id}/submissions` | boundary | List the people and show the work of each |
-| Assignment service | control | Apply RN-285 to RN-291 |
+| Assignment service | control | Apply RN-285 to RN-291 and RN-293 to RN-296 |
 | Records service | control | Keep the grade that counts |
 | Work, grade, history | entity | Persisted state |
 
@@ -31,3 +31,5 @@ Requirements: [README](../../../01-requirements/use-cases/gradeAssignment/README
 ## Notes
 
 The grade is written here and in the gradebook in one transaction, so they never say different things by accident. When a teacher overrides it in the gradebook, the page of the work says what counts.
+
+Several grades given at once are as many changes, each in its own transaction: a locked grade or one that changed meanwhile is told, and the others stay. The sheet is only another way to write them, so it has no way of its own to save.

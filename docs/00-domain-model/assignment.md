@@ -7,7 +7,7 @@ sourceOfTruth: model
 
 # Assignment
 
-Work that each person of a course hands in, as files, as a text written in Kampus or as both, for whoever teaches to read, grade and give back. It is a type of activity in a plugin of this repository (`activity_assignment`), so everything of [activities](./activities.md) holds for it: place, visibility, conditions, permissions, exceptions, groups, copy, bin, export and progress. This document has only what is its own. Requirement RF-052; decision DEC-110.
+Work that each person of a course hands in, as files, as a text written in Kampus or as both, for whoever teaches to read, grade and give back. It is a type of activity in a plugin of this repository (`activity_assignment`), so everything of [activities](./activities.md) holds for it: place, visibility, conditions, permissions, exceptions, groups, copy, bin, export and progress. This document has only what is its own. Requirement RF-052; decisions DEC-110 and DEC-111.
 
 ![Assignment domain model](./assignment.svg)
 
@@ -40,11 +40,15 @@ The author of a piece of work is a person or a group, never both; in this versio
 | RN-290 | Each time the work is handed in, taken back, given back or graded is remembered, with who did it, when, and the grade there was before and after. |
 | RN-291 | Whoever grades gives back handed-in work, with a note. Its author goes on with it although the last moment had passed, until a later one if it is set, and hands it in again. The grade it had stays until it is graded again. |
 | RN-292 | To hand in counts for the progress of the activity; to take the work back, or to have it given back, undoes it. |
+| RN-293 | The people of an assignment are listed by name or by when they handed in, the first first, and found by where their work stands, late among it. Going from one to the next follows the same order. |
+| RN-294 | Several people are graded at once, 100 at most in one request, each with a grade by itself: what was said of their work stays. RN-287 and RN-289 hold for each, one that cannot be kept stops no other and tells why, and one that is already there changes nothing, so the same ones may be sent again. |
+| RN-295 | The grades of a list go out in a sheet and come back. A sheet that comes back is read by its columns *id* and *grade*, wherever they are; it first tells which grades it would change and which lines are wrong, and changes nothing until those grades are given as in RN-294. A line without a grade, or with the one there is, changes nothing. |
+| RN-296 | The work of a list is taken in one file, a folder for each person with their files and their text. What its author may still change is not in it (RN-285). |
 
 ## Main flows
 
 - **Hand in an assignment** (UC-080): write, add files, hand in, and read the grade when it is there.
-- **Grade an assignment** (UC-081): find who waits, read, grade, and give back what is not finished.
+- **Grade an assignment** (UC-081): find who waits, read, grade, and give back what is not finished; or grade many at once in the list or in a sheet.
 - **Make an assignment**: it is adding an activity (UC-021).
 
 ## Lifecycles
@@ -65,7 +69,7 @@ A copy of the assignment has its settings and no work; starting it again deletes
 
 | Kind | Items |
 | --- | --- |
-| Service API | `Assignments`: `assignment`, `save`, `take_back`, `workers`, `work_of`, `around`, `grade`, `give_back` |
+| Service API | `Assignments`: `assignment`, `save`, `take_back`, `workers`, `work_of`, `around`, `grade`, `grade_several`, `sheet`, `preview`, `archive`, `give_back` |
 | API | [assignment.openapi.yaml](../03-design/api/assignment.openapi.yaml); its settings are those of its course module |
 | Events | Those of files, records and progress |
 | Permissions | `activity_assignment.submit`, `activity_assignment.submissions.view`, `activity_assignment.grade`, `activity_assignment.declaration.manage` |

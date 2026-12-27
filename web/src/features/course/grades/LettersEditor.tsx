@@ -48,7 +48,9 @@ import { Button, ConfirmDialog, Icon, SectionCard, StatusBadge, TextField } from
 
 import { browserApi } from "../../../api/browser";
 import type { LetterSet } from "../../../api/types";
+import { decimalOf } from "../../../i18n/decimals";
 import { useI18n } from "../../../i18n/I18nProvider";
+import { DecimalField } from "../../shell/DecimalField";
 import { FormDialog } from "../../shell/FormDialog";
 import { useAction } from "../../shell/useAction";
 
@@ -71,7 +73,7 @@ interface Band {
 }
 
 /** The percentage of a band as a number; NaN while it is not one. */
-const percent = (band: Band) => (band.from.trim() === "" ? Number.NaN : Number(band.from.trim().replace(",", ".")));
+const percent = (band: Band) => (band.from.trim() === "" ? Number.NaN : Number(decimalOf(band.from)));
 
 /** What is wrong with some bands, as the key of its message; null when they can be saved. */
 export function bandsProblem(bands: readonly Band[]): string | null {
@@ -131,7 +133,7 @@ export function LettersEditor({ scope, letters }: LettersEditorProps) {
               {t("grades.letters.remove")}
             </Button>
           ) : null}
-          <Button variant="outlined" icon="edit" onClick={() => setBands(letters ? letters.bands.map((band) => ({ letter: band.letter, from: number(band.min_percent) })) : USUAL)}>
+          <Button variant="outlined" icon="edit" onClick={() => setBands(letters ? letters.bands.map((band) => ({ letter: band.letter, from: String(Number(band.min_percent)) })) : USUAL)}>
             {letters ? t(own ? "grades.letters.edit" : "grades.scales.adapt") : t("grades.letters.add")}
           </Button>
         </Stack>
@@ -162,7 +164,7 @@ export function LettersEditor({ scope, letters }: LettersEditorProps) {
         {(bands ?? []).map((band, index) => (
           <Stack key={index} direction="row" spacing={1.5} sx={{ alignItems: "flex-end" }}>
             <TextField label={t("grades.letters.letter")} width="short" value={band.letter} inputProps={{ maxLength: 60 }} onChange={(event) => change(index, { letter: event.target.value })} />
-            <TextField label={t("grades.letters.percent")} width="number" value={band.from} inputProps={{ inputMode: "decimal" }} onChange={(event) => change(index, { from: event.target.value })} />
+            <DecimalField label={t("grades.letters.percent")} value={band.from} onChange={(from) => change(index, { from })} />
             <IconButton aria-label={t("grades.letters.band.remove", { letter: band.letter || String(index + 1) })} disabled={(bands?.length ?? 0) < 2} onClick={() => setBands((list) => list?.filter((_, i) => i !== index) ?? null)}>
               <Icon name="delete" size="small" />
             </IconButton>

@@ -5407,7 +5407,8 @@
               "key": "limit_hours"
             }
           ],
-          "summary": "Discussions, announcements, or questions everybody answers"
+          "summary": "Discussions, announcements, or questions everybody answers",
+          "tells_who_took_part": true
         }
       ],
       "commands": [],
@@ -5624,6 +5625,7 @@
         }
       ],
       "progress_rules": [],
+      "reports": [],
       "rule_actions": [],
       "settings": [
         {

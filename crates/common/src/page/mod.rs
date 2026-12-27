@@ -197,6 +197,15 @@ impl PageRequest {
         Self { limit, after: None }
     }
 
+    /// Everything in one page, for what is made of a whole list, such as a file with it; a caller never asks for it.
+    #[must_use]
+    pub const fn whole() -> Self {
+        Self {
+            limit: u32::MAX,
+            after: None,
+        }
+    }
+
     /// How many items the page holds.
     #[must_use]
     pub const fn limit(&self) -> u32 {

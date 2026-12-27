@@ -331,7 +331,8 @@ async fn the_file_has_a_line_for_each_response_and_nothing_a_spreadsheet_would_r
         "number,name,answered_at,Did you come?,What did you like?,How was it?,How many hours?,What would you change?"
     );
     assert!(
-        lines[1].starts_with("1,ana,20") && lines[1].ends_with("Yes,The garden; The library,Good,2,The door")
+        lines[1].starts_with("1,ana,20")
+            && lines[1].ends_with("Yes,\"The garden; The library\",Good,2,The door")
     );
     assert!(lines[2].ends_with(",The garden,Fair,5,'=1+1"), "{}", lines[2]);
     assert!(lines[3].ends_with(",No,,,,"), "{}", lines[3]);

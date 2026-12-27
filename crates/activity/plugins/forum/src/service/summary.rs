@@ -69,7 +69,12 @@ impl Forums {
         .map_err(kampus_db::classify)?;
         Ok(rows
             .iter()
-            .map(|r| (r.get("account_id"), Timestamp::from_offset_date_time(r.get("last_at"))))
+            .map(|r| {
+                (
+                    r.get("account_id"),
+                    Timestamp::from_offset_date_time(r.get("last_at")),
+                )
+            })
             .collect())
     }
 

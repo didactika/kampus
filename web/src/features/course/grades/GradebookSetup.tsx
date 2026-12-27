@@ -52,6 +52,7 @@ import { Button, ConfirmDialog, OrderButtons, RowList, Row, SectionCard, SelectF
 import { browserApi, versioned } from "../../../api/browser";
 import { ApiError } from "../../../api/problem";
 import { useI18n } from "../../../i18n/I18nProvider";
+import { DecimalField } from "../../shell/DecimalField";
 import { FormDialog } from "../../shell/FormDialog";
 import { useAction } from "../../shell/useAction";
 import type { Scale } from "../../../api/types";
@@ -136,12 +137,12 @@ export function GradebookSetup({ course, records, categories, scales, used }: Gr
     );
 
   const text = (key: string) => String(draft[key] ?? "");
-  /** Writes a field, and forgets what the course said was wrong with it. */
-  const write = (key: string, name: string) => (event: { readonly target: { readonly value: string } }) => {
+  /** Keeps what is written in a field, and forgets what the course said was wrong with it. */
+  const fill = (key: string, name: string) => (value: string) => {
     forget(name);
-    setDraft((now) => ({ ...now, [key]: event.target.value }));
+    setDraft((now) => ({ ...now, [key]: value }));
   };
-  const decimal = (key: string) => (text(key).trim() === "" ? null : text(key).trim().replace(",", "."));
+  const write = (key: string, name: string) => (event: { readonly target: { readonly value: string } }) => fill(key, name)(event.target.value);
 
   function save() {
     if (!editing) return;
@@ -165,10 +166,10 @@ export function GradebookSetup({ course, records, categories, scales, used }: Gr
       title: text("title").trim(),
       grade_type: type,
       scale: type === "scale" ? text("scale") : null,
-      ...(type === "scale" ? {} : { min: decimal("min") ?? "0", max: decimal("max") ?? "100" }),
-      pass_grade: type === "text" ? null : decimal("pass"),
+      ...(type === "scale" ? {} : { min: text("min") || "0", max: text("max") || "100" }),
+      pass_grade: type === "text" ? null : text("pass") || null,
       extra_credit: Boolean(draft["extra"]),
-      weight: decimal("weight") ?? "1",
+      weight: text("weight") || "1",
     };
     void keep(async () => {
       if (!record) return browserApi(`/records/courses/${course}/records/items`, { method: "POST", body: { ...fields, category } });
@@ -351,15 +352,15 @@ export function GradebookSetup({ course, records, categories, scales, used }: Gr
             <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5}>
               {text("type") === "value" ? (
                 <>
-                  <TextField label={t("grades.setup.min")} width="number" value={text("min")} error={problems["min"]} onChange={write("min", "min")} inputProps={{ inputMode: "decimal" }} />
-                  <TextField label={t("grades.setup.max")} width="number" value={text("max")} error={problems["max"]} onChange={write("max", "max")} inputProps={{ inputMode: "decimal" }} />
+                  <DecimalField label={t("grades.setup.min")} value={text("min")} error={problems["min"]} onChange={fill("min", "min")} />
+                  <DecimalField label={t("grades.setup.max")} value={text("max")} error={problems["max"]} onChange={fill("max", "max")} />
                 </>
               ) : null}
               {text("type") === "scale" ? (
                 <SelectField label={t("grades.setup.pass")} width="medium" value={text("pass") && String(Number(text("pass")))} error={problems["pass_grade"]} onChange={(pass) => (forget("pass_grade"), setDraft({ ...draft, pass }))} options={[{ value: "", label: t("grades.setup.pass.none") }, ...itemsOf(text("scale")).map((item, index) => ({ value: String(index + 1), label: item }))]} />
               ) : null}
-              {text("type") === "value" ? <TextField label={t("grades.setup.pass")} width="number" value={text("pass")} error={problems["pass_grade"]} onChange={write("pass", "pass_grade")} inputProps={{ inputMode: "decimal" }} /> : null}
-              <TextField label={t("grades.setup.weight")} width="number" value={text("weight")} error={problems["weight"]} onChange={write("weight", "weight")} inputProps={{ inputMode: "decimal" }} />
+              {text("type") === "value" ? <DecimalField label={t("grades.setup.pass")} value={text("pass")} error={problems["pass_grade"]} onChange={fill("pass", "pass_grade")} /> : null}
+              <DecimalField label={t("grades.setup.weight")} value={text("weight")} error={problems["weight"]} onChange={fill("weight", "weight")} />
             </Stack>
             <FormControlLabel control={<Switch checked={Boolean(draft["extra"])} onChange={(event) => setDraft({ ...draft, extra: event.target.checked })} />} label={t("grades.setup.extra")} />
           </>

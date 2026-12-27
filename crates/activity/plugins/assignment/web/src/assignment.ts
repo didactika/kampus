@@ -72,26 +72,26 @@ export type Around = Schema<"ActivityAssignmentAround">;
 export type Dates = Partial<Record<"opens_at" | "due_at" | "cutoff_at" | "closes_at", string | null>>;
 
 /** What the list of the work of everybody shows when nobody asks anything. */
-export const EVERYBODY = { q: "", show: "all", group: "" } as const;
+export const EVERYBODY = { q: "", show: "all", group: "", order: "name" } as const;
 
 /** What is asked of that list. */
 export type Asked = Readonly<Record<keyof typeof EVERYBODY, string>>;
 
 /** The points the list may be asked for, in the order they are offered. */
-export const SHOWN = ["all", "to_grade", "graded", "handed_in", "returned", "missing"] as const;
+export const SHOWN = ["all", "to_grade", "graded", "handed_in", "late", "returned", "missing"] as const;
 
 /** What the API is asked for, by the words of the address of the page. */
-const query = ({ q, show, group }: Asked) => ({ search: q, group, standing: show === "all" ? undefined : show });
+const query = ({ q, show, group, order }: Asked) => ({ search: q, group, standing: show === "all" ? undefined : show, order: order === "name" ? undefined : order });
 
 /** Where the pages of the list are read. */
 export const submissionsAddress = (module: string, asked: Asked): PageAddress => listAddress(`/activity_assignment/assignments/${module}/submissions`, query(asked));
 
-/** Where what comes before and after a piece of work in the list is read. */
-export function aroundAddress(module: string, key: string, asked: Asked): string {
-  const params = new URLSearchParams();
+/** Where something of the list as it was asked for is read: `archive`, `sheet`, or what comes before and after a piece of work. */
+export function ofListAddress(module: string, what: string, asked: Asked, more: Readonly<Record<string, string>> = {}): string {
+  const params = new URLSearchParams(more);
   for (const [name, value] of Object.entries(query(asked))) if (value?.trim()) params.set(name, value.trim());
   const text = params.toString();
-  return `/activity_assignment/assignments/${module}/submissions/${key}/around${text ? `?${text}` : ""}`;
+  return `/activity_assignment/assignments/${module}/submissions/${what}${text ? `?${text}` : ""}`;
 }
 
 /** `submissionsHref(list, asked, key)`: the address of the page of the list as it was asked for or, with the key of somebody, of their work in it. */

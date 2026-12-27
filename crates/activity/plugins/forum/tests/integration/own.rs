@@ -92,7 +92,9 @@ async fn stands(site: &Site, course: &Course, session: &str) -> serde_json::Valu
 
 /// Who the reports say took part in a forum.
 async fn took_part(site: &Site, module: &str) -> Vec<String> {
-    let declared = kampus_activity_forum::MODULE.activity_types[0].taking_part.unwrap();
+    let declared = kampus_activity_forum::MODULE.activity_types[0]
+        .taking_part
+        .unwrap();
     let ask = TakingPartAsk {
         module: module.parse().unwrap(),
         services: &site.context,
@@ -132,6 +134,6 @@ async fn who_took_part_is_told_until_nothing_of_theirs_is_left() {
             .to_string()
             .contains("\"nothing\"")
     );
-    assert!(took_part(&site, &module).await.is_empty());
+    assert_eq!(took_part(&site, &module).await, Vec::<String>::new());
     site.drop().await;
 }

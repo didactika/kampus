@@ -34,7 +34,7 @@
 
 //! Lists taken to a spreadsheet.
 
-use kampus_common::text::csv::{field, line};
+use kampus_common::text::csv::{field, line, line_with, lines};
 
 #[test]
 fn a_field_is_quoted_when_it_has_to_be_and_is_never_a_formula() {
@@ -66,4 +66,33 @@ fn only_a_cell_that_is_wholly_a_number_keeps_its_sign_bare() {
 #[test]
 fn a_line_ends_and_keeps_its_empty_fields() {
     assert_eq!(line(["a", "", "b,c"]), "a,,\"b,c\"\n");
+    assert_eq!(line_with(';', ["a", "7,5", "b;c"]), "a;\"7,5\";\"b;c\"\n");
+}
+
+#[test]
+fn a_file_is_read_as_a_spreadsheet_writes_it() {
+    let read = |text: &str| -> Vec<(usize, Vec<String>)> { lines(text) };
+    let line = |at: usize, fields: &[&str]| (at, fields.iter().map(|f| (*f).to_owned()).collect::<Vec<_>>());
+    for (text, expected) in [
+        ("a,b\n1,2", vec![line(1, &["a", "b"]), line(2, &["1", "2"])]),
+        (
+            "\u{feff}a;b\r\n1,5;2\r\n",
+            vec![line(1, &["a", "b"]), line(2, &["1,5", "2"])],
+        ),
+        (
+            "a\tb\n\n,\t\n3\t",
+            vec![line(1, &["a", "b"]), line(3, &[",", ""]), line(4, &["3", ""])],
+        ),
+        (
+            "\"a, \"\"b\"\"\",c\n\"two\nlines\",d\ne,",
+            vec![
+                line(1, &["a, \"b\"", "c"]),
+                line(2, &["two\nlines", "d"]),
+                line(4, &["e", ""]),
+            ],
+        ),
+        ("", vec![]),
+    ] {
+        assert_eq!(read(text), expected, "{text:?}");
+    }
 }
