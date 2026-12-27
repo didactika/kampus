@@ -196,14 +196,16 @@ function DiscussionRow({ place, discussion }: { readonly place: Place; readonly 
     >
       <Box sx={{ flex: 1, minInlineSize: 0 }}>
         <Stack direction="row" sx={{ alignItems: "center", flexWrap: "wrap", columnGap: 1, rowGap: 0.5 }}>
-          {discussion.pinned ? <Icon name="keep" size="small" label={t("activity_forum.pinned")} sx={{ color: "primary.main" }} /> : null}
-          <Typography
-            component={Link}
-            href={discussionHref(place.href, discussion.id)}
-            sx={{ color: "text.primary", textDecoration: "none", overflowWrap: "anywhere", minInlineSize: 0, fontWeight: unread ? 700 : 500, "&:focus-visible": { outline: 0 }, "&::after": { content: '""', position: "absolute", inset: 0 } }}
-          >
-            {title}
-          </Typography>
+          <Stack direction="row" spacing={1} sx={{ alignItems: "center", minInlineSize: 0 }}>
+            {discussion.pinned ? <Icon name="keep" size="small" label={t("activity_forum.pinned")} sx={{ color: "primary.main" }} /> : null}
+            <Typography
+              component={Link}
+              href={discussionHref(place.href, discussion.id)}
+              sx={{ color: "text.primary", textDecoration: "none", overflowWrap: "anywhere", minInlineSize: 0, fontWeight: unread ? 700 : 500, "&:focus-visible": { outline: 0 }, "&::after": { content: '""', position: "absolute", inset: 0 } }}
+            >
+              {title}
+            </Typography>
+          </Stack>
           {discussion.group ? <StatusBadge label={discussion.group.name ?? t("activity_forum.group.gone")} /> : null}
           {discussion.closed ? <StatusBadge label={t("activity_forum.closed")} /> : null}
         </Stack>
@@ -212,7 +214,7 @@ function DiscussionRow({ place, discussion }: { readonly place: Place; readonly 
         </Typography>
       </Box>
       <Stack direction="row" spacing={1} sx={{ flex: "none", alignItems: "center" }}>
-        {unread ? <StatusBadge tone="primary" label={t("activity_forum.unread", { n: unread > 99 ? "99+" : unread })} /> : null}
+        {unread ? <StatusBadge tone="primary" label={unread > 99 ? t("activity_forum.unread.most") : t("activity_forum.unread", { n: unread })} /> : null}
         <Typography variant="body2" color="text.secondary">
           {answers == null ? t("activity_forum.answer.first.short") : t("activity_forum.answers", { n: answers })}
         </Typography>
