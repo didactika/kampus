@@ -870,11 +870,7 @@ async fn a_group_set_is_renamed_and_deleted_and_its_groups_stay() {
         ("Workshops", Some("WS"), vec![red.id])
     );
     assert_eq!(
-        error(
-            c.update_group_set(&w.admin, labs.id, "projects", None)
-                .await
-        )
-        .1,
+        error(c.update_group_set(&w.admin, labs.id, "projects", None).await).1,
         "courses.group_set_name_taken"
     );
     assert_eq!(
@@ -889,7 +885,10 @@ async fn a_group_set_is_renamed_and_deleted_and_its_groups_stay() {
 
     c.delete_group_set(&w.admin, labs.id).await.unwrap();
     let left = c.group_sets(&w.admin, physics.id).await.unwrap();
-    assert_eq!(left.iter().map(|s| s.name.as_str()).collect::<Vec<_>>(), ["Projects"]);
+    assert_eq!(
+        left.iter().map(|s| s.name.as_str()).collect::<Vec<_>>(),
+        ["Projects"]
+    );
     assert_eq!(c.group(red.id).await.unwrap().name, "Red");
     assert_eq!(
         error(c.delete_group_set(&w.admin, labs.id).await).1,

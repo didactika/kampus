@@ -42,9 +42,9 @@ use std::sync::Arc;
 
 use kampus_access::permissions::{self, GRANT_CREATE};
 use kampus_access::{
-    Access, Acting, Actor, BrowserSession, Carried, GrantFilter, Granting, PermissionDeclaration, PermissionKind,
-    PrincipalId, Risk, RoleId, RoleTemplateDeclaration, ScopeId, ScopeKind, VIEW_AS_LASTS, Value,
-    person_only, within_token,
+    Access, Acting, Actor, BrowserSession, Carried, GrantFilter, Granting, PermissionDeclaration,
+    PermissionKind, PrincipalId, Risk, RoleId, RoleTemplateDeclaration, ScopeId, ScopeKind, VIEW_AS_LASTS,
+    Value, person_only, within_token,
 };
 use kampus_common::{Clock, ErrorKind, FixedClock, Timestamp};
 use kampus_db::{Database, Prefix, Upgrader};
@@ -748,7 +748,11 @@ async fn a_module_owns_the_grants_it_makes() {
         .grant(&w.admin, w.roles["teacher"], w.course, someone, None)
         .await
         .unwrap();
-    for (asked, told) in [(Some(true), vec![by_hand]), (Some(false), vec![grant]), (None, vec![by_hand, grant])] {
+    for (asked, told) in [
+        (Some(true), vec![by_hand]),
+        (Some(false), vec![grant]),
+        (None, vec![by_hand, grant]),
+    ] {
         let filter = GrantFilter {
             by_hand: asked,
             ..GrantFilter::default()
@@ -758,7 +762,11 @@ async fn a_module_owns_the_grants_it_makes() {
             .grants_in(&Acting::new(w.admin), w.course, &filter)
             .await
             .unwrap();
-        let listed: Vec<_> = listed.into_iter().filter(|g| g.principal == someone).map(|g| g.id).collect();
+        let listed: Vec<_> = listed
+            .into_iter()
+            .filter(|g| g.principal == someone)
+            .map(|g| g.id)
+            .collect();
         assert_eq!(listed, told, "{asked:?}");
     }
     assert!(w.access.revoke_for_module("enrol", grant).await.is_ok());
