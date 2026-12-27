@@ -38,7 +38,7 @@
 
 use std::collections::HashMap;
 
-use kampus_access::{Actor, PrincipalId};
+use kampus_access::{Actor, PrincipalId, ScopeId};
 use kampus_activities::ModuleId;
 use kampus_common::{Error, Result, Timestamp};
 use kampus_courses::CourseId;
@@ -54,21 +54,26 @@ pub(super) fn in_order(modules: &[uuid::Uuid], states: &mut [ActivityState]) {
 }
 
 impl Progress {
-    /// Fails unless the actor may see the progress of a person in a scope: their own with
-    /// `progress.view_own`, anyone's with `progress.view_all`.
-    async fn require_viewing(
+    /// Fails unless the actor may see the progress of a person in a course, or in a course module of it given by its
+    /// scope: their own with `progress.view_own`, and with `progress.view_all` anyone's, or in separate groups that of
+    /// the members of their own groups.
+    pub(super) async fn require_viewing(
         &self,
         actor: &Actor,
-        scope: kampus_access::ScopeId,
+        (course, scope): (CourseId, ScopeId),
         account: PrincipalId,
     ) -> Result<()> {
-        if self.access.check(actor, VIEW_ALL, scope).await?.allowed {
+        let own = principal(actor) == Some(account);
+        if own && self.access.check(actor, VIEW_OWN, scope).await?.allowed {
             return Ok(());
         }
-        if principal(actor) == Some(account) && self.access.check(actor, VIEW_OWN, scope).await?.allowed {
+        self.access.require(actor, VIEW_ALL, scope).await?;
+        if own {
             return Ok(());
         }
-        Err(Error::permission_denied("access.denied").with_param("permission", VIEW_ALL))
+        self.activities
+            .require_kept_to(actor, (course, scope), &[account])
+            .await
     }
 
     /// The state of a person on a course module as the actor may see it: not started when there is no row.
@@ -83,8 +88,9 @@ impl Progress {
         account: PrincipalId,
     ) -> Result<ActivityState> {
         let stored = self.require_module(actor, module).await?;
-        self.require_viewing(actor, stored.scope, account).await?;
         let course = self.activities.course_of_module(module).await?;
+        self.require_viewing(actor, (course, stored.scope), account)
+            .await?;
         let seen = self
             .seen(actor, course, &[account])
             .await?
@@ -129,7 +135,8 @@ impl Progress {
         if !self.courses.enters(actor, found.scope).await? {
             return Err(Error::not_found("courses.course_not_found"));
         }
-        self.require_viewing(actor, found.scope, account).await?;
+        self.require_viewing(actor, (course, found.scope), account)
+            .await?;
         let seen = self
             .seen(actor, course, &[account])
             .await?

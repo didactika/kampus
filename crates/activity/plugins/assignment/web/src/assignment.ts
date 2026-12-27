@@ -68,6 +68,9 @@ export type Reviewing = Schema<"ActivityAssignmentReviewing">;
 /** What comes before and after it in the list. */
 export type Around = Schema<"ActivityAssignmentAround">;
 
+/** The dates of one person, instead of those of the assignment. */
+export type OwnDates = Schema<"ActivityAssignmentOwnDates">;
+
 /** The dates of the assignment as they apply to somebody. */
 export type Dates = Partial<Record<"opens_at" | "due_at" | "cutoff_at" | "closes_at", string | null>>;
 
@@ -135,6 +138,21 @@ export function standingOf({ state, to_grade, graded_at }: Pick<Worker, "state" 
   if (to_grade) return "to_grade";
   if (graded_at) return "graded";
   return state ?? "none";
+}
+
+/** Whether a moment passed; one that is not there never does. */
+export const isPast = (moment: string | null | undefined): boolean => Boolean(moment && new Date(moment).getTime() <= Date.now());
+
+/** `datesIn(module.settings)`: the dates of an assignment itself, from its settings. */
+export function datesIn(settings: Readonly<Record<string, unknown>>): Dates {
+  const of = (key: string) => (typeof settings[key] === "string" && settings[key] ? settings[key] : null);
+  return { due_at: of("due_at"), cutoff_at: of("cutoff_at") };
+}
+
+/** `ownOnes(written, dates)`: of the dates written for somebody, those that are not as in the assignment. */
+export function ownOnes(written: Pick<Dates, "due_at" | "cutoff_at">, dates: Dates): Pick<OwnDates, "due_at" | "cutoff_at"> {
+  const own = (key: "due_at" | "cutoff_at") => (written[key] && Date.parse(written[key]) !== Date.parse(dates[key] ?? "") ? written[key] : null);
+  return { due_at: own("due_at"), cutoff_at: own("cutoff_at") };
 }
 
 /** How much is left until a moment, in the largest unit that tells it; none once it passed. */

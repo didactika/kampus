@@ -88,6 +88,10 @@ pub(super) const OPERATIONS: &[Operation] = &[
     Operation::post("/courses/{id}/group-sets", "Create a group set")
         .body::<SetBody>()
         .creates::<GroupSet>(),
+    Operation::put("/group-sets/{id}", "Give a group set another name and code")
+        .body::<SetBody>()
+        .returns::<GroupSet>(),
+    Operation::delete("/group-sets/{id}", "Delete a group set; its groups stay").no_content(),
     Operation::put(
         "/group-sets/{id}/groups/{group}",
         "Put a group of the same course in a set",
@@ -107,6 +111,7 @@ pub(super) fn routes() -> Router<Shared> {
             axum::routing::delete(remove_member),
         )
         .route("/courses/{id}/group-sets", get(sets).post(create_set))
+        .route("/group-sets/{id}", put(update_set).delete(remove_set))
         .route(
             "/group-sets/{id}/groups/{group}",
             put(add_to_set).delete(remove_from_set),
@@ -120,7 +125,7 @@ struct MemberBody {
     account: PrincipalId,
 }
 
-/// A new group set.
+/// The fields of a group set.
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
 struct SetBody {
     /// Its name.
@@ -285,6 +290,35 @@ async fn create_set(
         .create_group_set(actor, course, &body.name, body.code)
         .await?;
     Ok((StatusCode::CREATED, Json(set)).into_response())
+}
+
+/// Gives a group set another name and code.
+async fn update_set(
+    State(shared): State<Shared>,
+    Extension(caller): Extension<Caller>,
+    Path(set): Path<String>,
+    Body(body): Body<SetBody>,
+) -> ApiResult<Response> {
+    let courses = shared.courses()?;
+    let set: GroupSetId = id(&set)?;
+    let actor = managing(&shared, &caller, courses.set_course(set).await?.id).await?;
+    let set = courses
+        .update_group_set(actor, set, &body.name, body.code)
+        .await?;
+    Ok(Json(set).into_response())
+}
+
+/// Deletes a group set.
+async fn remove_set(
+    State(shared): State<Shared>,
+    Extension(caller): Extension<Caller>,
+    Path(set): Path<String>,
+) -> ApiResult<StatusCode> {
+    let courses = shared.courses()?;
+    let set: GroupSetId = id(&set)?;
+    let actor = managing(&shared, &caller, courses.set_course(set).await?.id).await?;
+    courses.delete_group_set(actor, set).await?;
+    Ok(StatusCode::NO_CONTENT)
 }
 
 /// Puts a group in a set.

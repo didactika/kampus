@@ -2359,6 +2359,7 @@ dependencies = [
  "kampus-files",
  "kampus-identity",
  "kampus-module",
+ "kampus-notify",
  "kampus-progress",
  "kampus-records",
  "kampus-server",

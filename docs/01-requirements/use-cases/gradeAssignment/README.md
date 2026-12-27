@@ -63,6 +63,7 @@ The work is in, or part of it, and the course waits for its grades.
 | A6 | 1 | They have the grades already, such as after an oral exam | They write them in the list, through its pages, and save them together; one that cannot be kept stays written, with why (RN-294) | Ends |
 | A7 | 1 | They grade in a spreadsheet | They download the grades, write them and upload the file; they are shown what it changes and what is wrong with it, and save it (RN-295) | Ends |
 | A8 | 1 | They read the work away from Kampus | They download the work of those in the list in one file (RN-296) | Continues at 1 |
+| A9 | 1 or 2 | Somebody needs more time, or must hand in nothing else | They write the dates of that person, or close handing in for them and open it again later (RN-297); the person is told of their new dates (RN-298) | Continues where it was |
 
 ## Business rules
 
@@ -79,6 +80,8 @@ The work is in, or part of it, and the course waits for its grades.
 | RN-294 | Grading several at once |
 | RN-295 | Sheet of grades |
 | RN-296 | The work in one file |
+| RN-297 | Dates of one person |
+| RN-298 | What people are told |
 
 ## Specification
 
