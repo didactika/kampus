@@ -31,6 +31,7 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // ------------------------------------------------------------------------------
+
 /** The thumbnail of a file: asked for only when the API makes one of its type. */
 
 import { act } from "react";
