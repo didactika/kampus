@@ -1,0 +1,53 @@
+openapi: 3.1.0
+info:
+  title: Kampus question bank API (design fragment)
+  version: 0.1.0
+  description: >-
+    The questions of a course or of a category, in folders and with their versions (RN-360 to RN-371). A scope is that
+    of the course or that of the category. Conventions of DEC-025 and DEC-026. The definition of a question is the
+    document of its type, whose schema is in the reference of the build.
+paths:
+  /api/v1/questions/banks/{scope}:
+    get: { summary: 'The bank: its folders with how many questions each has, its tags, the types of question there are, whether the caller writes in it, and the banks of the categories above it', responses: { '200': { description: The bank }, '404': { description: 'One the caller may not read, or neither a course nor a category (questions.bank_not_found)' } } }
+  /api/v1/questions/banks/{scope}/folders:
+    post: { summary: 'Add a folder (questions.manage)', responses: { '201': { description: The folder }, '409': { description: 'The bank has 500 (questions.folders_full)' }, '422': { description: 'questions.folder_invalid' } } }
+  /api/v1/questions/banks/{scope}/folders/{folder}:
+    patch: { summary: Change its name and where it goes, responses: { '204': { description: Changed }, '409': { description: 'It would go inside itself (questions.folder_inside_itself)' } } }
+    delete: { summary: 'Delete it; what it had goes to the one it was in', responses: { '204': { description: Deleted }, '404': { description: 'questions.folder_not_found' } } }
+  /api/v1/questions/banks/{scope}/questions:
+    get:
+      summary: 'A page of its questions, those last changed first'
+      parameters:
+        - { $ref: '#/components/parameters/Limit' }
+        - { $ref: '#/components/parameters/After' }
+        - { name: search, in: query, description: Words of its name or its text, schema: { type: string } }
+        - { name: folder, in: query, description: Those of a folder and of the folders in it, schema: { type: string, format: uuid } }
+        - { name: loose, in: query, description: Those in no folder, schema: { type: boolean } }
+        - { name: type, in: query, schema: { type: string } }
+        - { name: tag, in: query, schema: { type: string } }
+        - { name: state, in: query, schema: { type: string, enum: [draft, ready, retired] } }
+      responses: { '200': { description: 'Questions, each with the start of its text, its type, how it stands, its version and how many activities ask it' } }
+    post: { summary: 'Add a question, as a draft or ready (questions.manage)', responses: { '201': { description: The question }, '422': { description: 'What is wrong, by its fields (questions.question_invalid, questions.definition_invalid, questions.type_unknown, questions.file_unknown)' } } }
+  /api/v1/questions/{question}:
+    get:
+      summary: 'A question, whole, with its last version or another'
+      parameters:
+        - { name: version, in: query, schema: { type: integer } }
+      responses: { '200': { description: 'The question, with an ETag for the next change' }, '404': { description: 'questions.question_not_found' } }
+    put: { summary: 'Change it (If-Match): a draft is written over and one that is ready gets another version', responses: { '200': { description: The question }, '412': { description: 'Somebody else changed it (questions.question_changed)' }, '422': { description: 'As when it is added' } } }
+  /api/v1/questions/{question}/versions:
+    get: { summary: 'Its versions, the last one first', responses: { '200': { description: Versions } } }
+  /api/v1/questions/banks/{scope}/move:
+    post: { summary: 'Put up to 200 questions in a folder, or in none', responses: { '204': { description: Moved } } }
+  /api/v1/questions/banks/{scope}/copy:
+    post: { summary: 'Copy up to 200 questions to this bank or another where the caller writes, with their files and tags', responses: { '200': { description: The copies }, '413': { description: 'There is no room for their files (files.quota_exceeded)' } } }
+  /api/v1/questions/banks/{scope}/retire:
+    post: { summary: 'Retire up to 200 questions, or bring them back', responses: { '204': { description: Done } } }
+  /api/v1/questions/banks/{scope}/delete:
+    post: { summary: 'Delete up to 200 questions', responses: { '200': { description: 'How many were deleted, and those that stay because an activity asks them' } } }
+  /api/v1/questions/banks/{scope}/try:
+    post: { summary: 'A question as somebody who answers it would see it and, with an answer, how it is graded; nothing is kept', responses: { '200': { description: 'Its parts and, with an answer, what is told of it and the right one' }, '422': { description: 'questions.answer_invalid, questions.definition_invalid' } } }
+components:
+  parameters:
+    Limit: { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 200, default: 50 } }
+    After: { name: after, in: query, schema: { type: string } }

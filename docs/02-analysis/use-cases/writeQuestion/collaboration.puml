@@ -1,0 +1,20 @@
+@startuml
+!theme plain
+hide empty members
+skinparam linetype polyline
+top to bottom direction
+
+class "Teacher" as user <<actor>>
+class "Page of a question" as C0 <<boundary>>
+class "Question bank service" as C1 <<control>>
+class "Type of question" as C2 <<control>>
+class "Question, Question version" as C3 <<entity>>
+class "File" as C4 <<entity>>
+
+user --> C0 : 1: acts
+C0 --> C1 : 2: keeps or tries it
+C1 --> C2 : 3: checks it
+C1 --> C3 : 4: writes a version
+C1 --> C4 : 5: takes in the files
+
+@enduml

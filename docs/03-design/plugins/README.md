@@ -41,7 +41,7 @@ The folder `plugins/` has the same name in every type. Adapters of the ports are
 | Enrolment method | `kampus-method` (to come) | Ways into a course (DEC-040) | — | contract in `enrol` |
 | Authentication | `kampus-auth` (to come) | Steps of the sign-in pipeline (DEC-030) | — | planned |
 | Report | `kampus-report` (to come) | Reports over the data of the campus | — | planned |
-| Question | `kampus-question` (to come) | Types of question of the question bank | — | planned |
+| [Question](./question.md) | `kampus-question` | What a question of the question bank asks for and how it is graded (DEC-140) | description, multiple choice, true or false, short answer, numerical, matching | built |
 | Theme | `kampus-theme` (to come) | Design tokens and assets, no code (RN-217) | — | planned |
 
 A type whose contract still lives in a module (method in `enrol`) moves to its own crate when its first plugin arrives, in the same pull request.

@@ -95,6 +95,8 @@ sourceOfTruth: model
 | UC-103 | [Send a report by email each week or month](./use-cases/scheduleReport/README.md) | Teacher, Manager | reports | RF-085 | [card](../02-analysis/use-cases/scheduleReport/README.md) | [card](../03-design/use-cases/scheduleReport/README.md) | [card](../04-implementation/use-cases/scheduleReport/README.md) | accepted |
 | UC-104 | [See who is in the course now](./use-cases/seePeopleOnline/README.md) | Teacher | activities | RF-086 | [card](../02-analysis/use-cases/seePeopleOnline/README.md) | [card](../03-design/use-cases/seePeopleOnline/README.md) | [card](../04-implementation/use-cases/seePeopleOnline/README.md) | accepted |
 | UC-105 | [See what is left to do](./use-cases/seeWhatIsLeft/README.md) | Student | progress | RF-087 | [card](../02-analysis/use-cases/seeWhatIsLeft/README.md) | [card](../03-design/use-cases/seeWhatIsLeft/README.md) | [card](../04-implementation/use-cases/seeWhatIsLeft/README.md) | accepted |
+| UC-120 | [Write a question](./use-cases/writeQuestion/README.md) | Teacher, Manager | questions | RF-088 | [card](../02-analysis/use-cases/writeQuestion/README.md) | [card](../03-design/use-cases/writeQuestion/README.md) | [card](../04-implementation/use-cases/writeQuestion/README.md) | accepted |
+| UC-121 | [Keep a question bank in order](./use-cases/arrangeQuestionBank/README.md) | Teacher, Manager | questions | RF-088 | [card](../02-analysis/use-cases/arrangeQuestionBank/README.md) | [card](../03-design/use-cases/arrangeQuestionBank/README.md) | [card](../04-implementation/use-cases/arrangeQuestionBank/README.md) | accepted |
 
 ### Use-case diagram
 

@@ -1,0 +1,26 @@
+@startuml
+!theme plain
+skinparam linetype polyline
+skinparam responseMessageBelowArrow true
+
+actor "Teacher" as a
+participant "kampus-api" as api
+participant "Questions" as svc
+participant "Access" as access
+participant "Type of question" as kind
+participant "Files" as files
+database "questions schema" as db
+
+a -> api : POST .../banks/{scope}/try {type, definition, answer}
+api -> svc : try_question
+svc -> kind : check, parts, grade
+svc --> a : what whoever answers would see
+a -> api : POST .../banks/{scope}/questions
+api -> svc : add_question(actor, scope, question)
+svc -> access : require questions.manage
+svc -> kind : check(definition), texts(definition)
+svc -> svc : sanitise each text
+svc -> files : attach what was uploaded, copy what is of another question
+svc -> db : question, version, tags and files, together
+svc --> a : the question with its version
+@enduml

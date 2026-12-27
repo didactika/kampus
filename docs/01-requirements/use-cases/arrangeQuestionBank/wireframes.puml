@@ -1,0 +1,25 @@
+@startsalt
+{+
+  {* Kampus | Home | My courses }
+  ==
+  Physics I > More > Question bank
+  --
+  { "Search            " | ^Type^ | ^Tag^ | ^Ready^ | [ New question ] }
+  --
+  {
+    {T
+      + All
+      ++ Unit 1
+      ++ Unit 2
+      + Department of Physics
+    } | {#
+      <b>Question | <b>Type | <b>Asked by
+      How long does light take | Multiple choice | 2 activities
+      The speed of sound | Number | None
+      The Moon shines on its own | True or false | 1 activity
+    }
+  }
+  --
+  { 2 chosen | [ Move ] | [ Copy ] | [ Retire ] | [ Delete ] }
+}
+@endsalt

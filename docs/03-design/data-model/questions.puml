@@ -1,0 +1,70 @@
+@startuml
+!theme plain
+hide empty members
+hide circle
+skinparam linetype ortho
+title Schema questions (PostgreSQL)
+
+entity folder {
+  id <<PK>>
+  scope_id <<FK>>
+  parent_id <<FK>>
+  name
+  created_at
+}
+
+entity question {
+  id <<PK>>
+  scope_id <<FK>>
+  folder_id <<FK>>
+  type_code
+  name
+  excerpt
+  search
+  mark
+  state
+  version
+  ready_version
+  revision
+  retired_at
+  updated_at
+}
+
+entity question_version {
+  id <<PK>>
+  question_id <<FK>>
+  number
+  state
+  name
+  text
+  mark
+  feedback
+  definition
+  account_id <<FK>>
+  created_at
+}
+
+entity question_tag {
+  question_id <<PK, FK>>
+  tag <<PK>>
+}
+
+entity version_file {
+  file_id <<PK, FK>>
+  version_id <<PK, FK>>
+  place <<PK>>
+  shown
+}
+
+entity question_use {
+  question_id <<PK, FK>>
+  course_module_id <<PK, FK>>
+}
+
+folder |o--o{ folder
+folder |o--o{ question
+question ||--|{ question_version
+question ||--o{ question_tag
+question ||--o{ question_use
+question_version ||--o{ version_file
+@enduml

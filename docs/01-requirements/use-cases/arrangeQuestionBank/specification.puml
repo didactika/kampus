@@ -1,0 +1,30 @@
+@startuml
+!theme plain
+skinparam linetype polyline
+hide empty description
+
+state "Keep a question bank in order" as uc {
+  state "Shows its folders, its tags and its questions, those last changed first, and the banks of…" as S1
+  state "Shows a page of those that fit" as S2
+  state "Moves them" as S3
+  state "Copies their last version there, with their files and their tags" as S4
+  [*] --> S1 : Opens the question bank
+  S1 --> S2 : Looks for some words, a type, a tag or how questions stand
+  S2 --> S3 : Chooses some and puts them in a folder
+  S3 --> S4 : Copies some to another bank
+  S4 --> [*]
+  state "Offers to read it and to copy from it, and nothing else" as A1
+  S1 --> A1 : The bank is of a category where the person does not write
+  A1 --> S2
+  state "Leaves them where they are and in what asks them, and offers them to nothing new" as A2
+  S3 --> A2 : The person retires them
+  A2 --> [*]
+  state "Deletes the others and says which stay" as A3
+  S3 --> A3 : The person deletes them and an activity asks some
+  A3 --> S2
+  state "Leaves them in the one it was in" as A4
+  S1 --> A4 : The person deletes a folder with questions
+  A4 --> S1
+}
+
+@enduml

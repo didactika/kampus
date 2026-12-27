@@ -1,0 +1,19 @@
+@startsalt
+{+
+  {* Kampus | Home | My courses }
+  ==
+  Physics I > More > Question bank > New question
+  --
+  { Type | <b>Multiple choice }
+  { Text | "How long does light take from the Sun?      " }
+  { Mark | "1  " }
+  --
+  Options                          | The part of the mark
+  "Eight minutes          "        | ^Whole mark ^
+  "One second             "        | ^Nothing    ^
+  "A day                  "        | ^Nothing    ^
+  [ Add an option ]
+  --
+  { [ Try it ] | [ Keep as a draft ] | [ Ready to be asked ] }
+}
+@endsalt

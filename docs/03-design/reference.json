@@ -228,6 +228,7 @@
         }
       ],
       "progress_rules": [],
+      "question_types": [],
       "reports": [],
       "rule_actions": [],
       "settings": [],
@@ -351,6 +352,7 @@
       "preferences": [],
       "privacy_handlers": [],
       "progress_rules": [],
+      "question_types": [],
       "reports": [],
       "rule_actions": [],
       "settings": [],
@@ -661,6 +663,7 @@
         }
       ],
       "progress_rules": [],
+      "question_types": [],
       "reports": [],
       "rule_actions": [],
       "settings": [],
@@ -724,6 +727,7 @@
         }
       ],
       "progress_rules": [],
+      "question_types": [],
       "reports": [],
       "rule_actions": [],
       "settings": [],
@@ -1097,6 +1101,7 @@
         }
       ],
       "progress_rules": [],
+      "question_types": [],
       "reports": [],
       "rule_actions": [],
       "settings": [
@@ -1482,6 +1487,7 @@
         }
       ],
       "progress_rules": [],
+      "question_types": [],
       "reports": [],
       "rule_actions": [],
       "settings": [
@@ -1775,6 +1781,7 @@
         }
       ],
       "progress_rules": [],
+      "question_types": [],
       "reports": [],
       "rule_actions": [],
       "settings": [
@@ -1967,6 +1974,7 @@
         }
       ],
       "progress_rules": [],
+      "question_types": [],
       "reports": [
         {
           "code": "users.absent",
@@ -2269,6 +2277,7 @@
         }
       ],
       "progress_rules": [],
+      "question_types": [],
       "reports": [
         {
           "code": "courses.storage",
@@ -2671,6 +2680,7 @@
         }
       ],
       "progress_rules": [],
+      "question_types": [],
       "reports": [
         {
           "code": "enrol.monthly",
@@ -3024,6 +3034,7 @@
         }
       ],
       "progress_rules": [],
+      "question_types": [],
       "reports": [
         {
           "code": "activities.visits",
@@ -3155,6 +3166,76 @@
           ]
         }
       ],
+      "widgets": []
+    },
+    {
+      "activity_types": [],
+      "commands": [],
+      "condition_kinds": [],
+      "events": [],
+      "field_kinds": [],
+      "file_areas": [
+        {
+          "allowed_types": [
+            "*/*"
+          ],
+          "code": "questions.content",
+          "max_size": 104857600,
+          "summary": "The pictures and files inside the text of a question",
+          "upload_permission": "questions.manage"
+        }
+      ],
+      "flags": [],
+      "jobs": [],
+      "menu_kinds": [],
+      "name": "questions",
+      "notification_types": [],
+      "outlines": [],
+      "page_kinds": [],
+      "permissions": [
+        {
+          "code": "questions.view",
+          "granted_by": [
+            "campus_administrator",
+            "course_creator",
+            "manager",
+            "platform_administrator",
+            "teacher"
+          ],
+          "kind": "read",
+          "lowest_scope": "course",
+          "risks": []
+        },
+        {
+          "code": "questions.manage",
+          "granted_by": [
+            "campus_administrator",
+            "course_creator",
+            "manager",
+            "platform_administrator",
+            "teacher"
+          ],
+          "kind": "write",
+          "lowest_scope": "course",
+          "risks": [
+            "data_loss"
+          ]
+        }
+      ],
+      "preferences": [],
+      "privacy_handlers": [
+        {
+          "code": "questions.written",
+          "purpose": "The versions of the questions a person wrote"
+        }
+      ],
+      "progress_rules": [],
+      "question_types": [],
+      "reports": [],
+      "rule_actions": [],
+      "settings": [],
+      "summary": "Question bank: the questions of a course or a category, in folders and with their versions",
+      "terms": [],
       "widgets": []
     },
     {
@@ -3442,6 +3523,7 @@
         }
       ],
       "progress_rules": [],
+      "question_types": [],
       "reports": [],
       "rule_actions": [],
       "settings": [
@@ -3733,6 +3815,7 @@
         }
       ],
       "progress_rules": [],
+      "question_types": [],
       "reports": [
         {
           "code": "progress.participation",
@@ -4027,6 +4110,7 @@
         }
       ],
       "progress_rules": [],
+      "question_types": [],
       "reports": [],
       "rule_actions": [],
       "settings": [
@@ -4214,6 +4298,7 @@
         }
       ],
       "progress_rules": [],
+      "question_types": [],
       "reports": [],
       "rule_actions": [],
       "settings": [],
@@ -4324,6 +4409,7 @@
         }
       ],
       "progress_rules": [],
+      "question_types": [],
       "reports": [],
       "rule_actions": [],
       "settings": [],
@@ -4571,6 +4657,7 @@
         }
       ],
       "progress_rules": [],
+      "question_types": [],
       "reports": [],
       "rule_actions": [],
       "settings": [],
@@ -4750,6 +4837,7 @@
       "preferences": [],
       "privacy_handlers": [],
       "progress_rules": [],
+      "question_types": [],
       "reports": [],
       "rule_actions": [],
       "settings": [
@@ -5007,6 +5095,7 @@
         }
       ],
       "progress_rules": [],
+      "question_types": [],
       "reports": [],
       "rule_actions": [],
       "settings": [
@@ -5236,6 +5325,7 @@
         }
       ],
       "progress_rules": [],
+      "question_types": [],
       "reports": [],
       "rule_actions": [],
       "settings": [],
@@ -5324,6 +5414,7 @@
       "preferences": [],
       "privacy_handlers": [],
       "progress_rules": [],
+      "question_types": [],
       "reports": [],
       "rule_actions": [],
       "settings": [
@@ -5390,6 +5481,7 @@
       "preferences": [],
       "privacy_handlers": [],
       "progress_rules": [],
+      "question_types": [],
       "reports": [],
       "rule_actions": [],
       "settings": [],
@@ -5471,6 +5563,7 @@
       "preferences": [],
       "privacy_handlers": [],
       "progress_rules": [],
+      "question_types": [],
       "reports": [],
       "rule_actions": [],
       "settings": [
@@ -5727,6 +5820,7 @@
         }
       ],
       "progress_rules": [],
+      "question_types": [],
       "reports": [],
       "rule_actions": [],
       "settings": [],
@@ -5758,10 +5852,209 @@
       "preferences": [],
       "privacy_handlers": [],
       "progress_rules": [],
+      "question_types": [],
       "reports": [],
       "rule_actions": [],
       "settings": [],
       "summary": "The sections of a course in their order, each with its activities",
+      "terms": [],
+      "widgets": []
+    },
+    {
+      "activity_types": [],
+      "commands": [],
+      "condition_kinds": [],
+      "events": [],
+      "field_kinds": [],
+      "file_areas": [],
+      "flags": [],
+      "jobs": [],
+      "menu_kinds": [],
+      "name": "question_description",
+      "notification_types": [],
+      "outlines": [],
+      "page_kinds": [],
+      "permissions": [],
+      "preferences": [],
+      "privacy_handlers": [],
+      "progress_rules": [],
+      "question_types": [
+        {
+          "asks": false,
+          "code": "question_description",
+          "icon": "article",
+          "summary": "Something to read between the questions, which nobody answers"
+        }
+      ],
+      "reports": [],
+      "rule_actions": [],
+      "settings": [],
+      "summary": "Something to read between the questions, which nobody answers",
+      "terms": [],
+      "widgets": []
+    },
+    {
+      "activity_types": [],
+      "commands": [],
+      "condition_kinds": [],
+      "events": [],
+      "field_kinds": [],
+      "file_areas": [],
+      "flags": [],
+      "jobs": [],
+      "menu_kinds": [],
+      "name": "question_matching",
+      "notification_types": [],
+      "outlines": [],
+      "page_kinds": [],
+      "permissions": [],
+      "preferences": [],
+      "privacy_handlers": [],
+      "progress_rules": [],
+      "question_types": [
+        {
+          "asks": true,
+          "code": "question_matching",
+          "icon": "compare_arrows",
+          "summary": "Things to match, each with what goes with it"
+        }
+      ],
+      "reports": [],
+      "rule_actions": [],
+      "settings": [],
+      "summary": "Things to match, each with what goes with it",
+      "terms": [],
+      "widgets": []
+    },
+    {
+      "activity_types": [],
+      "commands": [],
+      "condition_kinds": [],
+      "events": [],
+      "field_kinds": [],
+      "file_areas": [],
+      "flags": [],
+      "jobs": [],
+      "menu_kinds": [],
+      "name": "question_multiple_choice",
+      "notification_types": [],
+      "outlines": [],
+      "page_kinds": [],
+      "permissions": [],
+      "preferences": [],
+      "privacy_handlers": [],
+      "progress_rules": [],
+      "question_types": [
+        {
+          "asks": true,
+          "code": "question_multiple_choice",
+          "icon": "checklist",
+          "summary": "One or several choices, each worth a part of the mark"
+        }
+      ],
+      "reports": [],
+      "rule_actions": [],
+      "settings": [],
+      "summary": "One or several choices, each worth a part of the mark",
+      "terms": [],
+      "widgets": []
+    },
+    {
+      "activity_types": [],
+      "commands": [],
+      "condition_kinds": [],
+      "events": [],
+      "field_kinds": [],
+      "file_areas": [],
+      "flags": [],
+      "jobs": [],
+      "menu_kinds": [],
+      "name": "question_numerical",
+      "notification_types": [],
+      "outlines": [],
+      "page_kinds": [],
+      "permissions": [],
+      "preferences": [],
+      "privacy_handlers": [],
+      "progress_rules": [],
+      "question_types": [
+        {
+          "asks": true,
+          "code": "question_numerical",
+          "icon": "pin",
+          "summary": "A number, with its tolerance and its unit"
+        }
+      ],
+      "reports": [],
+      "rule_actions": [],
+      "settings": [],
+      "summary": "A number, with its tolerance and its unit",
+      "terms": [],
+      "widgets": []
+    },
+    {
+      "activity_types": [],
+      "commands": [],
+      "condition_kinds": [],
+      "events": [],
+      "field_kinds": [],
+      "file_areas": [],
+      "flags": [],
+      "jobs": [],
+      "menu_kinds": [],
+      "name": "question_short_answer",
+      "notification_types": [],
+      "outlines": [],
+      "page_kinds": [],
+      "permissions": [],
+      "preferences": [],
+      "privacy_handlers": [],
+      "progress_rules": [],
+      "question_types": [
+        {
+          "asks": true,
+          "code": "question_short_answer",
+          "icon": "short_text",
+          "summary": "A few words, compared with those accepted"
+        }
+      ],
+      "reports": [],
+      "rule_actions": [],
+      "settings": [],
+      "summary": "A few words, compared with those accepted",
+      "terms": [],
+      "widgets": []
+    },
+    {
+      "activity_types": [],
+      "commands": [],
+      "condition_kinds": [],
+      "events": [],
+      "field_kinds": [],
+      "file_areas": [],
+      "flags": [],
+      "jobs": [],
+      "menu_kinds": [],
+      "name": "question_true_false",
+      "notification_types": [],
+      "outlines": [],
+      "page_kinds": [],
+      "permissions": [],
+      "preferences": [],
+      "privacy_handlers": [],
+      "progress_rules": [],
+      "question_types": [
+        {
+          "asks": true,
+          "code": "question_true_false",
+          "icon": "rule",
+          "summary": "Whether something is true or false"
+        }
+      ],
+      "reports": [],
+      "rule_actions": [],
+      "settings": [],
+      "summary": "Whether something is true or false",
       "terms": [],
       "widgets": []
     },
@@ -5783,6 +6076,7 @@
       "preferences": [],
       "privacy_handlers": [],
       "progress_rules": [],
+      "question_types": [],
       "reports": [],
       "rule_actions": [],
       "settings": [],
@@ -5881,6 +6175,7 @@
       "preferences": [],
       "privacy_handlers": [],
       "progress_rules": [],
+      "question_types": [],
       "reports": [],
       "rule_actions": [],
       "settings": [],
@@ -5944,6 +6239,7 @@
       "preferences": [],
       "privacy_handlers": [],
       "progress_rules": [],
+      "question_types": [],
       "reports": [],
       "rule_actions": [],
       "settings": [],
@@ -6008,6 +6304,7 @@
       "preferences": [],
       "privacy_handlers": [],
       "progress_rules": [],
+      "question_types": [],
       "reports": [],
       "rule_actions": [],
       "settings": [],
@@ -6072,6 +6369,7 @@
       "preferences": [],
       "privacy_handlers": [],
       "progress_rules": [],
+      "question_types": [],
       "reports": [],
       "rule_actions": [],
       "settings": [],
@@ -6125,6 +6423,7 @@
       "preferences": [],
       "privacy_handlers": [],
       "progress_rules": [],
+      "question_types": [],
       "reports": [],
       "rule_actions": [],
       "settings": [],
@@ -6214,6 +6513,7 @@
       "preferences": [],
       "privacy_handlers": [],
       "progress_rules": [],
+      "question_types": [],
       "reports": [],
       "rule_actions": [],
       "settings": [],
@@ -6279,6 +6579,7 @@
       "preferences": [],
       "privacy_handlers": [],
       "progress_rules": [],
+      "question_types": [],
       "reports": [],
       "rule_actions": [],
       "settings": [],
@@ -6344,6 +6645,7 @@
       "preferences": [],
       "privacy_handlers": [],
       "progress_rules": [],
+      "question_types": [],
       "reports": [],
       "rule_actions": [],
       "settings": [],
@@ -6435,6 +6737,7 @@
       "preferences": [],
       "privacy_handlers": [],
       "progress_rules": [],
+      "question_types": [],
       "reports": [],
       "rule_actions": [],
       "settings": [],
@@ -6517,6 +6820,7 @@
       "preferences": [],
       "privacy_handlers": [],
       "progress_rules": [],
+      "question_types": [],
       "reports": [],
       "rule_actions": [],
       "settings": [],
@@ -6599,6 +6903,7 @@
       "preferences": [],
       "privacy_handlers": [],
       "progress_rules": [],
+      "question_types": [],
       "reports": [],
       "rule_actions": [],
       "settings": [],
