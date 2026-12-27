@@ -664,7 +664,11 @@ impl Activities {
         }
         let among = people.iter().copied().collect();
         let met = self.meeting(module, among, services).await?;
-        Ok(people.iter().filter(|person| met.contains(person)).copied().collect())
+        Ok(people
+            .iter()
+            .filter(|person| met.contains(person))
+            .copied()
+            .collect())
     }
 
     /// The people, among those given, who meet the conditions on a course module and on the sections around it, or need
