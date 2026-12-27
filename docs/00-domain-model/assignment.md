@@ -7,7 +7,7 @@ sourceOfTruth: model
 
 # Assignment
 
-Work that each person of a course hands in, as files, as a text written in Kampus or as both, for whoever teaches to read, grade and give back. It is a type of activity in a plugin of this repository (`activity_assignment`), so everything of [activities](./activities.md) holds for it: place, visibility, conditions, permissions, exceptions, groups, copy, bin, export and progress. This document has only what is its own. Requirement RF-052; decisions DEC-110 and DEC-111.
+Work that each person of a course hands in, as files, as a text written in Kampus or as both, for whoever teaches to read, grade and give back. It is a type of activity in a plugin of this repository (`activity_assignment`), so everything of [activities](./activities.md) holds for it: place, visibility, conditions, permissions, exceptions, groups, copy, bin, export and progress. This document has only what is its own. Requirement RF-052; decisions DEC-110 to DEC-113.
 
 ![Assignment domain model](./assignment.svg)
 
@@ -44,11 +44,14 @@ The author of a piece of work is a person or a group, never both; in this versio
 | RN-294 | Several people are graded at once, 100 at most in one request, each with a grade by itself: what was said of their work stays. RN-287 and RN-289 hold for each, one that cannot be kept stops no other and tells why, and one that is already there changes nothing, so the same ones may be sent again. |
 | RN-295 | The grades of a list go out in a sheet and come back. A sheet that comes back is read by its columns *id* and *grade*, wherever they are; it first tells which grades it would change and which lines are wrong, and changes nothing until those grades are given as in RN-294. A line without a grade, or with the one there is, changes nothing. |
 | RN-296 | The work of a list is taken in one file, a folder for each person with their files and their text. What its author may still change is not in it (RN-285). |
+| RN-297 | Whoever has `activities.exception.manage` gives a person other dates from the list or from their work, or closes handing in for them and opens it again. It is their exception in the course module (RN-084 to RN-086), and changes nothing for the rest. It may say until when work is accepted although the assignment does not. Why is read only by whoever may change the dates. |
+| RN-298 | The author of some work is told that it was given back, that something new was said of it when they may read it (RN-288), and that their dates are others; and less than a day before their due date, once, that they have not handed in. Whoever grades somebody is told that their work arrived when they ask for it. Nobody is told of an assignment they may not open. |
 
 ## Main flows
 
 - **Hand in an assignment** (UC-080): write, add files, hand in, and read the grade when it is there.
 - **Grade an assignment** (UC-081): find who waits, read, grade, and give back what is not finished; or grade many at once in the list or in a sheet.
+- **Give somebody more time** (UC-081): from the list or from their work.
 - **Make an assignment**: it is adding an activity (UC-021).
 
 ## Lifecycles
@@ -69,10 +72,13 @@ A copy of the assignment has its settings and no work; starting it again deletes
 
 | Kind | Items |
 | --- | --- |
-| Service API | `Assignments`: `assignment`, `save`, `take_back`, `workers`, `work_of`, `around`, `grade`, `grade_several`, `sheet`, `preview`, `archive`, `give_back` |
+| Service API | `Assignments`: `assignment`, `save`, `take_back`, `workers`, `work_of`, `around`, `grade`, `grade_several`, `sheet`, `preview`, `archive`, `give_back`, `set_dates` |
 | API | [assignment.openapi.yaml](../03-design/api/assignment.openapi.yaml); its settings are those of its course module |
-| Events | Those of files, records and progress |
-| Permissions | `activity_assignment.submit`, `activity_assignment.submissions.view`, `activity_assignment.grade`, `activity_assignment.declaration.manage` |
+| Events | `activity_assignment.handed_in`, `activity_assignment.returned`, `activity_assignment.commented`, and those of files, records and progress |
+| Listens to | `activities.exception_changed` |
+| Notifications | `activity_assignment.work_handed_in`, `activity_assignment.work_returned`, `activity_assignment.work_commented`, `activity_assignment.dates_given`, `activity_assignment.due_soon` |
+| Jobs | `activity_assignment.tell_due_soon`, every hour |
+| Permissions | `activity_assignment.submit`, `activity_assignment.submissions.view`, `activity_assignment.grade`, `activity_assignment.declaration.manage`; the dates of one person, `activities.exception.manage` |
 | Personal data | The work of each person, its grade and history, and what they graded: given to them, and kept as part of the academic record |
 | Data | [assignment data model](../03-design/data-model/assignment.md) |
 
