@@ -36,6 +36,7 @@
 //! what holds, a list is given its values at once and what is only read is not a list of its own.
 
 use super::out::{Out, outside, uses};
+use super::value::Code;
 
 /// What is asked of a list that an array answers as well.
 const READS: [&str; 5] = [".concat()", ".contains(", ".iter()", ".join(", ".len()"];
@@ -56,6 +57,119 @@ pub(super) fn is_one(code: &str) -> bool {
 /// The contrary of a condition that denies one value; nothing when it is another one.
 pub(super) fn denied(condition: &str) -> Option<&str> {
     condition.strip_prefix('!').filter(|value| is_one(value))
+}
+
+/// Each comparison with its contrary.
+const COMPARED: [(&str, &str); 6] = [
+    (" == ", " != "),
+    (" != ", " == "),
+    (" <= ", " > "),
+    (" >= ", " < "),
+    (" < ", " >= "),
+    (" > ", " <= "),
+];
+
+/// The contrary of a condition, each of its parts turned; nothing when one of them is not known well enough.
+pub(super) fn contrary(condition: &str) -> Option<String> {
+    let any = apart(condition, " || ");
+    let turned: Option<Vec<String>> = any
+        .iter()
+        .map(|all| {
+            let all: Option<Vec<String>> = apart(all, " && ").into_iter().map(turned).collect();
+            let all = all?;
+            Some(if all.len() > 1 && any.len() > 1 {
+                format!("({})", all.join(" || "))
+            } else {
+                all.join(" || ")
+            })
+        })
+        .collect();
+    Some(turned?.join(" && "))
+}
+
+/// The contrary of a condition with one part.
+fn turned(part: &str) -> Option<String> {
+    if let Some(holds) = denied(part) {
+        return Some(holds.to_owned());
+    }
+    if is_one(part) {
+        for (is, is_not) in [(".is_none()", ".is_some()"), (".is_some()", ".is_none()")] {
+            if let Some(value) = part.strip_suffix(is) {
+                return Some(format!("{value}{is_not}"));
+            }
+        }
+        for (is, is_not) in [
+            (".is_some_and(|", ".is_none_or(|"),
+            (".is_none_or(|", ".is_some_and(|"),
+        ] {
+            if let Some((value, rest)) = part.split_once(is)
+                && is_one(value)
+                && let Some((name, holds)) = rest.strip_suffix(')').and_then(|rest| rest.split_once("| "))
+                && closing(part, value.len() + is.len() - 2) == Some(part.len() - 1)
+            {
+                return Some(format!("{value}{is_not}{name}| {})", contrary(holds)?));
+            }
+        }
+        return Some(format!("!{part}"));
+    }
+    COMPARED
+        .iter()
+        .find_map(|(is, is_not)| match apart(part, is).as_slice() {
+            [left, right] if is_one(left) && is_one(right) => Some(format!("{left}{is_not}{right}")),
+            _ => None,
+        })
+}
+
+/// Some code taken apart where something is outside any parenthesis and any text.
+fn apart<'c>(code: &'c str, by: &str) -> Vec<&'c str> {
+    let (mut parts, mut from, mut at) = (Vec::new(), 0, 0);
+    while let Some(c) = code[at..].chars().next() {
+        if code[at..].starts_with(by) {
+            parts.push(&code[from..at]);
+            at += by.len();
+            from = at;
+            continue;
+        }
+        at = match c {
+            '(' | '[' | '{' | '"' => closing(code, at).unwrap_or(code.len() - 1),
+            _ => at,
+        };
+        at += code[at..].chars().next().map_or(1, char::len_utf8);
+    }
+    parts.push(&code[from..]);
+    parts
+}
+
+/// Answers what a condition says, when all that is left is to answer yes when it holds and no when it does not.
+pub(super) fn answered(block: &mut Vec<Out>) {
+    let [
+        ..,
+        Out::If {
+            branches,
+            otherwise: None,
+        },
+        Out::Return(Some(last)),
+    ] = block.as_slice()
+    else {
+        return;
+    };
+    let [(condition, inside)] = branches.as_slice() else {
+        return;
+    };
+    let [Out::Return(Some(first))] = inside.as_slice() else {
+        return;
+    };
+    if names(condition) {
+        return;
+    }
+    let Some(turned) = contrary(condition) else { return };
+    let answer = match (first.text.as_str(), last.text.as_str()) {
+        ("true", "false") => Code::condition(condition.clone(), turned),
+        ("false", "true") => Code::condition(turned, condition.clone()),
+        _ => return,
+    };
+    block.truncate(block.len() - 2);
+    block.push(Out::Return(Some(answer)));
 }
 
 /// Where what opens at a place of some code closes.

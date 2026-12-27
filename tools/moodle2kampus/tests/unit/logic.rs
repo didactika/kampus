@@ -484,6 +484,23 @@ fn what_is_written_has_the_form_whoever_reads_it_expects() {
                 $weight = 16;
             }
             return $weight;
+        }
+        /**
+         * Whether a box is open at a moment.
+         *
+         * @param int $boxid The box.
+         * @param int $now The moment.
+         * @return bool
+         */
+        function local_sample_is_open(int $boxid, int $now): bool {
+            global $DB;
+            $box = $DB->get_record('local_sample_box', ['id' => $boxid], '*', MUST_EXIST);
+            if (!$box->timeclosed) {
+                return false;
+            } else if ($box->timeclosed > $now) {
+                return false;
+            }
+            return true;
         }",
     );
     let written = |name: &str| {
@@ -496,9 +513,42 @@ fn what_is_written_has_the_form_whoever_reads_it_expects() {
     let kind = written("is_kind");
     assert!(kind.contains("[1, 2, 3]") && !kind.contains("vec!"), "{kind}");
     let taken = written("is_taken");
-    assert!(taken.contains("if weight > 10 || weight < 0 {"), "{taken}");
+    assert_eq!(taken, "weight <= 10 && weight >= 0");
+    let open = written("is_open");
+    assert!(!open.contains("if "), "{open}");
+    let holds = "Ok(box_value.closed_at.is_some() && box_value.closed_at <= Some(now))";
+    assert!(open.ends_with(holds), "{open}");
     let counts = written("counts");
     assert!(counts.contains("weight.clamp(0, 16)"), "{counts}");
+}
+
+#[test]
+fn what_a_setting_says_is_given_as_it_is_read() {
+    let settings = "<?php
+        if ($hassiteconfig) {
+            $settings = new admin_settingpage('local_sample', new lang_string('pluginname', 'local_sample'));
+            $settings->add(new admin_setting_configcheckbox('local_sample/closed', 'Closed', '', 1));
+            $settings->add(new admin_setting_configcheckbox('local_sample/heavy', 'Heavy', '', 1));
+        }";
+    let library = "<?php
+        /**
+         * Whether a box of a weight is taken.
+         *
+         * @param int $weight The weight.
+         * @return bool
+         */
+        function local_sample_is_taken(int $weight): bool {
+            if ($weight > 10) {
+                return get_config('local_sample', 'heavy');
+            }
+            return get_config('local_sample', 'closed');
+        }";
+    let model = model(&[("settings.php", settings), ("locallib.php", library)]);
+    let taken = piece(&model, "is_taken");
+    assert_eq!(taken.logic.state, LogicState::Written, "{}", taken.logic.why);
+    let code = code(taken);
+    assert_eq!(code.matches("setting_on(").count(), 2, "{code}");
+    assert!(!code.contains("Ok("), "{code}");
 }
 
 #[test]
