@@ -81,4 +81,5 @@ mod site;
 mod templates;
 mod tokens;
 mod viewing;
+mod widgets;
 mod writing;
