@@ -53,6 +53,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { Icon } from "@kampus/ui";
 
+import { decimalOf } from "../../../i18n/decimals";
 import { useI18n } from "../../../i18n/I18nProvider";
 import { gradeText, scaleItems, type Showing } from "./show";
 import type { GradeView, RecordView } from "./types";
@@ -77,7 +78,7 @@ export interface GradeCellProps extends CellActions {
 
 /** `<GradeCell record={record} grade={grade} name="Ada" showing={tree} {...actions} />` */
 export function GradeCell({ record, grade, name, showing, onSet, onOverride, onToggle, onHistory }: GradeCellProps) {
-  const { t, number } = useI18n();
+  const { t, number, typed } = useI18n();
   const [editing, setEditing] = useState(false);
   const [value, setValue] = useState("");
   const [menu, setMenu] = useState<HTMLElement | null>(null);
@@ -102,7 +103,7 @@ export function GradeCell({ record, grade, name, showing, onSet, onOverride, onT
     if (settled.current) return;
     settled.current = true;
     const said = value.trim();
-    const next = said === "" ? null : record.grade_type === "text" ? said : said.replace(",", ".");
+    const next = said === "" ? null : record.grade_type === "text" ? said : decimalOf(said);
     if (next === written || (await onSet(next))) leave(refocus);
     else settled.current = false;
   }
@@ -169,7 +170,9 @@ export function GradeCell({ record, grade, name, showing, onSet, onOverride, onT
             ? undefined
             : () => {
                 settled.current = false;
-                setValue(items.length && written !== null ? String(Math.round(Number(written))) : (written ?? ""));
+                if (written === null) setValue("");
+                else if (items.length) setValue(String(Math.round(Number(written))));
+                else setValue(record.grade_type === "text" ? written : typed(written));
                 setEditing(true);
               }
         }

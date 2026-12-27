@@ -116,6 +116,7 @@ const NAMES = [
   "filter_alt_off",
   "filter_list",
   "folder",
+  "folder_zip",
   "folder_open",
   "format_bold",
   "format_h2",

@@ -53,10 +53,12 @@ import dynamic from "next/dynamic";
 import { SelectField } from "@kampus/ui";
 
 import type { ScopeSetting } from "../../../api/types";
+import { numberIn } from "../../../i18n/decimals";
 import { useI18n } from "../../../i18n/I18nProvider";
 import { momentInput, momentOf, zoneChoices } from "../../../i18n/moments";
 import { componentName, optionName, settingName } from "../../../i18n/names";
 import { ContentEditor, RichTextEditor } from "../../editor/LazyRichTextEditor";
+import { useDecimal } from "../../shell/DecimalField";
 import { unitOf } from "./format";
 import type { RowsControlProps } from "./RowsControl";
 
@@ -91,6 +93,7 @@ export interface SettingControlProps {
 /** `<SettingControl setting={s} value={v} onChange={…} disabled={false} labelledBy="…" describedBy="…" invalid={false} />` */
 export function SettingControl({ setting, value, onChange, disabled, labelledBy, describedBy, invalid, installed, lines = false, scope = "" }: SettingControlProps) {
   const { t, timeZone } = useI18n();
+  const decimal = useDecimal(typeof value === "number" ? value : "", (text) => onChange(numberIn(text)));
   const kind = setting.kind;
   const aria = { "aria-labelledby": labelledBy, "aria-describedby": describedBy };
   if (kind.type === "boolean") {
@@ -169,13 +172,12 @@ export function SettingControl({ setting, value, onChange, disabled, labelledBy,
     const unit = unitOf(setting.key);
     return (
       <OutlinedInput
-        type="number"
         size="small"
-        value={typeof value === "number" ? String(value) : ""}
+        {...(kind.type === "decimal" ? decimal : { type: "number", value: typeof value === "number" ? String(value) : "", onChange: (event) => onChange(event.target.value === "" ? null : Number(event.target.value)) })}
         disabled={disabled}
         error={invalid}
-        onChange={(event) => onChange(event.target.value === "" ? null : Number(event.target.value))}
-        inputProps={{ min: kind.min, max: kind.max, step: kind.type === "decimal" ? 0.01 : 1, inputMode: kind.type === "decimal" ? "decimal" : "numeric", ...aria, "aria-invalid": invalid || undefined }}
+        autoComplete="off"
+        inputProps={{ ...(kind.type === "decimal" ? { inputMode: "decimal" } : { min: kind.min, max: kind.max, step: 1, inputMode: "numeric" }), ...aria, "aria-invalid": invalid || undefined }}
         endAdornment={unit ? <InputAdornment position="end">{t(`admin.unit.${unit}.word`)}</InputAdornment> : undefined}
         sx={{ inlineSize: `calc(${String(kind.max).length + 2}ch + ${unit ? "5.5rem" : "1.5rem"})` }}
       />
