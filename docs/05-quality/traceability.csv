@@ -76,3 +76,5 @@ RF-082,UC-100,readReport,docs/02-analysis/use-cases/readReport,docs/03-design/us
 RF-083,UC-101,exportReport,docs/02-analysis/use-cases/exportReport,docs/03-design/use-cases/exportReport,crates/reports/src/service/export.rs,crates/reports/tests
 RF-084,UC-102,writeToReport,docs/02-analysis/use-cases/writeToReport,docs/03-design/use-cases/writeToReport,crates/reports/src/service/write.rs,crates/server/tests/integration/writing.rs
 RF-085,UC-103,scheduleReport,docs/02-analysis/use-cases/scheduleReport,docs/03-design/use-cases/scheduleReport,crates/reports/src/service/schedule.rs,crates/reports/tests
+RF-086,UC-104,seePeopleOnline,docs/02-analysis/use-cases/seePeopleOnline,docs/03-design/use-cases/seePeopleOnline,crates/activities/src/service/online.rs,crates/server/tests/integration/widgets.rs
+RF-087,UC-105,seeWhatIsLeft,docs/02-analysis/use-cases/seeWhatIsLeft,docs/03-design/use-cases/seeWhatIsLeft,crates/progress/src/service/unfinished.rs,crates/server/tests/integration/widgets.rs

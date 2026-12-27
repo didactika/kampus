@@ -1,8 +1,8 @@
 # Tests by use case
 
-Date: 2026-12-25. Scope: the 77 use cases, against the end-to-end tests of the web client (`web/tests/e2e`) and the tests of the server (`crates/*/tests`).
+Date: 2026-12-25. Scope: the 79 use cases, against the end-to-end tests of the web client (`web/tests/e2e`) and the tests of the server (`crates/*/tests`).
 
-Result: **68 use cases are done in a browser**, against a running Kampus, by at least one end-to-end test; 7 are covered by the tests of the server alone, and 2 are not built in this version. The reason stands beside each one that has no end-to-end test.
+Result: **70 use cases are done in a browser**, against a running Kampus, by at least one end-to-end test; 7 are covered by the tests of the server alone, and 2 are not built in this version. The reason stands beside each one that has no end-to-end test.
 
 ## How to read it
 
@@ -72,6 +72,7 @@ An end-to-end test does what a person does, from the page where it starts to wha
 | [UC-071 reviewSurvey](../01-requirements/use-cases/reviewSurvey/README.md) | [survey](../../web/tests/e2e/survey.spec.ts): a teacher reads the results, reminds those who are missing and takes the answers away<br>[survey](../../crates/activity/plugins/survey/tests/integration/results.rs): `an_anonymous_survey_shows_nothing_until_enough_people_answer` |  |
 | [UC-080 handInAssignment](../01-requirements/use-cases/handInAssignment/README.md) | [assignment](../../web/tests/e2e/assignment.spec.ts): a learner writes, keeps a draft, hands in with a file, takes it back and reads the grade<br>[handing](../../crates/activity/plugins/assignment/tests/integration/handing.rs): `a_learner_keeps_a_draft_hands_it_in_and_takes_it_back`, `what_an_assignment_does_not_take_is_refused`<br>[dates](../../crates/activity/plugins/assignment/tests/integration/dates.rs): `work_past_the_due_date_is_late_unless_its_author_has_more_time`<br>[files](../../crates/activity/plugins/assignment/tests/integration/files.rs): `a_file_is_read_by_its_author_and_whoever_looks_at_their_work_and_by_nobody_else` |  |
 | [UC-081 gradeAssignment](../01-requirements/use-cases/gradeAssignment/README.md) | [assignment](../../web/tests/e2e/assignment.spec.ts): a teacher grades one after another with the keyboard, and gives work back<br>[grading](../../crates/activity/plugins/assignment/tests/integration/grading.rs): `a_grade_reaches_the_gradebook_and_its_author_and_every_change_is_remembered`, `a_hidden_grade_is_not_told_here_either_and_a_locked_one_does_not_change`<br>[people](../../crates/activity/plugins/assignment/tests/integration/people.rs): `the_people_of_an_assignment_are_found_by_where_their_work_stands` |  |
+| [UC-104 seePeopleOnline](../01-requirements/use-cases/seePeopleOnline/README.md) | [widgets](../../web/tests/e2e/widgets.spec.ts): whoever teaches sees who is in the course now, but for those who chose not to be told<br>[server](../../crates/server/tests/integration/widgets.rs): `who_is_in_a_course_now_is_told_to_whoever_sees_its_people_and_not_of_who_prefers_not_to` |  |
 
 ### Records and progress
 
@@ -84,6 +85,7 @@ An end-to-end test does what a person does, from the page where it starts to wha
 | [UC-030 trackActivityProgress](../01-requirements/use-cases/trackActivityProgress/README.md) | [activities](../../web/tests/e2e/activities.spec.ts): a page and a file of a course are opened from its content, and being seen completes the one that asks for it<br>[campus](../../web/tests/e2e/campus.spec.ts): a teacher decides the state of a person in an activity and removes the decision, and the person marks it done and takes the mark back |  |
 | [UC-031 configureCourseProgress](../01-requirements/use-cases/configureCourseProgress/README.md) | [campus](../../web/tests/e2e/campus.spec.ts): a criterion is added to what completes a course and saved, and the course is left as it was |  |
 | [UC-032 setProgressException](../01-requirements/use-cases/setProgressException/README.md) | [campus](../../web/tests/e2e/campus.spec.ts): a teacher decides the state of a person in an activity and removes the decision, and the person marks it done and takes the mark back |  |
+| [UC-105 seeWhatIsLeft](../01-requirements/use-cases/seeWhatIsLeft/README.md) | [widgets](../../web/tests/e2e/widgets.spec.ts): a person finds on their home what they have left to do, and it goes once it is done<br>[server](../../crates/server/tests/integration/widgets.rs): `what_somebody_has_left_to_do_is_what_waits_for_them_now_what_is_due_first` |  |
 
 ### Files, events and tasks
 
@@ -241,6 +243,8 @@ What happens when a step goes another way, or a rule refuses it, is tested in th
 | UC-103 scheduleReport | A2, A3 | Somebody may no longer read it; whoever arranged it may not | [reports](../../crates/reports/tests/integration/sending.rs): `whoever_may_no_longer_read_it_gets_nothing_and_the_owner_is_told_once`, `it_is_sent_no_more_once_whoever_arranged_it_may_not_read_it` |
 | UC-103 scheduleReport | A4 | Changed and stopped, by whoever arranged it alone | [reports](../../crates/reports/tests/integration/sending.rs): `whoever_arranged_it_changes_it_and_takes_it_away_and_nobody_else` |
 | UC-103 scheduleReport | rules | The day and the hour of the campus, and what it tells of | [reports](../../crates/reports/tests/integration/sending.rs): `a_report_goes_each_monday_or_first_of_the_month_at_six_in_the_campus`, `what_is_sent_tells_of_the_week_or_the_month_that_ended_and_keeps_the_other_choices` |
+| UC-104 seePeopleOnline | A1, A2, A3 | Whoever does not see the people; separate groups; who chose not to be shown | [server](../../crates/server/tests/integration/widgets.rs): `who_is_in_a_course_now_is_told_to_whoever_sees_its_people_and_not_of_who_prefers_not_to` |
+| UC-105 seeWhatIsLeft | A2, rules | Late, hidden, not open yet, closed and what asks for nothing | [server](../../crates/server/tests/integration/widgets.rs): `what_somebody_has_left_to_do_is_what_waits_for_them_now_what_is_due_first` |
 
 ## Where this version differs from the use case
 

@@ -1,0 +1,18 @@
+@startuml
+!theme plain
+hide empty members
+skinparam linetype polyline
+top to bottom direction
+
+class "Teacher" as user <<actor>>
+class "Page of the course" as C0 <<boundary>>
+class "Activities service" as C1 <<control>>
+class "Last visit" as C2 <<entity>>
+class "Preference" as C3 <<entity>>
+
+user --> C0 : 1: acts
+C0 --> C1 : 2: asks who is there
+C1 --> C2 : 3: reads the latest
+C1 --> C3 : 4: leaves out who chose it
+
+@enduml

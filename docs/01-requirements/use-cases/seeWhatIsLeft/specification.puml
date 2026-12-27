@@ -1,0 +1,25 @@
+@startuml
+!theme plain
+skinparam linetype polyline
+hide empty description
+
+state "See what is left to do" as uc {
+  state "Lists what is left to do in the courses they have in progress: the activities that ask fo…" as S1
+  state "Opens the activity" as S2
+  state "Takes it off the list" as S3
+  [*] --> S1 : Opens their home
+  S1 --> S2 : Presses one
+  S2 --> S3 : Does what it asks for
+  S3 --> [*]
+  state "Lists what is left in that course only" as A1
+  S1 --> A1 : The page is that of a course
+  A1 --> S2
+  state "Keeps it in its place and marks it as late" as A2
+  S1 --> A2 : Something was due and is still accepted
+  A2 --> S2
+  state "Says so" as A3
+  S1 --> A3 : Nothing is left
+  A3 --> [*]
+}
+
+@enduml

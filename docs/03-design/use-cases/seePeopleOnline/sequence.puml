@@ -1,0 +1,21 @@
+@startuml
+!theme plain
+skinparam linetype polyline
+skinparam responseMessageBelowArrow true
+
+actor "Teacher" as a
+participant "Web client" as web
+participant "Activities" as svc
+participant "Courses" as courses
+participant "Users" as users
+database "activities schema" as db
+
+a -> web : open the course
+web -> svc : online(actor, course, limit)
+svc -> svc : enrol.enrolment.read, and the groups the actor sees
+svc -> db : who came in within five minutes
+svc -> courses : who of them takes part
+svc -> users : who of them chose not to be shown, and a page by name
+svc --> web : how many, and the first by name
+web --> a : the card
+@enduml

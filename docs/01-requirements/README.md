@@ -93,6 +93,8 @@ sourceOfTruth: model
 | UC-101 | [Take a report to a file](./use-cases/exportReport/README.md) | Teacher, Manager | reports | RF-083 | [card](../02-analysis/use-cases/exportReport/README.md) | [card](../03-design/use-cases/exportReport/README.md) | [card](../04-implementation/use-cases/exportReport/README.md) | accepted |
 | UC-102 | [Write to the people of a report](./use-cases/writeToReport/README.md) | Teacher, Manager | reports | RF-084 | [card](../02-analysis/use-cases/writeToReport/README.md) | [card](../03-design/use-cases/writeToReport/README.md) | [card](../04-implementation/use-cases/writeToReport/README.md) | accepted |
 | UC-103 | [Send a report by email each week or month](./use-cases/scheduleReport/README.md) | Teacher, Manager | reports | RF-085 | [card](../02-analysis/use-cases/scheduleReport/README.md) | [card](../03-design/use-cases/scheduleReport/README.md) | [card](../04-implementation/use-cases/scheduleReport/README.md) | accepted |
+| UC-104 | [See who is in the course now](./use-cases/seePeopleOnline/README.md) | Teacher | activities | RF-086 | [card](../02-analysis/use-cases/seePeopleOnline/README.md) | [card](../03-design/use-cases/seePeopleOnline/README.md) | [card](../04-implementation/use-cases/seePeopleOnline/README.md) | accepted |
+| UC-105 | [See what is left to do](./use-cases/seeWhatIsLeft/README.md) | Student | progress | RF-087 | [card](../02-analysis/use-cases/seeWhatIsLeft/README.md) | [card](../03-design/use-cases/seeWhatIsLeft/README.md) | [card](../04-implementation/use-cases/seeWhatIsLeft/README.md) | accepted |
 
 ### Use-case diagram
 

@@ -3003,7 +3003,16 @@
           ]
         }
       ],
-      "preferences": [],
+      "preferences": [
+        {
+          "accepts": {
+            "default": true,
+            "type": "boolean"
+          },
+          "key": "activities.shown_online",
+          "summary": "Whether the person is told among those who are in a course now"
+        }
+      ],
       "privacy_handlers": [
         {
           "code": "activities.exceptions",
@@ -6262,6 +6271,71 @@
       "flags": [],
       "jobs": [],
       "menu_kinds": [],
+      "name": "widget_online",
+      "notification_types": [],
+      "outlines": [],
+      "page_kinds": [],
+      "permissions": [],
+      "preferences": [],
+      "privacy_handlers": [],
+      "progress_rules": [],
+      "reports": [],
+      "rule_actions": [],
+      "settings": [],
+      "summary": "Who is in the course now, among the people its reader may see",
+      "terms": [],
+      "widgets": [
+        {
+          "code": "widget_online",
+          "icon": "group",
+          "required": false,
+          "settings": [
+            {
+              "accepts": {
+                "default": 10,
+                "max": 50,
+                "min": 5,
+                "type": "integer"
+              },
+              "key": "limit",
+              "required": false,
+              "translatable": false
+            }
+          ],
+          "single": true,
+          "sizes": [
+            {
+              "default": [
+                4,
+                4
+              ],
+              "grows": false,
+              "max": [
+                6,
+                8
+              ],
+              "min": [
+                3,
+                3
+              ],
+              "page_kind": "courses.course",
+              "resize": "both"
+            }
+          ],
+          "summary": "Who is in the course now, among the people its reader may see"
+        }
+      ]
+    },
+    {
+      "activity_types": [],
+      "commands": [],
+      "condition_kinds": [],
+      "events": [],
+      "field_kinds": [],
+      "file_areas": [],
+      "flags": [],
+      "jobs": [],
+      "menu_kinds": [],
       "name": "widget_text",
       "notification_types": [],
       "outlines": [],
@@ -6340,6 +6414,88 @@
             }
           ],
           "summary": "A heading and a text, on any page"
+        }
+      ]
+    },
+    {
+      "activity_types": [],
+      "commands": [],
+      "condition_kinds": [],
+      "events": [],
+      "field_kinds": [],
+      "file_areas": [],
+      "flags": [],
+      "jobs": [],
+      "menu_kinds": [],
+      "name": "widget_unfinished",
+      "notification_types": [],
+      "outlines": [],
+      "page_kinds": [],
+      "permissions": [],
+      "preferences": [],
+      "privacy_handlers": [],
+      "progress_rules": [],
+      "reports": [],
+      "rule_actions": [],
+      "settings": [],
+      "summary": "The activities the reader has not done yet: of their courses on their home, of the course on its page",
+      "terms": [],
+      "widgets": [
+        {
+          "code": "widget_unfinished",
+          "icon": "checklist",
+          "required": false,
+          "settings": [
+            {
+              "accepts": {
+                "default": 5,
+                "max": 20,
+                "min": 3,
+                "type": "integer"
+              },
+              "key": "limit",
+              "required": false,
+              "translatable": false
+            }
+          ],
+          "single": true,
+          "sizes": [
+            {
+              "default": [
+                4,
+                4
+              ],
+              "grows": false,
+              "max": [
+                6,
+                8
+              ],
+              "min": [
+                3,
+                3
+              ],
+              "page_kind": "courses.course",
+              "resize": "both"
+            },
+            {
+              "default": [
+                4,
+                5
+              ],
+              "grows": false,
+              "max": [
+                8,
+                12
+              ],
+              "min": [
+                3,
+                4
+              ],
+              "page_kind": "customise.dashboard",
+              "resize": "both"
+            }
+          ],
+          "summary": "The activities the reader has not done yet: of their courses on their home, of the course on its page"
         }
       ]
     },
