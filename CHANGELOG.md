@@ -255,6 +255,7 @@ All notable changes to Kampus are recorded here, following [Keep a Changelog](ht
 
 ### Fixed
 
+- Web client: a short list in the bar of a list, such as the groups of a report, takes at most the width there is, and a name that does not fit is cut and read whole when it opens. A long one pushed the page out of a narrow window.
 - Web client: a grade is written as the language of the page writes it (8,5 in Spanish) wherever it is written: when grading, in the grades of the course and what sets them, and in the settings with decimals. A comma and a point are both taken. For developers of plugins: `DecimalField`, and `decimalOf` to read a number from a text.
 - The settings of a scope, which every page of the client asks for, are listed with one query of permissions, and no longer with one for each module that has settings.
 - The file of an exported gradebook, or of the personal data somebody asked for, goes in the same step as what names it. If the database failed just then, the export said that its file was gone while it stayed until the daily cleaning of files.
