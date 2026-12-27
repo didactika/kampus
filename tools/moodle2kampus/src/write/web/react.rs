@@ -51,26 +51,82 @@ pub(super) fn write(model: &Model, head: &str) -> BTreeMap<String, String> {
         .iter()
         .map(|view| (view.name.as_str(), reads(model, view, &mut BTreeSet::new())))
         .collect();
-    model
-        .views
-        .iter()
-        .map(|view| {
-            let writer = Writer {
-                view,
-                known: &known,
-                imports: BTreeSet::new(),
-                ours: BTreeMap::new(),
-                scopes: vec![Scope {
-                    variable: "data".to_owned(),
-                    group: Group::default(),
-                    example: view.example.as_ref(),
-                    single: false,
-                }],
-                speaks: false,
-            };
-            (format!("{}.tsx", name::pascal(&view.name)), writer.write(head))
-        })
+    let views = |rounds: &BTreeSet<(String, String)>| -> Vec<(&View, Component)> {
+        let writes = |view| (view, component(view, &known, rounds, head));
+        model.views.iter().map(writes).collect()
+    };
+    let mut written = views(&BTreeSet::new());
+    let rounds = rounds(&written);
+    if !rounds.is_empty() {
+        written = views(&rounds);
+    }
+    written
+        .into_iter()
+        .map(|(view, component)| (format!("{}.tsx", name::pascal(&view.name)), component.text))
         .collect()
+}
+
+/// A view that was written.
+struct Component {
+    /// Its file.
+    text: String,
+    /// Whether it shows something of its own.
+    has_own: bool,
+    /// The views that take the same data as it, by the type of their data.
+    with: BTreeSet<String>,
+}
+
+/// Writes one view, with the views that are inside themselves by way of others.
+fn component(
+    view: &View,
+    known: &BTreeMap<&str, bool>,
+    rounds: &BTreeSet<(String, String)>,
+    head: &str,
+) -> Component {
+    let writer = Writer {
+        view,
+        known,
+        rounds,
+        imports: BTreeSet::new(),
+        ours: BTreeMap::new(),
+        scopes: vec![Scope {
+            variable: "data".to_owned(),
+            group: Group::default(),
+            example: view.example.as_ref(),
+            single: false,
+        }],
+        speaks: false,
+    };
+    writer.write(head)
+}
+
+/// The pairs of a view and one inside it that has the first one inside in turn: the type of one of the two cannot be made
+/// from that of the other.
+fn rounds(written: &[(&View, Component)]) -> BTreeSet<(String, String)> {
+    let mut pairs = Vec::new();
+    for (view, component) in written {
+        let of = format!("{}Data", name::pascal(&view.name));
+        let inside = component.with.iter();
+        pairs.extend(inside.map(|with| (component.has_own, of.clone(), with.clone())));
+    }
+    pairs.sort();
+    let mut kept: BTreeMap<String, Vec<String>> = BTreeMap::new();
+    let mut found = BTreeSet::new();
+    for (_, of, with) in pairs {
+        let mut reached = BTreeSet::new();
+        let mut waiting = vec![with.clone()];
+        while let Some(next) = waiting.pop() {
+            if reached.insert(next.clone()) {
+                waiting.extend(kept.get(&next).into_iter().flatten().cloned());
+            }
+        }
+        if reached.contains(&of) {
+            found.insert((of, with));
+        } else {
+            kept.entry(of).or_default().push(with);
+        }
+    }
+    found
 }
 
 /// Whether a view, or one inside it, reads any data.
@@ -116,6 +172,8 @@ struct Writer<'v> {
     view: &'v View,
     /// The views of the plugin, and whether each one reads data.
     known: &'v BTreeMap<&'v str, bool>,
+    /// The types of data that cannot be made from one of a view inside, with that one.
+    rounds: &'v BTreeSet<(String, String)>,
     /// What it takes from other packages, whole lines.
     imports: BTreeSet<&'static str>,
     /// What it takes from the packages of Kampus, by package.
@@ -128,7 +186,7 @@ struct Writer<'v> {
 
 impl<'v> Writer<'v> {
     /// The file.
-    fn write(mut self, head: &str) -> String {
+    fn write(mut self, head: &str) -> Component {
         let pieces = self.pieces(&self.view.root);
         let root = match pieces.len() {
             0 => None,
@@ -168,7 +226,13 @@ impl<'v> Writer<'v> {
             text.push('\n');
         }
         let group = self.scopes.pop().map_or_default(|s| s.group);
-        let given = if group.is_empty() {
+        let reads = self.known.get(self.view.name.as_str()) == Some(&true);
+        let given = if group.is_empty() && reads {
+            text.push_str(&format!(
+                "/** What `{component}` shows: what the views inside it do. */\nexport type {component}Data = object;\n\n"
+            ));
+            format!("{{ data }}: {{ readonly data: {component}Data }}")
+        } else if group.is_empty() {
             String::new()
         } else {
             for child in group.all_with() {
@@ -198,7 +262,11 @@ impl<'v> Writer<'v> {
             }
         }
         text.push_str("}\n");
-        text
+        Component {
+            text,
+            has_own: !group.fields.is_empty(),
+            with: group.with,
+        }
     }
 
     /// Takes something from a package of Kampus.
@@ -581,16 +649,24 @@ impl<'v> Writer<'v> {
             .map(|s| s.variable.clone())
             .collect();
         let itself = near == 0 && named == self.view.name;
-        if !itself {
-            self.scopes[near].group.with.insert(format!("{component}Data"));
+        let data = format!("{component}Data");
+        let pair = (format!("{}Data", name::pascal(&self.view.name)), data.clone());
+        let is_round = near == 0 && self.rounds.contains(&pair);
+        if is_round {
+            self.takes(&format!("./{component}"), &format!("type {data}"));
+        } else if !itself {
+            self.scopes[near].group.with.insert(data.clone());
         }
-        let given = match variables.as_slice() {
+        let mut given = match variables.as_slice() {
             [only] => only.clone(),
             several => {
                 let spread: Vec<String> = several.iter().map(|v| format!("...{v}")).collect();
                 format!("{{ {} }}", spread.join(", "))
             }
         };
+        if is_round {
+            given.push_str(&format!(" as {data}"));
+        }
         vec![Jsx::Leaf(format!("<{component} data={{{given}}} />"))]
     }
 

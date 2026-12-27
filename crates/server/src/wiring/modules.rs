@@ -95,8 +95,13 @@ impl Declarer for Declarations {
     }
 }
 
-/// Brings what some modules declare into the database.
-async fn declare(db: &Database, modules: &[&Module]) -> Result<()> {
+/// Brings what some modules declare into the database: their permissions, events, settings, components, file areas,
+/// types of activity, notifications and jobs.
+///
+/// # Errors
+///
+/// Those of the module that takes each thing.
+pub async fn declare(db: &Database, modules: &[&Module]) -> Result<()> {
     use kampus_common::Clock;
     kampus_access::Access::new(db.clone(), Arc::new(kampus_common::SystemClock))
         .sync_modules(modules)

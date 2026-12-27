@@ -2383,16 +2383,24 @@ dependencies = [
 name = "kampus-activity-checklist"
 version = "1.0.0"
 dependencies = [
+ "axum",
+ "http-body-util",
  "kampus-access",
  "kampus-activities",
  "kampus-activity",
  "kampus-common",
  "kampus-courses",
  "kampus-db",
+ "kampus-events",
+ "kampus-files",
  "kampus-identity",
  "kampus-module",
+ "kampus-server",
  "serde_json",
  "sqlx",
+ "tempfile",
+ "tokio",
+ "tower",
  "uuid",
 ]
 
@@ -2866,12 +2874,24 @@ dependencies = [
 name = "kampus-local-keys"
 version = "1.0.0"
 dependencies = [
+ "axum",
+ "http-body-util",
  "kampus-access",
+ "kampus-activities",
  "kampus-common",
+ "kampus-courses",
  "kampus-db",
+ "kampus-events",
+ "kampus-files",
+ "kampus-identity",
  "kampus-local",
  "kampus-module",
+ "kampus-server",
+ "serde_json",
  "sqlx",
+ "tempfile",
+ "tokio",
+ "tower",
  "uuid",
 ]
 
@@ -2881,23 +2901,30 @@ version = "1.2.0"
 dependencies = [
  "axum",
  "bytes",
+ "http-body-util",
  "kampus-access",
+ "kampus-activities",
  "kampus-cache",
  "kampus-common",
  "kampus-courses",
  "kampus-db",
  "kampus-events",
+ "kampus-files",
  "kampus-identity",
  "kampus-local",
  "kampus-module",
  "kampus-notify",
+ "kampus-server",
  "kampus-settings",
  "rust_decimal",
  "schemars 1.2.3",
  "serde",
  "serde_json",
  "sqlx",
+ "tempfile",
  "time",
+ "tokio",
+ "tower",
  "uuid",
 ]
 
@@ -2905,14 +2932,24 @@ dependencies = [
 name = "kampus-local-traps"
 version = "1.0.0"
 dependencies = [
+ "axum",
+ "http-body-util",
  "kampus-access",
+ "kampus-activities",
  "kampus-common",
  "kampus-courses",
  "kampus-db",
+ "kampus-events",
+ "kampus-files",
+ "kampus-identity",
  "kampus-local",
  "kampus-module",
+ "kampus-server",
  "serde_json",
  "sqlx",
+ "tempfile",
+ "tokio",
+ "tower",
  "uuid",
 ]
 
@@ -4131,9 +4168,7 @@ dependencies = [
  "kampus-local-loans",
  "kampus-local-traps",
  "kampus-module",
- "kampus-notify",
  "kampus-server",
- "kampus-settings",
  "kampus-widget-notice",
  "serde_json",
  "sqlx",

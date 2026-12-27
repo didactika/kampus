@@ -39,7 +39,7 @@ use std::path::Path;
 use std::time::Duration;
 
 use moodle2kampus::conversion::{Options, convert};
-use moodle2kampus::work::{Outcome, Package, Task, apply, finish};
+use moodle2kampus::work::{Line, Outcome, Package, Task, apply, finish};
 use moodle2kampus::write::{self, Files};
 
 use super::golden;
@@ -97,7 +97,7 @@ fn diff(hunk: &str) -> String {
 
 #[test]
 fn an_answer_goes_where_its_lines_are() {
-    let now = apply(&files(), ANSWER).unwrap();
+    let now = apply(&files(), ANSWER, &[]).unwrap();
     assert!(now[FILE].contains("        format!(\"{code}+\")\n    }\n\n    /// The last code."));
     assert!(!now[FILE].contains("waiting("));
     assert!(now["tests/unit/cabinet.rs"].ends_with("\"a+\");\n}\n"));
@@ -105,9 +105,9 @@ fn an_answer_goes_where_its_lines_are() {
 
 #[test]
 fn an_answer_stays_in_the_folders_of_the_code_and_silences_nothing() {
-    let refused = |answer: &str| apply(&files(), answer).unwrap_err().to_string();
+    let refused = |answer: &str| apply(&files(), answer, &[]).unwrap_err().to_string();
     assert_eq!(refused("I could not do it."), "the answer has no unified diff");
-    for path in ["Cargo.toml", "src/../Cargo.toml", "/etc/hosts", "tests"] {
+    for path in ["build.rs", "src/../Cargo.toml", "/etc/hosts", "tests"] {
         let answer = format!("--- /dev/null\n+++ b/{path}\n@@ -0,0 +1 @@\n+x\n");
         assert!(
             refused(&answer).contains("only changes the files under"),
@@ -119,8 +119,245 @@ fn an_answer_stays_in_the_folders_of_the_code_and_silences_nothing() {
     assert!(refused(&diff("-        9\n+        todo!()\n")).contains("may not add `todo!(`"));
     assert!(refused(&diff("+    #[allow(dead_code)]\n         9\n")).contains("may not add `#[allow(`"));
     assert!(refused(&diff("-        8\n+        9\n")).contains("starts with `8` are not in the file"));
+    let new = "--- a/tests/unit/new.rs\n+++ b/tests/unit/new.rs\n@@ -0,0 +1 @@\n+x\n";
+    let now = apply(&files(), new, &[]).unwrap();
+    assert_eq!(now["tests/unit/new.rs"], "x\n");
     let twice = format!("--- /dev/null\n+++ b/{FILE}\n@@ -0,0 +1 @@\n+x\n");
     assert!(refused(&twice).contains("there already"));
+}
+
+#[test]
+fn an_answer_says_that_the_plugin_needs_more_only_with_the_lines_of_its_package() {
+    let line = |file: &str, line: &str| Line {
+        file: file.to_owned(),
+        line: line.to_owned(),
+    };
+    let may_need = [
+        line("Cargo.toml", "uuid.workspace = true"),
+        line("version.toml", "files = \">=0.1.0\""),
+    ];
+    let mut files = files();
+    files.insert(
+        "Cargo.toml".to_owned(),
+        "[dependencies]\nsqlx.workspace = true\n".to_owned(),
+    );
+    files.insert(
+        "version.toml".to_owned(),
+        "[component]\nversion = \"1.0.0\"\n".to_owned(),
+    );
+    let added = "--- a/Cargo.toml\n+++ b/Cargo.toml\n@@ -2 +2 @@\n sqlx.workspace = true\n+uuid.workspace = true\n\
+                 --- a/version.toml\n+++ b/version.toml\n@@ -2 +2 @@\n version = \"1.0.0\"\n+\n+[requires]\n+files = \">=0.1.0\"\n";
+    let now = apply(&files, added, &may_need).unwrap();
+    assert!(now["Cargo.toml"].ends_with("sqlx.workspace = true\nuuid.workspace = true\n"));
+    assert!(now["version.toml"].ends_with("[requires]\nfiles = \">=0.1.0\"\n"));
+    let refused = |answer: &str| apply(&files, answer, &may_need).unwrap_err().to_string();
+    let other = added.replace("+uuid", "+rand");
+    assert!(refused(&other).contains("`rand.workspace = true` is not one of the lines it may add"));
+    let taken = added.replace(" sqlx", "-sqlx");
+    assert!(refused(&taken).contains("only adds lines to it"));
+}
+
+#[test]
+fn a_function_is_finished_after_those_it_calls() {
+    let folder = tempfile::tempdir().unwrap();
+    let task = task(folder.path(), "", &[]);
+    let two = WAITS.replace(
+        "    /// The last code.",
+        "    /// The first code.\n    pub fn begin() -> String {\n        waiting(\"cabinet::begin\")\n    }\n\n    /// The last code.",
+    );
+    std::fs::write(task.plugin.join(FILE), two).unwrap();
+    let path = |name: &str| task.work.join(format!("cabinet/{name}.json"));
+    let mut package: Package =
+        serde_json::from_str(&std::fs::read_to_string(path("after")).unwrap()).unwrap();
+    package.function.after = vec!["cabinet::begin".to_owned()];
+    std::fs::write(path("after"), serde_json::to_string(&package).unwrap()).unwrap();
+    "begin".clone_into(&mut package.function.name);
+    package.function.after = vec!["cabinet::gone".to_owned()];
+    std::fs::write(path("begin"), serde_json::to_string(&package).unwrap()).unwrap();
+    let ended = finish(&task, &mut |_| ()).unwrap();
+    let names: Vec<&str> = ended.0.iter().map(|(name, _)| name.as_str()).collect();
+    assert_eq!(names, ["cabinet::begin", "cabinet::after"]);
+}
+
+/// A class of the plugin of loans whose function uses a bit of everything, and what calls it.
+const DESK: &str = "<?php
+namespace local_loans;
+
+/**
+ * The desk where things are lent.
+ */
+class desk {
+    /** @var int How many things the desk has room for. */
+    const ROOM = 30;
+
+    /** @var string Where it is. */
+    protected string $place;
+
+    /**
+     * A desk.
+     *
+     * @param string $place Where it is.
+     */
+    public function __construct(string $place) {
+        $this->place = get_config('local_loans', 'remind') ? $place : '';
+    }
+
+    /**
+     * What the desk shows.
+     *
+     * @param int $courseid The course.
+     * @return string
+     */
+    public function shows(int $courseid): string {
+        global $OUTPUT;
+        $context = \\context_course::instance($courseid);
+        require_capability('local/loans:manage', $context);
+        \\local_loans\\event\\item_lent::create(['context' => $context])->trigger();
+        return $OUTPUT->render_from_template('local_loans/items', [
+            'title' => get_string('noitems', 'local_loans') . $this->place,
+            'days' => get_config('local_loans', 'days'),
+            'room' => self::ROOM,
+            'locked' => get_config('local_loans', 'secret') !== '',
+            'text' => file_get_contents('php://input'),
+            'shelf' => (new shelf())->label(3),
+        ]);
+    }
+
+    /**
+     * What a desk of the library shows.
+     *
+     * @return string
+     */
+    public static function library(): string {
+        return (new desk('Library'))->shows(1);
+    }
+}
+
+/**
+ * A shelf the platform searches.
+ */
+class shelf extends \\core_search\\base {
+    /** Its label. */
+    public function label(int $number): string {
+        return $this->prefix() . $number;
+    }
+
+    /** What its label starts with. */
+    public function prefix(): string {
+        return 'S';
+    }
+}
+";
+
+/// Copies a folder.
+fn copy(from: &Path, to: &Path) {
+    std::fs::create_dir_all(to).unwrap();
+    for entry in std::fs::read_dir(from).unwrap() {
+        let path = entry.unwrap().path();
+        let to = to.join(path.file_name().unwrap());
+        if path.is_dir() {
+            copy(&path, &to);
+        } else {
+            std::fs::copy(&path, &to).unwrap();
+        }
+    }
+}
+
+#[test]
+fn a_package_tells_what_is_around_the_function() {
+    let folder = tempfile::tempdir().unwrap();
+    copy(&fixture("local_loans"), folder.path());
+    std::fs::write(folder.path().join("classes/desk.php"), DESK).unwrap();
+    let done = convert(folder.path(), &Options::default()).unwrap();
+    let (_, text) = done
+        .work
+        .iter()
+        .find(|(path, _)| *path == "desk/shows.json")
+        .unwrap();
+    let package: Package = serde_json::from_str(text).unwrap();
+    let names: Vec<String> = package
+        .names
+        .iter()
+        .map(|n| format!("{} {} is {}: {}", n.kind, n.was, n.is, n.about))
+        .collect();
+    let relied: Vec<&str> = package.relies_on.iter().map(|o| o.name.as_str()).collect();
+    let called: Vec<&str> = package.called_from.iter().map(|o| o.name.as_str()).collect();
+    assert_eq!(
+        relied,
+        [
+            "local_loans\\desk::ROOM",
+            "local_loans\\desk::$place",
+            "local_loans\\desk::__construct",
+            "local_loans\\shelf::label",
+            "local_loans\\shelf::prefix"
+        ]
+    );
+    assert_eq!(called, ["local_loans\\desk::library"]);
+    assert!(
+        package.called_from[0]
+            .text
+            .contains("(new desk('Library'))->shows(1)")
+    );
+    let said = names.join("\n");
+    for name in [
+        "text noitems is local_loans.noitems: This course lends nothing yet.",
+        "permission local/loans:manage is crate::permissions::MANAGE: Lend things and take them back",
+        "setting days is crate::settings::campus::DAYS: Days of a loan: a whole number from 0 to 1000000, 14 by default",
+        "setting remind is crate::settings::campus::REMIND",
+        "setting secret is nothing: The setting secret is a secret, and settings are not encrypted",
+        "event local_loans\\event\\item_lent is crate::events::ITEM_LENT: Thing lent. Its payload has item, account",
+        "view items is views/Items.tsx, beside the plugin: The things a course lends. The function answers its data and the client draws it. It \
+         shows hasitems [items [name, url, code, visible]]. For example: {",
+    ] {
+        assert!(said.contains(name), "{name}\n{said}");
+    }
+    let drawn: Vec<&str> = package
+        .declarations
+        .iter()
+        .filter(|d| d.from.starts_with("views/"))
+        .map(|d| d.name.as_str())
+        .collect();
+    assert_eq!(drawn, ["ItemsData", "ActionsData"]);
+}
+
+#[test]
+fn a_package_says_how_what_it_names_is_called() {
+    let done = convert(&fixture("local_loans"), &Options::default()).unwrap();
+    for (path, text) in done.work.iter() {
+        let package: Package = serde_json::from_str(text).unwrap();
+        let declared = |name: &str| package.declarations.iter().find(|d| d.name == name);
+        assert!(
+            declared("src/lib.rs").unwrap().text.contains("pub struct Loans"),
+            "{path}"
+        );
+        assert!(declared("src/service/mod.rs").is_some(), "{path}");
+        assert!(declared("ScopeId").unwrap().text.contains("from_uuid"), "{path}");
+        let helpers = || package.helpers.iter().map(|h| h.signature.as_str());
+        assert!(
+            helpers().any(|h| h.starts_with("Error: pub fn not_found("))
+                && helpers().any(|h| h.starts_with("pub fn classify(")),
+            "{path}"
+        );
+        assert!(package.site.text.contains("with_plugin(&PLUGIN)"), "{path}");
+        assert!(
+            package
+                .site
+                .offers
+                .iter()
+                .any(|h| h.signature.contains("async fn enrol("))
+        );
+        assert!(
+            package
+                .site
+                .types
+                .iter()
+                .any(|t| t.text.contains("struct Person"))
+        );
+        assert_eq!(
+            package.may_go,
+            package.function.called_by == "other code of the plugin"
+        );
+    }
 }
 
 #[test]
@@ -154,6 +391,48 @@ fn each_function_that_waits_has_a_package_with_what_it_needs() {
         assert!(package.helpers.iter().all(|h| !h.about.is_empty()), "{path}");
         assert!(!package.tests.is_empty() && !package.answer.is_empty());
     }
+}
+
+#[test]
+fn a_function_with_nothing_left_to_do_goes_with_what_calls_it() {
+    let folder = tempfile::tempdir().unwrap();
+    let task = task(folder.path(), "cat ../answer.diff", &["true"]);
+    let waits = "     /// The code after another one.\n     pub fn after(code: &str) -> String {\n         let _ = \"}\";\n         waiting(\"cabinet::after\")\n     }\n";
+    let gone = waits.replace("\n     ", "\n-    ").replacen("     ", "-    ", 1);
+    std::fs::write(folder.path().join("answer.diff"), diff(&gone)).unwrap();
+    let path = task.work.join("cabinet/after.json");
+    let may_go = |may: bool| {
+        let mut package: Package = serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+        package.may_go = may;
+        std::fs::write(&path, serde_json::to_string(&package).unwrap()).unwrap();
+    };
+    may_go(false);
+    assert!(matches!(ended(&task), Outcome::Waiting { .. }));
+    assert_eq!(std::fs::read_to_string(task.plugin.join(FILE)).unwrap(), WAITS);
+    may_go(true);
+    assert_eq!(ended(&task), Outcome::Gone);
+    let now = std::fs::read_to_string(task.plugin.join(FILE)).unwrap();
+    assert!(!now.contains("fn after") && now.contains("fn last"), "{now}");
+    assert_eq!(ended(&task), Outcome::Gone);
+}
+
+#[test]
+fn a_file_of_the_service_goes_with_its_last_function() {
+    let folder = tempfile::tempdir().unwrap();
+    let task = task(folder.path(), "cat ../answer.diff", &["true"]);
+    let only = "//! The cabinet.\n\nuse crate::support::waiting;\n\nimpl Keys {\n    pub fn after() -> String {\n        \
+                waiting(\"cabinet::after\")\n    }\n}\n";
+    std::fs::write(task.plugin.join(FILE), only).unwrap();
+    let parts = task.plugin.join("src/service/mod.rs");
+    std::fs::write(&parts, "//! The service.\n\nmod cabinet;\nmod keys;\n").unwrap();
+    let gone = "-    pub fn after() -> String {\n-        waiting(\"cabinet::after\")\n-    }\n";
+    let answer = format!("--- a/{FILE}\n+++ b/{FILE}\n@@ -5,5 +5,2 @@\n impl Keys {{\n{gone} }}\n");
+    std::fs::write(folder.path().join("answer.diff"), answer).unwrap();
+    assert_eq!(ended(&task), Outcome::Gone);
+    assert!(!task.plugin.join(FILE).exists());
+    let parts = std::fs::read_to_string(parts).unwrap();
+    assert_eq!(parts, "//! The service.\n\nmod keys;\n");
+    assert_eq!(ended(&task), Outcome::Gone);
 }
 
 /// Writes a plugin whose function waits, with its package, and answers the task of finishing it.

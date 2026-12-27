@@ -47,6 +47,7 @@ mod condition;
 mod data;
 mod expr;
 mod filter;
+mod form;
 mod known;
 mod names;
 mod objects;
@@ -709,11 +710,7 @@ impl<'m> Program<'m> {
             .into_iter()
             .chain(logic.takes.iter().map(|t| t.name.as_str()))
             .collect();
-        logic.code = match names.as_slice() {
-            [] => logic.code,
-            [only] => format!("let _ = {only};\n{}", logic.code),
-            several => format!("let _ = ({});\n{}", several.join(", "), logic.code),
-        };
+        logic.code = not_used(&names) + &logic.code;
         logic
     }
 
@@ -827,6 +824,12 @@ impl<'m> Program<'m> {
         let answers = frame.wanted.clone().unwrap_or(Ty::Nothing);
         let mut logic = self.finish(own, piece, run, &answers, takes);
         logic.actor = frame.actor;
+        if logic.state == LogicState::Written {
+            let given = frame.actor.then_some("actor").into_iter();
+            let given = given.chain(logic.takes.iter().map(|t| t.name.as_str()));
+            let unused: Vec<&str> = given.filter(|name| !out::uses(&logic.code, name)).collect();
+            logic.code = not_used(&unused) + &logic.code;
+        }
         logic.receiver = true;
         logic.fails = true;
         logic.awaits = true;
@@ -986,8 +989,9 @@ impl<'m> Program<'m> {
         out::tidy(&mut out);
         out::together(&mut out);
         let fails = out::fails(&out);
+        let varying = out::changing(&out, &run.changes);
         let writing = Writing {
-            changes: &run.changes,
+            changes: &varying,
             open: &run.open,
             answers,
             fails,
@@ -996,7 +1000,7 @@ impl<'m> Program<'m> {
         if fails && !out::ends(&out) {
             code.push_str("Ok(())\n");
         }
-        let code = out::plain(&code);
+        let code = form::arrays(&out::plain(&code));
         let uses = |name: &str| out::uses(&code, name);
         Logic {
             state: LogicState::Written,
@@ -1057,7 +1061,7 @@ impl<'m> Program<'m> {
             answers,
             fails: true,
         };
-        let mut code = out::plain(&writing.block(&out, false));
+        let mut code = form::arrays(&out::plain(&writing.block(&out, false)));
         let mut unused: Vec<String> = takes
             .iter()
             .map(|t| t.name.clone())
@@ -1065,11 +1069,7 @@ impl<'m> Program<'m> {
             .filter(|name| !out::uses(&code, name))
             .collect();
         unused.extend(out::unused(&out).into_iter().map(|name| format!("&{name}")));
-        if let [only] = unused.as_slice() {
-            code.push_str(&format!("let _ = {only};\n"));
-        } else if !unused.is_empty() {
-            code.push_str(&format!("let _ = ({});\n", unused.join(", ")));
-        }
+        code.push_str(&not_used(&unused));
         code.push_str(&format!("waiting({:?}).await\n", piece.source));
         errors.push(self.not_written(if begun { "the rest" } else { "it" }));
         let function = self.owns[own].function;
@@ -1133,6 +1133,16 @@ fn answered(left: &[Option<Code>], said: Option<&Ty>) -> Result<Ty, String> {
         (Some(Ty::Int), Ty::Bool) => Ty::Int,
         _ => found,
     })
+}
+
+/// The statement that says that some names are not used; nothing without them.
+fn not_used<T: AsRef<str>>(names: &[T]) -> String {
+    let names: Vec<&str> = names.iter().map(AsRef::as_ref).collect();
+    match names.as_slice() {
+        [] => String::new(),
+        [only] => format!("let _ = {only};\n"),
+        several => format!("let _ = ({});\n", several.join(", ")),
+    }
 }
 
 /// Whether a class only serves to be part of others.
