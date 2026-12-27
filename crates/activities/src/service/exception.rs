@@ -261,6 +261,26 @@ fn not_on_module(values: &Values, own: &Values, ends: bool) -> Vec<FieldError> {
     .collect()
 }
 
+/// What is wrong with the values of an exception of a course module, by what the course module limits.
+fn problems_of(values: &Values, own: &Values, ends: bool) -> Vec<FieldError> {
+    let mut problems = not_on_module(values, own, ends);
+    if values.is_empty() {
+        problems.push(FieldError::new("values", "required"));
+    }
+    if let (Some(opens), Some(closes)) = (values.opens_at, values.closes_at)
+        && closes <= opens
+    {
+        problems.push(FieldError::new("closes_at", "after_opens_at"));
+    }
+    if values.time_limit_seconds.is_some_and(|t| t <= 0) {
+        problems.push(FieldError::new("time_limit_seconds", "positive"));
+    }
+    if values.attempts.is_some_and(|a| a < 0) {
+        problems.push(FieldError::new("attempts", "min"));
+    }
+    problems
+}
+
 /// Whom somebody may give exceptions to when groups work apart.
 struct Reached {
     /// The people of their groups.
@@ -367,21 +387,7 @@ impl Activities {
         self.access.require(actor, EXCEPTION_MANAGE, stored.scope).await?;
         self.require_reaching(actor, &stored, target).await?;
         self.require_exceptions(&stored)?;
-        let mut problems = not_on_module(&values, &limits(&stored), self.ends(&stored));
-        if values.is_empty() {
-            problems.push(FieldError::new("values", "required"));
-        }
-        if let (Some(opens), Some(closes)) = (values.opens_at, values.closes_at)
-            && closes <= opens
-        {
-            problems.push(FieldError::new("closes_at", "after_opens_at"));
-        }
-        if values.time_limit_seconds.is_some_and(|t| t <= 0) {
-            problems.push(FieldError::new("time_limit_seconds", "positive"));
-        }
-        if values.attempts.is_some_and(|a| a < 0) {
-            problems.push(FieldError::new("attempts", "min"));
-        }
+        let mut problems = problems_of(&values, &limits(&stored), self.ends(&stored));
         if let Target::Group(group) = target {
             let course = self.courses.section(stored.section).await?.course;
             if !self
