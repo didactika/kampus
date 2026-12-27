@@ -107,7 +107,8 @@ async fn who_is_in_a_course_now_is_told_to_whoever_sees_its_people_and_not_of_wh
     let read = site.done(&admin, Method::GET, &read, None).await;
     let scope = read["scope"].as_str().unwrap();
     let every = "courses.groups.access_all";
-    site.set_override(&admin, scope, "non_editing_teacher", every, "deny").await;
+    site.set_override(&admin, scope, "non_editing_teacher", every, "deny")
+        .await;
     let mode = format!("/api/v1/settings/scopes/{scope}/courses.group_mode");
     let set = json!({ "value": "separate" });
     let set = site
