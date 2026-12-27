@@ -35,7 +35,7 @@
 //! The statements of a function in Rust before they are written: what nobody uses is taken out, the changes that go
 //! together are put in a transaction, and only then they become text.
 
-use super::form::{alike, clamped, denied, gathered, is_one};
+use super::form::{alike, answered, clamped, denied, gathered, is_one};
 use super::value::{Code, Ty};
 
 /// Where the connection of a read goes in the code.
@@ -572,6 +572,7 @@ fn sweep(block: &mut Vec<Out>, given: &dyn Fn(&str) -> bool, stays: &dyn Fn(&str
     later.reverse();
     gathered(&mut later);
     clamped(&mut later);
+    answered(&mut later);
     *block = later;
 }
 
@@ -729,7 +730,8 @@ impl Writing<'_> {
                 text.to_owned()
             };
         }
-        let is_own = text.starts_with("self.") && text.ends_with(".await?") && is_one(text);
+        let is_own = text.trim_start_matches([ASKS, CHANGES]).starts_with("self.");
+        let is_own = is_own && text.ends_with(".await?") && is_one(text);
         let single = (value.is_some_and(|v| v.whole) || is_own) && !text.contains("if ");
         match text.strip_suffix('?').filter(|_| single) {
             Some(result) => result.to_owned(),
