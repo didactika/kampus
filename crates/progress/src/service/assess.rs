@@ -43,9 +43,8 @@ use kampus_common::{Cursor, Error, FieldError, Page, PageRequest, Result, Timest
 use kampus_courses::{Course, CourseId};
 use sqlx::Row;
 
-use super::principal;
 use super::visibility::Seen;
-use crate::permissions::{TRACKED, VIEW_ALL, VIEW_OWN};
+use crate::permissions::{TRACKED, VIEW_ALL};
 use crate::{CourseProgress, Criterion, CriterionState, Progress, sql};
 
 /// Where some people stand against the criteria of a course.
@@ -237,8 +236,8 @@ impl Progress {
         })
     }
 
-    /// The progress of a person in a course: their own with `progress.view_own`, anyone's with
-    /// `progress.view_all`.
+    /// The progress of a person in a course: their own with `progress.view_own`, and with `progress.view_all` anyone's,
+    /// or in separate groups that of the members of their own groups.
     ///
     /// # Errors
     ///
@@ -250,13 +249,8 @@ impl Progress {
         account: PrincipalId,
     ) -> Result<CourseProgress> {
         let found = self.seen_course(actor, course).await?;
-        let own = principal(actor) == Some(account);
-        let permission = if own { VIEW_OWN } else { VIEW_ALL };
-        if !self.access.check(actor, permission, found.scope).await?.allowed
-            && !self.access.check(actor, VIEW_ALL, found.scope).await?.allowed
-        {
-            return Err(Error::permission_denied("access.denied").with_param("permission", permission));
-        }
+        self.require_viewing(actor, (course, found.scope), account)
+            .await?;
         let tracked = self.tracked_among(&found, &[account]).await?;
         self.standings(actor, &found, &[account], &tracked)
             .await?
@@ -311,8 +305,8 @@ impl Progress {
             .collect())
     }
 
-    /// A page of the progress of everyone a course follows, in the order of their identifiers; needs
-    /// `progress.view_all`.
+    /// A page of the progress of everyone a course follows, or in separate groups of the members of the groups of the
+    /// actor, in the order of their identifiers; needs `progress.view_all`.
     ///
     /// # Errors
     ///
@@ -332,8 +326,11 @@ impl Progress {
             })?;
         let found = self.seen_course(actor, course).await?;
         self.access.require(actor, VIEW_ALL, found.scope).await?;
+        let kept_to = self.activities.kept_to(actor, course, found.scope).await?;
         let mut people = self.tracked(&found).await?;
-        people.retain(|p| after.is_none_or(|after| *p > after));
+        people.retain(|p| {
+            after.is_none_or(|after| *p > after) && kept_to.as_ref().is_none_or(|kept| kept.contains(p))
+        });
         let limit = usize::try_from(page.limit()).unwrap_or(usize::MAX);
         let more = people.len() > limit;
         people.truncate(limit);

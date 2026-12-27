@@ -34,19 +34,24 @@
 
 //! The installation the tests of records run in: a campus with a course, a teacher and two learners.
 
-use std::sync::Arc;
+use std::collections::{BTreeMap, BTreeSet};
+use std::sync::{Arc, Mutex};
 
-use kampus_access::{Access, Actor, ScopeKind};
+use async_trait::async_trait;
+use kampus_access::{Access, Actor, PrincipalId, RoleId, ScopeId, ScopeKind, Value};
 use kampus_activities::{Activities, Module, ModuleFields};
-use kampus_common::{AdapterSettings, SystemClock};
+use kampus_common::{AdapterSettings, Result, SystemClock, Timestamp};
+use kampus_courses::permissions::GROUPS_ACCESS_ALL;
 use kampus_courses::{
-    CampusMembers, CategoryFields, Course, CourseFields, CourseState, Courses, Place, Visibility,
+    CategoryFields, Course, CourseFields, CourseId, CourseState, Courses, GroupFields, GroupVisibility,
+    Participants, Place, Visibility,
 };
 use kampus_db::{Database, Prefix, Upgrader};
 use kampus_files::Files;
 use kampus_identity::{FixedPolicies, Identity, MemoryCourier, Notice, PasswordCost, SecretKey};
 use kampus_progress::Progress;
 use kampus_records::Records;
+use kampus_settings::Settings;
 use kampus_users::Users;
 use serde_json::json;
 
@@ -70,6 +75,37 @@ pub(crate) static READING: kampus_module::Module = kampus_module::Module {
 /// The modules whose types declare rules of progress in these tests.
 static RULE_MODULES: &[&kampus_module::Module] = &[&READING];
 
+/// The people of the course, as the tests set them; everyone may be in it.
+#[derive(Debug, Default)]
+pub(crate) struct Roster(Mutex<BTreeSet<PrincipalId>>);
+
+#[async_trait]
+impl Participants for Roster {
+    async fn takes_part(&self, _course: CourseId, _account: PrincipalId) -> Result<bool> {
+        Ok(true)
+    }
+
+    async fn any(&self, _course: CourseId) -> Result<bool> {
+        Ok(false)
+    }
+
+    async fn accounts(&self, _course: CourseId) -> Result<Vec<PrincipalId>> {
+        Ok(self.0.lock().unwrap().iter().copied().collect())
+    }
+
+    async fn since_among(
+        &self,
+        _course: CourseId,
+        accounts: &[PrincipalId],
+    ) -> Result<BTreeMap<PrincipalId, Option<Timestamp>>> {
+        Ok(accounts.iter().map(|account| (*account, None)).collect())
+    }
+
+    async fn together(&self, _one: PrincipalId, _other: PrincipalId) -> Result<bool> {
+        Ok(true)
+    }
+}
+
 /// A campus with a course, its administrator and two learners.
 pub(crate) struct World {
     /// The service.
@@ -80,6 +116,10 @@ pub(crate) struct World {
     pub(crate) courses: Courses,
     /// Activities, to place the activities that give grades.
     pub(crate) activities: Activities,
+    /// Access, to say who teaches.
+    pub(crate) access: Access,
+    /// The campus.
+    pub(crate) campus: ScopeId,
     /// The database.
     pub(crate) db: Database,
     /// The course.
@@ -90,6 +130,10 @@ pub(crate) struct World {
     pub(crate) lea: Actor,
     /// Another learner.
     pub(crate) max: Actor,
+    /// Somebody of the campus who is not in the course.
+    pub(crate) tom: Actor,
+    /// The people of the course, nobody unless a test says so.
+    roster: Arc<Roster>,
     /// Keeps the store.
     _store: tempfile::TempDir,
 }
@@ -142,7 +186,7 @@ async fn build() -> World {
         .sync_declarations(&modules, kampus_common::Clock::now(&SystemClock))
         .await
         .unwrap();
-    kampus_settings::Settings::new(db.clone(), access.clone())
+    Settings::new(db.clone(), access.clone())
         .sync_declarations(&modules)
         .await
         .unwrap();
@@ -165,7 +209,8 @@ async fn build() -> World {
     )
     .with_modules(MODULES);
     files.sync_declarations(&modules).await.unwrap();
-    let courses = Courses::new(db.clone(), access.clone(), clock.clone(), Arc::new(CampusMembers));
+    let roster = Arc::new(Roster::default());
+    let courses = Courses::new(db.clone(), access.clone(), clock.clone(), roster.clone());
     let activities =
         Activities::new(db.clone(), access.clone(), courses.clone(), files).with_modules(MODULES);
     activities.sync_declarations(&modules).await.unwrap();
@@ -210,7 +255,7 @@ async fn build() -> World {
             .unwrap(),
     );
     let mut learners = Vec::new();
-    for email in ["lea@example.org", "max@example.org"] {
+    for email in ["lea@example.org", "max@example.org", "tom@example.org"] {
         let invited = identity.invite(&admin, campus, email, None).await.unwrap();
         let Some(Notice::Invitation { token }) = courier.last_to(email).map(|m| m.notice) else {
             panic!("an invitation was sent");
@@ -256,6 +301,7 @@ async fn build() -> World {
         .transition_course(&admin, course.id, CourseState::Published, None)
         .await
         .unwrap();
+    let tom = learners.pop().unwrap();
     let max = learners.pop().unwrap();
     let lea = learners.pop().unwrap();
     let learner_role = {
@@ -270,6 +316,8 @@ async fn build() -> World {
     }
     World {
         records,
+        access,
+        campus,
         progress,
         courses,
         activities,
@@ -278,11 +326,89 @@ async fn build() -> World {
         admin,
         lea,
         max,
+        tom,
+        roster,
         _store: store,
     }
 }
 
 impl World {
+    /// A role of the campus.
+    pub(crate) async fn role(&self, code: &str) -> RoleId {
+        let mut conn = self.db.pool().acquire().await.unwrap();
+        self.access
+            .campus_role_in(&mut conn, self.campus, code)
+            .await
+            .unwrap()
+    }
+
+    /// Makes Max teach the course, in a group with Lea, seeing no other group when groups work apart, and Tom learn in it.
+    pub(crate) async fn max_teaches_a_group(&self) -> RoleId {
+        let teacher = self.role("teacher").await;
+        *self.roster.0.lock().unwrap() = [&self.lea, &self.max, &self.tom].map(who).into();
+        self.access
+            .grant_for_module(
+                "enrol",
+                self.role("learner").await,
+                self.course.scope,
+                who(&self.tom),
+                None,
+            )
+            .await
+            .unwrap();
+        self.access
+            .grant_for_module("enrol", teacher, self.course.scope, who(&self.max), None)
+            .await
+            .unwrap();
+        self.access
+            .set_override(
+                &self.admin,
+                self.course.scope,
+                teacher,
+                GROUPS_ACCESS_ALL,
+                Some(Value::Deny),
+            )
+            .await
+            .unwrap();
+        let group = self
+            .courses
+            .create_group(
+                &self.admin,
+                self.course.id,
+                GroupFields {
+                    name: "Red".to_owned(),
+                    code: None,
+                    description: None,
+                    section: None,
+                    visibility: GroupVisibility::Everyone,
+                },
+            )
+            .await
+            .unwrap();
+        for person in [&self.lea, &self.max] {
+            self.courses
+                .add_member(&self.admin, group.id, who(person))
+                .await
+                .unwrap();
+        }
+        teacher
+    }
+
+    /// Makes groups work apart in the course or in part of it.
+    pub(crate) async fn work_apart(&self, scope: ScopeId) {
+        Settings::new(self.db.clone(), self.access.clone())
+            .set(
+                &self.admin,
+                "courses.group_mode",
+                scope,
+                json!("separate"),
+                false,
+                None,
+            )
+            .await
+            .unwrap();
+    }
+
     /// Adds a page to the first section of the course, as the activity that gives grades in tests.
     pub(crate) async fn page(&self, title: &str) -> Module {
         let section = self

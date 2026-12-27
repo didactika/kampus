@@ -333,7 +333,8 @@ impl Records {
                 vec![problem("grades", "max")],
             ));
         }
-        let (mut tx, stored, course) = self.grading(actor, record, GRADE).await?;
+        let people: Vec<PrincipalId> = writes.iter().map(|write| write.account).collect();
+        let (mut tx, stored, course) = self.grading(actor, record, GRADE, &people).await?;
         let source = if source == Source::Import {
             Source::Import
         } else {
@@ -346,20 +347,28 @@ impl Records {
         Ok(changes)
     }
 
-    /// Starts a change of the grades of a record by someone who holds a permission in its course. The record stays as
-    /// it is until the change ends, while others may still grade on it.
+    /// Starts a change of the grades of some people on a record by someone who holds a permission in its course and, in
+    /// separate groups, shares one with each of them. The record stays as it is until the change ends, while others may
+    /// still grade on it.
     async fn grading(
         &self,
         actor: &Actor,
         record: RecordId,
         permission: &str,
+        people: &[PrincipalId],
     ) -> Result<(kampus_db::Transaction, Record, Course)> {
+        let of = self
+            .courses
+            .course(self.stored_record(record).await?.course)
+            .await?;
+        let kept_to = self.activities.kept_to(actor, of.id, of.scope).await?;
         let mut tx = self.db.begin().await?;
         let stored = self.record_in(&mut tx, record, Lock::Keep).await?;
         let course = self.courses.course_in(&mut tx, stored.course).await?;
         self.access
             .require_in(&mut tx, actor, permission, course.scope)
             .await?;
+        kampus_activities::require_among(kept_to.as_ref(), people)?;
         Ok((tx, stored, course))
     }
 
@@ -421,7 +430,7 @@ impl Records {
         value: Decimal,
         feedback: Option<&str>,
     ) -> Result<GradeChange> {
-        let (mut tx, stored, course) = self.grading(actor, record, OVERRIDE).await?;
+        let (mut tx, stored, course) = self.grading(actor, record, OVERRIDE, &[account]).await?;
         let counted_value = value.round_dp(5);
         let mut problems = Vec::new();
         let fits = fits_grade(value) && counted_value >= stored.min && counted_value <= stored.max;
@@ -504,7 +513,7 @@ impl Records {
         record: RecordId,
         account: PrincipalId,
     ) -> Result<GradeChange> {
-        let (mut tx, stored, course) = self.grading(actor, record, OVERRIDE).await?;
+        let (mut tx, stored, course) = self.grading(actor, record, OVERRIDE, &[account]).await?;
         let current = self
             .grade_in(&mut tx, record, account, true)
             .await?
@@ -575,7 +584,7 @@ impl Records {
         account: PrincipalId,
         locked: bool,
     ) -> Result<Grade> {
-        let (mut tx, _, course) = self.grading(actor, record, LOCK).await?;
+        let (mut tx, _, course) = self.grading(actor, record, LOCK, &[account]).await?;
         let current = self
             .grade_in(&mut tx, record, account, true)
             .await?
@@ -622,6 +631,9 @@ impl Records {
         let stored = self.stored_record(record).await?;
         let course = self.courses.course(stored.course).await?;
         self.access.require(actor, HIDE, course.scope).await?;
+        self.activities
+            .require_kept_to(actor, (course.id, course.scope), &[account])
+            .await?;
         let row = sqlx::query(sql(format!(
             "update {} set hidden_until = $3, version = version + 1
              where record_id = $1 and account_id = $2 returning {GRADE_COLUMNS}",
@@ -650,7 +662,7 @@ impl Records {
         account: PrincipalId,
         excluded: bool,
     ) -> Result<Grade> {
-        let (mut tx, stored, course) = self.grading(actor, record, OVERRIDE).await?;
+        let (mut tx, stored, course) = self.grading(actor, record, OVERRIDE, &[account]).await?;
         let current = self
             .grade_in(&mut tx, record, account, true)
             .await?
