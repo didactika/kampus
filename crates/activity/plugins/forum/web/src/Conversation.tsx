@@ -56,6 +56,7 @@ import { type Discussion, discussionHref, type Forum, type Message, type Message
 import { Composer, VersionsDialog } from "./lazy";
 import { MessageItem } from "./MessageItem";
 import { useShown } from "./useShown";
+import { useUnsent } from "./useUnsent";
 
 /** The props of `Conversation`. */
 export interface ConversationProps {
@@ -78,6 +79,7 @@ export function Conversation({ place, forum, read, sent }: ConversationProps) {
   const go = useGo();
   const [now, setNow] = useState(read);
   const [writing, setWriting] = useState<Writing>(null);
+  const { onDirty, leave, asking } = useUnsent();
   const [gone, setGone] = useState<Message | null>(null);
   const [versions, setVersions] = useState<string | null>(null);
   const [target, setTarget] = useState(sent);
@@ -108,10 +110,13 @@ export function Conversation({ place, forum, read, sent }: ConversationProps) {
       const part = await browserApi<Messages>(partAddress(discussion.id, turn));
       setNow((shown) => put(shown, part));
     });
-  const close = () => {
-    sending.forget();
-    setWriting(null);
-  };
+  /** Goes on to write something else, or nothing. */
+  const write = (next: Writing) =>
+    leave(() => {
+      sending.forget();
+      setWriting(next);
+    });
+  const close = () => write(null);
 
   const answer = (to: Message | null) => (written: Written, key: string) =>
     sending.run(async () => {
@@ -164,6 +169,7 @@ export function Conversation({ place, forum, read, sent }: ConversationProps) {
       action={sending}
       onSend={answer(to)}
       onCancel={close}
+      onDirty={onDirty}
     />
   );
   const item = (message: Message) => {
@@ -182,6 +188,7 @@ export function Conversation({ place, forum, read, sent }: ConversationProps) {
           action={sending}
           onSend={change(message)}
           onCancel={close}
+          onDirty={onDirty}
         />
       );
     }
@@ -195,8 +202,8 @@ export function Conversation({ place, forum, read, sent }: ConversationProps) {
         sent={message.id === target}
         end={end}
         versioned={forum.rights.manage}
-        onAnswer={!starts && discussion.may_answer && !message.private && !message.deleted && !answering ? () => setWriting({ what: "answer", to: message }) : undefined}
-        onEdit={() => setWriting({ what: "edit", message })}
+        onAnswer={!starts && discussion.may_answer && !message.private && !message.deleted && !answering ? () => write({ what: "answer", to: message }) : undefined}
+        onEdit={() => write({ what: "edit", message })}
         onDelete={() => setGone(message)}
         onVersions={() => setVersions(message.id)}
         onLink={() => void copy(message)}
@@ -271,7 +278,7 @@ export function Conversation({ place, forum, read, sent }: ConversationProps) {
             writing?.what === "answer" && !writing.to ? (
               composer(null)
             ) : (
-              <Button variant="filled" icon="send" onClick={() => setWriting({ what: "answer", to: null })} disabled={viewing} sx={{ alignSelf: "flex-start" }}>
+              <Button variant="filled" icon="send" onClick={() => write({ what: "answer", to: null })} disabled={viewing} sx={{ alignSelf: "flex-start" }}>
                 {t(single ? "activity_forum.write" : "activity_forum.answer.own")}
               </Button>
             )
@@ -294,6 +301,7 @@ export function Conversation({ place, forum, read, sent }: ConversationProps) {
       >
         {t(gone?.id === first?.id ? "activity_forum.delete.lead.whole" : "activity_forum.delete.lead")}
       </ConfirmDialog>
+      {asking}
       {versions ? <VersionsDialog message={versions} onClose={() => setVersions(null)} /> : null}
     </Card>
   );

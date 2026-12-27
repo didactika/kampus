@@ -43,7 +43,7 @@ import Checkbox from "@mui/material/Checkbox";
 import FormControlLabel from "@mui/material/FormControlLabel";
 import FormHelperText from "@mui/material/FormHelperText";
 import Stack from "@mui/material/Stack";
-import { useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 
 import { Button, MultiSelectField, TextField } from "@kampus/ui";
 import { type Action, identifier, RichTextEditor, sizeText, UploadField, useI18n, useLeaveGuard } from "@kampus/web/host/client";
@@ -89,13 +89,15 @@ export interface ComposerProps {
   /** Sends it, with what names this sending; answers whether it was done. */
   readonly onSend: (written: Written, key: string) => Promise<boolean>;
   readonly onCancel: () => void;
+  /** Told whether it holds something that would be lost. */
+  readonly onDirty: (dirty: boolean) => void;
 }
 
 /** Whether a text of the editor says something. */
 const says = (html: string): boolean => html.replace(/<[^>]*>|&nbsp;/g, "").trim() !== "";
 
 /** `<Composer label="Your answer" scope={scope} takes={forum} submit="Answer" action={action} onSend={send} onCancel={close} />` */
-export function Composer({ label, scope, takes, titled = false, groups, alone, start, hint, submit, icon = "send", action, onSend, onCancel }: ComposerProps) {
+export function Composer({ label, scope, takes, titled = false, groups, alone, start, hint, submit, icon = "send", action, onSend, onCancel, onDirty }: ComposerProps) {
   const { t, language } = useI18n();
   const [from] = useState<Written>(() => ({ ...NOTHING, ...start }));
   const [written, setWritten] = useState(from);
@@ -106,6 +108,10 @@ export function Composer({ label, scope, takes, titled = false, groups, alone, s
   const { busy, problems, forget } = action;
   const dirty = !sent && JSON.stringify(written) !== JSON.stringify(from);
   const guard = useLeaveGuard(dirty);
+  useEffect(() => {
+    onDirty(dirty);
+    return () => onDirty(false);
+  }, [dirty, onDirty]);
 
   const change = (what: Partial<Written>, field: string) => {
     forget(field);

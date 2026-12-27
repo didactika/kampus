@@ -51,6 +51,7 @@ import { browserApi, EmptyState, Failure, type Served, useAction, useAddress, us
 import { type Discussion, discussionHref, type Discussions, discussionsAddress, type Forum, type Found, type Place, refusals, searches, USUAL } from "./forum";
 import { Composer } from "./lazy";
 import type { Written } from "./Composer";
+import { useUnsent } from "./useUnsent";
 
 /** The props of `DiscussionList`. */
 export interface DiscussionListProps {
@@ -70,6 +71,7 @@ export function DiscussionList({ place, forum, served }: DiscussionListProps) {
   const action = useAction({ words: refusals(t) });
   const { busy, run, refreshing } = useAction({ refresh: true });
   const [starting, setStarting] = useState(false);
+  const { onDirty, leave, asking } = useUnsent();
   const found = searches(asked.q);
   const filtered = asked.show !== USUAL.show || asked.group !== USUAL.group;
 
@@ -103,10 +105,13 @@ export function DiscussionList({ place, forum, served }: DiscussionListProps) {
             submit={t("activity_forum.publish")}
             action={action}
             onSend={start}
-            onCancel={() => {
-              action.forget();
-              setStarting(false);
-            }}
+            onCancel={() =>
+              leave(() => {
+                action.forget();
+                setStarting(false);
+              })
+            }
+            onDirty={onDirty}
           />
         </Box>
       ) : null}
@@ -163,6 +168,7 @@ export function DiscussionList({ place, forum, served }: DiscussionListProps) {
           {pager}
         </>
       )}
+      {asking}
     </Stack>
   );
 }

@@ -98,6 +98,10 @@ test("somebody starts a discussion, another answers a message of it, and each fi
   await expect(friday.getByText(t("activity_forum.new"), { exact: true })).toBeVisible();
   await friday.getByRole("button", { name: t("activity_forum.answer.to", { name: max.name }) }).click();
   await learner.getByRole("textbox", { name: t("activity_forum.answer.to", { name: max.name }) }).fill("Thank you!");
+  await learner.getByRole("button", { name: t("activity_forum.cancel") }).click();
+  await expect(learner.getByRole("dialog"), "what is written is not lost without saying so").toContainText(t("activity_forum.discard.title"));
+  await expectAccessible(learner);
+  await learner.getByRole("button", { name: t("activity_forum.discard.stay") }).click();
   await learner.getByRole("button", { name: t("activity_forum.send") }).click();
   await expect(saying(learner, "Thank you!")).toBeVisible();
   await expectAccessible(learner);
