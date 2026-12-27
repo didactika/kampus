@@ -3163,6 +3163,146 @@ dependencies = [
 ]
 
 [[package]]
+name = "kampus-question"
+version = "0.1.0"
+dependencies = [
+ "getrandom 0.4.4",
+ "kampus-common",
+ "kampus-module",
+ "rust_decimal",
+ "schemars 1.2.3",
+ "serde",
+ "serde_json",
+ "uuid",
+]
+
+[[package]]
+name = "kampus-question-description"
+version = "0.1.0"
+dependencies = [
+ "kampus-common",
+ "kampus-db",
+ "kampus-module",
+ "kampus-question",
+ "rust_decimal",
+ "schemars 1.2.3",
+ "serde",
+ "serde_json",
+ "uuid",
+]
+
+[[package]]
+name = "kampus-question-matching"
+version = "0.1.0"
+dependencies = [
+ "kampus-common",
+ "kampus-db",
+ "kampus-module",
+ "kampus-question",
+ "rust_decimal",
+ "schemars 1.2.3",
+ "serde",
+ "serde_json",
+ "uuid",
+]
+
+[[package]]
+name = "kampus-question-multiple-choice"
+version = "0.1.0"
+dependencies = [
+ "kampus-common",
+ "kampus-db",
+ "kampus-module",
+ "kampus-question",
+ "rust_decimal",
+ "schemars 1.2.3",
+ "serde",
+ "serde_json",
+ "uuid",
+]
+
+[[package]]
+name = "kampus-question-numerical"
+version = "0.1.0"
+dependencies = [
+ "kampus-common",
+ "kampus-db",
+ "kampus-module",
+ "kampus-question",
+ "rust_decimal",
+ "schemars 1.2.3",
+ "serde",
+ "serde_json",
+ "uuid",
+]
+
+[[package]]
+name = "kampus-question-short-answer"
+version = "0.1.0"
+dependencies = [
+ "kampus-common",
+ "kampus-db",
+ "kampus-module",
+ "kampus-question",
+ "rust_decimal",
+ "schemars 1.2.3",
+ "serde",
+ "serde_json",
+ "unicode-normalization",
+ "uuid",
+]
+
+[[package]]
+name = "kampus-question-true-false"
+version = "0.1.0"
+dependencies = [
+ "kampus-common",
+ "kampus-db",
+ "kampus-module",
+ "kampus-question",
+ "rust_decimal",
+ "schemars 1.2.3",
+ "serde",
+ "serde_json",
+ "uuid",
+]
+
+[[package]]
+name = "kampus-questions"
+version = "0.1.0"
+dependencies = [
+ "axum",
+ "bytes",
+ "kampus-access",
+ "kampus-activities",
+ "kampus-common",
+ "kampus-courses",
+ "kampus-customise",
+ "kampus-db",
+ "kampus-events",
+ "kampus-files",
+ "kampus-identity",
+ "kampus-module",
+ "kampus-question",
+ "kampus-question-multiple-choice",
+ "kampus-question-short-answer",
+ "kampus-settings",
+ "kampus-storage",
+ "kampus-storage-opendal",
+ "kampus-tasks",
+ "kampus-users",
+ "rust_decimal",
+ "schemars 1.2.3",
+ "serde",
+ "serde_json",
+ "sqlx",
+ "tempfile",
+ "time",
+ "tokio",
+ "uuid",
+]
+
+[[package]]
 name = "kampus-records"
 version = "0.1.0"
 dependencies = [
@@ -3340,6 +3480,14 @@ dependencies = [
  "kampus-progress",
  "kampus-push",
  "kampus-push-webpush",
+ "kampus-question",
+ "kampus-question-description",
+ "kampus-question-matching",
+ "kampus-question-multiple-choice",
+ "kampus-question-numerical",
+ "kampus-question-short-answer",
+ "kampus-question-true-false",
+ "kampus-questions",
  "kampus-records",
  "kampus-reports",
  "kampus-scan",

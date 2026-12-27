@@ -162,6 +162,12 @@ fn customisation(m: &Module) -> Value {
             "row": p.grid.row.pixels(),
             "personal": p.personal,
         })).collect::<Vec<_>>(),
+        "question_types": m.question_types.iter().map(|q| json!({
+            "code": q.code,
+            "summary": q.summary,
+            "icon": q.icon,
+            "asks": q.asks,
+        })).collect::<Vec<_>>(),
         "menu_kinds": m.menu_kinds.iter().map(|k| json!({ "code": k.code, "summary": k.summary })).collect::<Vec<_>>(),
         "field_kinds": m.field_kinds.iter().map(|k| json!({ "code": k.code, "summary": k.summary })).collect::<Vec<_>>(),
         "rule_actions": m.rule_actions.iter().map(|a| json!({

@@ -58,6 +58,7 @@ kampus-users = { path = "../users" }
 kampus-courses = { path = "../courses" }
 kampus-enrol = { path = "../enrol" }
 kampus-activities = { path = "../activities" }
+kampus-questions = { path = "../questions" }
 kampus-records = { path = "../records" }
 kampus-progress = { path = "../progress" }
 kampus-notify = { path = "../notify" }
@@ -72,6 +73,12 @@ kampus-activity-label = { path = "../activity/plugins/label" }
 kampus-activity-link = { path = "../activity/plugins/link" }
 kampus-activity-survey = { path = "../activity/plugins/survey" }
 kampus-outline-sections = { path = "../outline/plugins/sections" }
+kampus-question-description = { path = "../question/plugins/description" }
+kampus-question-matching = { path = "../question/plugins/matching" }
+kampus-question-multiple-choice = { path = "../question/plugins/multiple_choice" }
+kampus-question-numerical = { path = "../question/plugins/numerical" }
+kampus-question-short-answer = { path = "../question/plugins/short_answer" }
+kampus-question-true-false = { path = "../question/plugins/true_false" }
 kampus-widget-catalogue = { path = "../widget/plugins/catalogue" }
 kampus-widget-course-content = { path = "../widget/plugins/course_content" }
 kampus-widget-course-grades = { path = "../widget/plugins/course_grades" }
@@ -96,6 +103,7 @@ kampus-storage-opendal = { path = "../storage/adapters/opendal" }
 kampus-common.workspace = true
 kampus-db.workspace = true
 kampus-module.workspace = true
+kampus-question.workspace = true
 kampus-widget.workspace = true
 kampus-outline.workspace = true
 kampus-activity.workspace = true

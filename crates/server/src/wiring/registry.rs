@@ -48,6 +48,7 @@ pub const MODULES: &[&kampus_module::Module] = &[
     &kampus_courses::MODULE,
     &kampus_enrol::MODULE,
     &kampus_activities::MODULE,
+    &kampus_questions::MODULE,
     &kampus_records::MODULE,
     &kampus_progress::MODULE,
     &kampus_notify::MODULE,
@@ -62,6 +63,12 @@ pub const MODULES: &[&kampus_module::Module] = &[
     &kampus_activity_link::MODULE,
     &kampus_activity_survey::MODULE,
     &kampus_outline_sections::MODULE,
+    &kampus_question_description::MODULE,
+    &kampus_question_matching::MODULE,
+    &kampus_question_multiple_choice::MODULE,
+    &kampus_question_numerical::MODULE,
+    &kampus_question_short_answer::MODULE,
+    &kampus_question_true_false::MODULE,
     &kampus_widget_catalogue::MODULE,
     &kampus_widget_course_content::MODULE,
     &kampus_widget_course_grades::MODULE,
@@ -81,6 +88,7 @@ pub const TYPES: &[&str] = &[
     kampus_activity::TYPE,
     kampus_local::TYPE,
     kampus_outline::TYPE,
+    kampus_question::TYPE,
     kampus_widget::TYPE,
 ];
 

@@ -141,8 +141,26 @@ pub(crate) fn body(operation: &str, ids: &BTreeMap<&str, String>) -> Option<Valu
         | "PUT /reports/scopes/{scope}/schedules/{schedule}" => {
             json!({ "every": "week", "people": [ids["account"]] })
         }
+        "POST /questions/banks/{scope}/questions" => json!({
+            "type": "question_true_false", "question": question(),
+        }),
+        "PUT /questions/{question}" => question(),
+        "POST /questions/banks/{scope}/copy" => {
+            json!({ "questions": [uuid::Uuid::now_v7()], "to": ids["banks/{scope}"] })
+        }
+        "POST /questions/banks/{scope}/retire" => {
+            json!({ "questions": [uuid::Uuid::now_v7()], "retired": true })
+        }
+        "POST /questions/banks/{scope}/move" | "POST /questions/banks/{scope}/delete" => {
+            json!({ "questions": [uuid::Uuid::now_v7()] })
+        }
         _ => return None,
     })
+}
+
+/// What a question of true or false says.
+fn question() -> Value {
+    json!({ "text": "<p>The Sun is a star</p>", "mark": "1", "definition": { "right": true }, "ready": true })
 }
 
 /// Every operation of the build, as its document describes them.
@@ -210,14 +228,18 @@ pub(crate) fn filled(path: &str, ids: &BTreeMap<&str, String>) -> String {
     let mut before = "";
     for part in path.split('/') {
         let word = |name: &str| WORDS.iter().find(|(known, _)| *known == name);
+        let after = format!("{before}/{part}");
         let known = match part.strip_prefix('{').and_then(|p| p.strip_suffix('}')) {
             None => Some(part.to_owned()),
             Some("id") => ids.get(path).or_else(|| ids.get(before)).cloned(),
-            Some(name) => ids.get(path).or_else(|| ids.get(name)).cloned().or_else(|| {
-                word(&format!("{before}/{part}"))
-                    .or_else(|| word(part))
-                    .map(|(_, word)| (*word).to_owned())
-            }),
+            Some(name) => {
+                let known = ids.get(path).or_else(|| ids.get(after.as_str()));
+                known.or_else(|| ids.get(name)).cloned().or_else(|| {
+                    word(&after)
+                        .or_else(|| word(part))
+                        .map(|(_, word)| (*word).to_owned())
+                })
+            }
         };
         parts.push(known.unwrap_or_else(|| uuid::Uuid::now_v7().to_string()));
         before = part;

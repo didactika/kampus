@@ -167,6 +167,7 @@ pub fn conformance(module: &Module) -> Vec<String> {
         Some(kampus_widget::TYPE) => kampus_widget::conformance::problems(module),
         Some(kampus_outline::TYPE) => kampus_outline::conformance::problems(module),
         Some(kampus_activity::TYPE) => kampus_activity::conformance::problems(module),
+        Some(kampus_question::TYPE) => kampus_question::conformance::problems(module),
         Some(kampus_local::TYPE) => kampus_local::conformance::problems(module),
         _ if module.widgets.is_empty() && module.outlines.is_empty() => Vec::new(),
         _ => vec![format!(
