@@ -67,6 +67,9 @@ export interface PillSelectProps {
   readonly opens?: "below" | "above";
 }
 
+/** The most characters its width takes from its options. */
+const LONGEST = 36;
+
 /** The arrow of the list, one component for every render, so it is never drawn again as the value changes. */
 function Arrow({ className }: { readonly className?: string }) {
   return <Icon name="keyboard_arrow_down" size="small" className={className} sx={{ position: "absolute", insetInlineEnd: 10, pointerEvents: "none" }} />;
@@ -80,8 +83,9 @@ function CompactArrow({ className }: { readonly className?: string }) {
 /** `<PillSelect label="Order" icon="sort" options={…} value="name" onChange={…} />` */
 export function PillSelect({ label, options, value, onChange, icon, compact = false, opens = "below" }: PillSelectProps) {
   const id = useId();
-  // As wide as its longest option, so choosing another never changes its size nor moves what follows it.
-  const longest = Math.max(1, ...options.map((option) => option.label.length));
+  // As wide as its longest option, so choosing another never changes its size nor moves what follows it; one with a very
+  // long name, or in less room than it asks for, is cut and read whole in the list.
+  const longest = Math.min(LONGEST, Math.max(1, ...options.map((option) => option.label.length)));
   return (
     <Select
       displayEmpty
@@ -109,8 +113,9 @@ export function PillSelect({ label, options, value, onChange, icon, compact = fa
             fontSize: compact ? "0.8125rem" : "0.875rem",
             fontWeight: 600,
             minHeight: compact ? 30 : undefined,
+            maxInlineSize: "100%",
             pl: icon ? 1.5 : 0,
-            "& .MuiSelect-select": { minWidth: `calc(${longest + 1}ch + ${compact ? 40 : icon ? 40 : 52}px) !important`, pl: icon ? 0.5 : compact ? 1.5 : 2, pr: compact ? "28px !important" : "36px !important", py: compact ? 0.5 : undefined, minHeight: compact ? "22px !important" : "24px" },
+            "& .MuiSelect-select": { inlineSize: `calc(${longest + 1}ch + ${compact ? 40 : icon ? 40 : 52}px)`, minInlineSize: "0 !important", pl: icon ? 0.5 : compact ? 1.5 : 2, pr: compact ? "28px !important" : "36px !important", py: compact ? 0.5 : undefined, minHeight: compact ? "22px !important" : "24px" },
           }}
         />
       }
