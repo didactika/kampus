@@ -193,6 +193,8 @@ taking_part: Some(TakingPartDeclaration {
 }),
 ```
 
+A type that promised in one of its course modules that nobody is told, as an anonymous survey, answers `None` for it, and the report says who opened it.
+
 `review` and `take_part` are the two permissions of the list of its people (`Roster`): who looks at them, and who is expected. The report lists them by name with that same list, so it says of each person what the page of the activity says.
 
 ## The page of an activity

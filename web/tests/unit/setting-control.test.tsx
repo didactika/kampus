@@ -35,11 +35,10 @@
 /** The field of a setting: a long text of an activity has room for several lines, and one of a scope stays on one. */
 
 import { act } from "react";
-import { createRoot } from "react-dom/client";
 import { describe, expect, it, vi } from "vitest";
 
 import { SettingControl } from "../../src/features/admin/settings/SettingControl";
-import "./support/render";
+import { rootIn } from "./support/render";
 
 vi.mock("../../src/i18n/I18nProvider", () => ({ useI18n: () => ({ t: (key: string) => key, language: "en" }) }));
 
@@ -47,7 +46,7 @@ vi.mock("../../src/i18n/I18nProvider", () => ({ useI18n: () => ({ t: (key: strin
 async function field(max: number, lines: boolean): Promise<string | undefined> {
   const place = document.body.appendChild(document.createElement("div"));
   await act(async () =>
-    createRoot(place).render(
+    rootIn(place).render(
       <SettingControl setting={{ key: "activity_poll.options", kind: { type: "text", max }, summary: "Options" }} value="" onChange={() => undefined} disabled={false} labelledBy="name" describedBy="hint" invalid={false} installed={{}} lines={lines} />,
     ),
   );

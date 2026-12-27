@@ -3239,11 +3239,14 @@ dependencies = [
  "kampus-courses",
  "kampus-customise",
  "kampus-db",
+ "kampus-enrol",
  "kampus-events",
  "kampus-files",
  "kampus-identity",
  "kampus-module",
  "kampus-notify",
+ "kampus-progress",
+ "kampus-records",
  "kampus-settings",
  "kampus-storage",
  "kampus-storage-opendal",
@@ -3256,6 +3259,7 @@ dependencies = [
  "tempfile",
  "time",
  "tokio",
+ "tracing",
  "uuid",
 ]
 

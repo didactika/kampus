@@ -37,7 +37,7 @@
 
 use std::collections::HashMap;
 
-use kampus_activity::{ActivityFuture, ActivitySummary, OwnWork, SummaryAsk, TakingPartAsk};
+use kampus_activity::{ActivityFuture, ActivitySummary, OwnWork, SummaryAsk, TakingPartAsk, WhoTookPart};
 use kampus_common::{Result, Timestamp};
 use serde_json::{Value, json};
 use sqlx::Row;
@@ -52,13 +52,16 @@ pub(crate) fn read(ask: SummaryAsk<'_>) -> ActivityFuture<'_, HashMap<Uuid, Acti
 }
 
 /// Everybody with something written in a forum, with when they last wrote.
-pub(crate) fn took_part(ask: TakingPartAsk<'_>) -> ActivityFuture<'_, HashMap<Uuid, Timestamp>> {
-    Box::pin(async move { ask.services.service::<Forums>()?.took_part(ask.module).await })
+pub(crate) fn took_part(ask: TakingPartAsk<'_>) -> ActivityFuture<'_, Option<WhoTookPart>> {
+    Box::pin(async move {
+        let forums = ask.services.service::<Forums>()?;
+        forums.took_part(ask.module).await.map(Some)
+    })
 }
 
 impl Forums {
     /// Who has something written in a forum, with when they last wrote.
-    async fn took_part(&self, module: Uuid) -> Result<HashMap<Uuid, Timestamp>> {
+    async fn took_part(&self, module: Uuid) -> Result<WhoTookPart> {
         let rows = sqlx::query(sql(format!(
             "select account_id, last_at from {} where course_module_id = $1 and discussions + answers > 0",
             self.table("participant")

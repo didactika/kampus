@@ -68,6 +68,21 @@ describe("the list in the chrome of a list", () => {
     );
     await expect.element(screen.getByRole("combobox", { name: "State" })).toHaveTextContent("Any state");
   });
+
+  it("never takes more width than there is, however long its options are, and tells one whole when it opens", async () => {
+    const long = "Those who meet on the second Thursday of every month in the library";
+    const screen = await render(
+      <KampusThemeProvider>
+        <div data-testid="room" style={{ display: "flex", inlineSize: 260 }}>
+          <PillSelect label="Group" icon="groups" value="" onChange={() => undefined} options={[{ value: "", label: "Everyone" }, { value: "library", label: long }]} />
+        </div>
+      </KampusThemeProvider>,
+    );
+    const room = screen.getByTestId("room").element();
+    expect(room.scrollWidth).toBeLessThanOrEqual(room.clientWidth);
+    await screen.getByRole("combobox", { name: "Group" }).click();
+    await expect.element(screen.getByRole("option", { name: long })).toBeVisible();
+  });
 });
 
 describe("the tally", () => {

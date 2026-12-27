@@ -32,6 +32,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // ------------------------------------------------------------------------------
 
-//! What reports offers to other modules: the place where it keeps files.
+//! What reports offers to other modules: the place where it keeps files and what it notifies of.
 
 pub mod files;
+pub mod notifications;
