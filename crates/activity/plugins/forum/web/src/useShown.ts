@@ -35,8 +35,8 @@
 "use client";
 
 /**
- * Notes what a person has been shown of a discussion: the end of each message, once it is in the window while they look at
- * the page. It is told to the campus a moment after they stop, so nothing is read by passing over it fast.
+ * Notes what a person has been shown of a discussion: each message whose end stays in the window for a moment while they
+ * look at the page. What only passes by is not read. It is told to the campus together, a moment after they stop.
  */
 
 import { useCallback, useEffect, useRef } from "react";
@@ -45,13 +45,15 @@ import { browserApi } from "@kampus/web/host/client";
 
 import { type Messages, shownOf } from "./forum";
 
-/** How long it waits after the last message that came into sight, in milliseconds. */
+/** How long the end of a message stays in sight to be read, and how long it waits after the last change to tell, in milliseconds. */
 const PAUSE = 1000;
 
 /** `<Box ref={useShown(messages, !viewing)} data-message={id} />` on the end of each message. */
 export function useShown(now: Messages, notes: boolean): (node: HTMLElement | null) => (() => void) | undefined {
   const latest = useRef(now);
   latest.current = now;
+  /** The messages whose end is in sight, and since when. */
+  const sight = useRef(new Map<string, number>());
   const seen = useRef(new Set<string>());
   const noted = useRef(new Set<string>());
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -69,30 +71,66 @@ export function useShown(now: Messages, notes: boolean): (node: HTMLElement | nu
     }
   }, []);
 
-  const observe = useCallback(() => {
-    observer.current ??= new IntersectionObserver((entries) => {
-      if (document.visibilityState !== "visible") return;
-      for (const entry of entries) {
-        const id = (entry.target as HTMLElement).dataset["message"];
-        if (entry.isIntersecting && id) seen.current.add(id);
-      }
-      clearTimeout(timer.current);
-      timer.current = setTimeout(note, PAUSE);
-    });
-    return observer.current;
+  /** Counts a message as seen when it has been in sight long enough at a time. */
+  const settle = useCallback((id: string, at: number) => {
+    const since = sight.current.get(id);
+    if (since !== undefined && at - since >= PAUSE) seen.current.add(id);
+  }, []);
+  /** Once nothing has moved for a moment, everything in sight has been there that long. */
+  const wait = useCallback(() => {
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => {
+      timer.current = undefined;
+      for (const id of sight.current.keys()) seen.current.add(id);
+      note();
+    }, PAUSE);
   }, [note]);
 
-  useEffect(
-    () => () => {
+  const observe = useCallback(() => {
+    observer.current ??= new IntersectionObserver((entries) => {
+      for (const { target, isIntersecting, time } of entries) {
+        const id = (target as HTMLElement).dataset["message"];
+        if (!id) continue;
+        if (isIntersecting) {
+          if (!sight.current.has(id)) sight.current.set(id, time);
+        } else {
+          settle(id, time);
+          sight.current.delete(id);
+        }
+      }
+      if (document.visibilityState === "visible") wait();
+    });
+    return observer.current;
+  }, [settle, wait]);
+
+  useEffect(() => {
+    const now = () => performance.now();
+    // Nobody reads a tab that is not in front: what was in sight counts until then, and again from when it comes back.
+    const turned = () => {
+      const visible = document.visibilityState === "visible";
+      for (const id of sight.current.keys()) {
+        if (visible) sight.current.set(id, now());
+        else settle(id, now());
+      }
+      if (visible) wait();
+      else {
+        clearTimeout(timer.current);
+        timer.current = undefined;
+        note();
+      }
+    };
+    document.addEventListener("visibilitychange", turned);
+    return () => {
+      document.removeEventListener("visibilitychange", turned);
       if (timer.current !== undefined) {
         clearTimeout(timer.current);
+        for (const id of sight.current.keys()) settle(id, now());
         note();
       }
       observer.current?.disconnect();
       observer.current = null;
-    },
-    [note],
-  );
+    };
+  }, [note, settle, wait]);
 
   return useCallback(
     (node: HTMLElement | null) => {
