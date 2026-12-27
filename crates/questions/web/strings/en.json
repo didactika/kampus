@@ -1,0 +1,5 @@
+{
+  "questions.manage.permission": "Write, copy, retire and delete the questions of a bank",
+  "questions.view.permission": "Read the questions of a bank, with their right answers",
+  "questions.written.data": "The questions of a bank a person wrote"
+}

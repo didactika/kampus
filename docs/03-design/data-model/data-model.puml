@@ -218,6 +218,16 @@ package "progress" as progress_pkg {
     course_history
   }
 }
+package "questions" as questions_pkg {
+  class "questions" as questions {
+    folder
+    question
+    question_version
+    question_tag
+    version_file
+    question_use
+  }
+}
 package "records" as records_pkg {
   class "records" as records {
     category
@@ -304,6 +314,10 @@ progress --> activities : 1
 progress --> courses : 2
 progress --> identity : 1
 progress --> records : 1
+questions --> access : 2
+questions --> activities : 1
+questions --> files : 1
+questions --> identity : 1
 records --> access : 1
 records --> activities : 2
 records --> courses : 1

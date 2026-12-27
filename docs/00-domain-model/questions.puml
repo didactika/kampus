@@ -1,0 +1,41 @@
+@startuml
+!theme plain
+hide empty members
+skinparam linetype ortho
+title Kampus question bank
+
+class "Question folder" as Folder {
+  scope
+  name
+}
+class "Question" as Question {
+  scope
+  tags
+  retired
+}
+class "Question version" as Version {
+  number
+  draft or ready
+  name
+  text
+  mark
+  definition
+  Account wrote it
+}
+class "Question type" as Type {
+  code
+}
+class "Question text" as Text {
+  place
+  when it may be read
+  File
+}
+class "Course module" as Module
+
+Folder "0..1" <-- "*" Folder : inside
+Question "*" --> "0..1" Folder
+Question "*" --> "1" Type
+Version "1..*" --> "1" Question
+Text "1..*" --> "1" Version
+Module "*" --> "*" Question : asks
+@enduml

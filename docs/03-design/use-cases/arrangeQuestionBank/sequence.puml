@@ -1,0 +1,28 @@
+@startuml
+!theme plain
+skinparam linetype polyline
+skinparam responseMessageBelowArrow true
+
+actor "Teacher" as a
+participant "kampus-api" as api
+participant "Questions" as svc
+participant "Access" as access
+participant "Files" as files
+database "questions schema" as db
+
+a -> api : GET .../banks/{scope}
+api -> svc : bank(actor, scope)
+svc -> access : questions.view there, or in a course below a category
+svc --> a : folders, tags and the banks above
+a -> api : GET .../banks/{scope}/questions?search=light
+svc -> db : one page
+a -> api : POST .../banks/{scope}/copy {questions, to}
+api -> svc : copy_questions
+svc -> access : require questions.manage in the other bank
+svc -> files : a copy of each file
+svc -> db : the questions, their versions and their tags
+a -> api : POST .../banks/{scope}/delete {questions}
+svc -> db : lock them, then look for who asks them
+svc -> db : delete those nobody asks, and let go their files
+svc --> a : how many, and those that stay
+@enduml

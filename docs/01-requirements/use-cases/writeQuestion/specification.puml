@@ -1,0 +1,30 @@
+@startuml
+!theme plain
+skinparam linetype polyline
+hide empty description
+
+state "Write a question" as uc {
+  state "Asks for what every question has and for what that type keeps" as S1
+  state "Shows the question as whoever answers will see it" as S2
+  state "Grades that answer and tells what it would tell, and keeps nothing" as S3
+  state "Checks it, sanitises its texts, takes in its files and keeps the version" as S4
+  [*] --> S1 : Opens the question bank of the course and chooses to write a question of a type
+  S1 --> S2 : Writes the text, what there is to answer and which answer is right
+  S2 --> S3 : Answers it to try it
+  S3 --> S4 : Keeps it, as a draft or ready
+  S4 --> [*]
+  state "Says what, beside each field, and keeps nothing" as A1
+  S4 --> A1 : Something is missing or wrong, such as no option with the whole mark
+  A1 --> S2
+  state "Keeps the change as another version; the one before stays for whoever was asked it" as A2
+  S1 --> A2 : The question is there and is ready
+  A2 --> [*]
+  state "Says so and overwrites nothing" as A3
+  S4 --> A3 : Somebody else changed the question meanwhile
+  A3 --> S1
+  state "Refuses it and says which text" as A4
+  S4 --> A4 : A text names a file of a question of a bank the person does not read
+  A4 --> S2
+}
+
+@enduml

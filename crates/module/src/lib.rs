@@ -47,6 +47,7 @@ pub mod strings;
 
 pub use context::ServiceContext;
 pub use descriptor::ROW_ID;
+pub use descriptor::question;
 pub use descriptor::{
     ACTIVITY_CONTRACT, ActivityFuture, ActivitySummary, CourseModuleHooks, GradeItemDeclaration, Identities,
     ModuleChange, ModuleCopy, ModuleExport, ModuleImport, ModuleReset, OwnWork, PeopleExport, PeopleHooks,

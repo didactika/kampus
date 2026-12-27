@@ -46,6 +46,7 @@ mod operation;
 mod preference;
 mod privacy;
 mod progress;
+pub mod question;
 mod report;
 mod rule;
 mod setting;
@@ -149,6 +150,8 @@ pub struct Module {
     pub progress_rules: &'static [ProgressRuleDeclaration],
     /// The reports it offers, from `src/settings/reports.rs`.
     pub reports: &'static [ReportDeclaration],
+    /// The types of question it provides, from `src/settings/questions.rs`.
+    pub question_types: &'static [question::QuestionTypeDeclaration],
     /// The events it publishes, from `src/events/mod.rs`.
     pub events: &'static [EventDeclaration],
     /// Its reactions to events, from `src/observers/mod.rs`.
@@ -199,6 +202,7 @@ impl Module {
         condition_kinds: &[],
         progress_rules: &[],
         reports: &[],
+        question_types: &[],
         events: &[],
         listeners: &[],
         jobs: &[],

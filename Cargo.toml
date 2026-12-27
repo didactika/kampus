@@ -49,6 +49,7 @@ kampus-macros = { path = "crates/macros" }
 kampus-common = { path = "crates/common" }
 kampus-db = { path = "crates/db" }
 kampus-module = { path = "crates/module" }
+kampus-question = { path = "crates/question" }
 kampus-widget = { path = "crates/widget" }
 kampus-outline = { path = "crates/outline" }
 kampus-activity = { path = "crates/activity" }

@@ -1,0 +1,20 @@
+@startuml
+!theme plain
+hide empty members
+skinparam linetype polyline
+top to bottom direction
+
+class "Teacher" as user <<actor>>
+class "Page of a question bank" as C0 <<boundary>>
+class "Question bank service" as C1 <<control>>
+class "Question folder" as C2 <<entity>>
+class "Question" as C3 <<entity>>
+class "Activity that asks it" as C4 <<entity>>
+
+user --> C0 : 1: acts
+C0 --> C1 : 2: asks and changes
+C1 --> C2 : 3: reads and writes
+C1 --> C3 : 4: reads and writes
+C1 --> C4 : 5: looks for it before deleting
+
+@enduml

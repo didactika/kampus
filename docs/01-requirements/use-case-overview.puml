@@ -150,6 +150,10 @@ rectangle "Kampus" {
     usecase "Write to the people of a report" as UC_writeToReport
     usecase "Send a report by email each week or month" as UC_scheduleReport
   }
+  package "questions" {
+    usecase "Write a question" as UC_writeQuestion
+    usecase "Keep a question bank in order" as UC_arrangeQuestionBank
+  }
 }
 
 A_Manager --> UC_grantRole
@@ -256,5 +260,9 @@ A_Teacher --> UC_scheduleReport
 A_Manager --> UC_scheduleReport
 A_Teacher --> UC_seePeopleOnline
 A_Student --> UC_seeWhatIsLeft
+A_Teacher --> UC_writeQuestion
+A_Manager --> UC_writeQuestion
+A_Teacher --> UC_arrangeQuestionBank
+A_Manager --> UC_arrangeQuestionBank
 
 @enduml

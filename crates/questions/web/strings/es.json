@@ -1,0 +1,5 @@
+{
+  "questions.manage.permission": "Escribir, copiar, retirar y eliminar las preguntas de un banco",
+  "questions.view.permission": "Leer las preguntas de un banco, con sus respuestas correctas",
+  "questions.written.data": "Las preguntas de un banco que una persona escribió"
+}

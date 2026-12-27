@@ -241,6 +241,36 @@ async fn survey(site: &Site, admin: &str, (place, answerer): (&str, &str)) -> [(
     ]
 }
 
+/// A folder and a question of the bank of a course, which somebody wrote.
+async fn questions(site: &Site, admin: &str, (scope, author): (&str, &str)) -> [(&'static str, String); 4] {
+    let bank = format!("/questions/banks/{scope}");
+    let folder = made(
+        site,
+        admin,
+        &format!("{bank}/folders"),
+        json!({ "name": "Unit 1" }),
+    )
+    .await;
+    let question = json!({
+        "type": "question_true_false",
+        "question": { "text": "<p>The Moon goes round the Earth</p>", "mark": "1", "definition": { "right": true }, "ready": true },
+    });
+    let question = made(site, admin, &format!("{bank}/questions"), question).await;
+    let schema = site.db.prefix().schema("questions");
+    sqlx::raw_sql(sqlx::AssertSqlSafe(format!(
+        "update {schema}.question_version set account_id = '{author}'"
+    )))
+    .execute(site.db.pool())
+    .await
+    .unwrap();
+    [
+        ("banks/{scope}", scope.to_owned()),
+        ("folders/{folder}", folder),
+        ("/questions/{question}", question.clone()),
+        ("/questions/{question}/versions", question),
+    ]
+}
+
 /// A site with one of each thing the routes name, most of them the administrator's, and their ids by what the paths
 /// call them.
 #[allow(clippy::too_many_lines, reason = "one thing after another")]
@@ -536,6 +566,7 @@ pub(crate) async fn furnished(site: &Site, admin: &str) -> BTreeMap<&'static str
         ],
     )
     .await;
+    let bank = questions(site, admin, (read["scope"].as_str().unwrap(), &account)).await;
     let learner = site.roles["learner"].to_string();
     let mut ids = BTreeMap::from([
         ("campuses", campus.clone()),
@@ -590,5 +621,6 @@ pub(crate) async fn furnished(site: &Site, admin: &str) -> BTreeMap<&'static str
         ("role", learner),
     ]);
     ids.extend(plugins);
+    ids.extend(bank);
     ids
 }

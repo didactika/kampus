@@ -27,6 +27,7 @@ package "5 Learning" {
 package "4 Learning" {
   component "kampus-enrol" as enrol
   component "kampus-activities" as activities
+  component "kampus-questions" as questions
 }
 
 package "3 Learning" {
@@ -62,6 +63,7 @@ api --> reports
 api --> privacy
 api --> progress
 api --> records
+api --> questions
 plugins --> activities : SDK host interfaces
 notify --> users
 notify --> tasks
@@ -77,6 +79,8 @@ records --> enrol
 enrol --> courses
 activities --> courses
 activities --> files
+questions --> activities
+questions --> files
 courses --> users
 courses --> files
 users --> identity

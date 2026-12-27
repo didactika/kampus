@@ -4940,6 +4940,23 @@
         ],
         "type": "object"
       },
+      "CopiedQuestions": {
+        "description": "What came of copying some questions.",
+        "properties": {
+          "copies": {
+            "description": "The copies.",
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "copies"
+        ],
+        "type": "object"
+      },
       "CountedInstance": {
         "description": "An instance with how many people are enrolled through it, as the ways into a course are listed.",
         "properties": {
@@ -5676,6 +5693,30 @@
           "rule",
           "permission",
           "grants"
+        ],
+        "type": "object"
+      },
+      "DeletedQuestions": {
+        "description": "What came of deleting some questions.",
+        "properties": {
+          "deleted": {
+            "description": "How many were deleted.",
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "used": {
+            "description": "Those that stay because an activity asks them.",
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "deleted",
+          "used"
         ],
         "type": "object"
       },
@@ -8426,6 +8467,85 @@
         ],
         "type": "object"
       },
+      "ListedQuestion": {
+        "description": "A question in a list.",
+        "properties": {
+          "changing": {
+            "description": "Whether its last version is still being written while an earlier one may be asked.",
+            "type": "boolean"
+          },
+          "excerpt": {
+            "description": "The start of its text.",
+            "type": "string"
+          },
+          "folder": {
+            "description": "Its folder.",
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "description": "The question.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "mark": {
+            "description": "Its mark.",
+            "type": "string"
+          },
+          "name": {
+            "description": "Its name, which learners do not see.",
+            "type": "string"
+          },
+          "state": {
+            "$ref": "#/components/schemas/QuestionState",
+            "description": "How it stands."
+          },
+          "tags": {
+            "description": "Its tags.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "type": {
+            "description": "Its type.",
+            "type": "string"
+          },
+          "updated_at": {
+            "description": "When it was last changed.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "used": {
+            "description": "How many activities ask it.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "version": {
+            "description": "The number of its last version.",
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "type",
+          "name",
+          "excerpt",
+          "state",
+          "changing",
+          "version",
+          "mark",
+          "folder",
+          "tags",
+          "used",
+          "updated_at"
+        ],
+        "type": "object"
+      },
       "Lists": {
         "description": "How the lists of a campus page.",
         "properties": {
@@ -10353,6 +10473,30 @@
         ],
         "type": "object"
       },
+      "PageOfListedQuestion": {
+        "description": "One page of a list, with the cursor of the next page when there is one.",
+        "properties": {
+          "items": {
+            "description": "The items of the page.",
+            "items": {
+              "$ref": "#/components/schemas/ListedQuestion"
+            },
+            "type": "array"
+          },
+          "next": {
+            "description": "The cursor of the next page, absent on the last page.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "next"
+        ],
+        "type": "object"
+      },
       "PageOfMessage": {
         "description": "One page of a list, with the cursor of the next page when there is one.",
         "properties": {
@@ -11905,6 +12049,711 @@
           "endpoint",
           "p256dh",
           "auth"
+        ],
+        "type": "object"
+      },
+      "Question": {
+        "description": "A question, whole, with one of its versions.",
+        "properties": {
+          "changing": {
+            "description": "Whether its last version is still being written while an earlier one may be asked.",
+            "type": "boolean"
+          },
+          "definition": {
+            "description": "What its type keeps."
+          },
+          "excerpt": {
+            "description": "The start of its text.",
+            "type": "string"
+          },
+          "feedback": {
+            "description": "What is told to everybody once they answered, with format.",
+            "type": "string"
+          },
+          "folder": {
+            "description": "Its folder.",
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "description": "The question.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "mark": {
+            "description": "Its mark.",
+            "type": "string"
+          },
+          "may_manage": {
+            "description": "Whether the caller may change it.",
+            "type": "boolean"
+          },
+          "name": {
+            "description": "Its name, which learners do not see.",
+            "type": "string"
+          },
+          "number": {
+            "description": "The number of the version that is read.",
+            "format": "int32",
+            "type": "integer"
+          },
+          "revision": {
+            "description": "What it was read with, for the next change.",
+            "format": "int32",
+            "type": "integer"
+          },
+          "scope": {
+            "description": "The bank it is in.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "standing": {
+            "$ref": "#/components/schemas/QuestionStanding",
+            "description": "How that version stands."
+          },
+          "state": {
+            "$ref": "#/components/schemas/QuestionState",
+            "description": "How it stands."
+          },
+          "tags": {
+            "description": "Its tags.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "text": {
+            "description": "The text of the question, with format.",
+            "type": "string"
+          },
+          "type": {
+            "description": "Its type.",
+            "type": "string"
+          },
+          "updated_at": {
+            "description": "When it was last changed.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "used": {
+            "description": "How many activities ask it.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "version": {
+            "description": "The number of its last version.",
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "type",
+          "name",
+          "excerpt",
+          "state",
+          "changing",
+          "version",
+          "mark",
+          "folder",
+          "tags",
+          "used",
+          "updated_at",
+          "scope",
+          "number",
+          "standing",
+          "text",
+          "feedback",
+          "definition",
+          "revision",
+          "may_manage"
+        ],
+        "type": "object"
+      },
+      "QuestionAnswer": {
+        "additionalProperties": {
+          "$ref": "#/components/schemas/QuestionGiven"
+        },
+        "description": "An answer: what was given to each part, by its name. A part nobody answered is not in it.",
+        "type": "object"
+      },
+      "QuestionAsks": {
+        "description": "What a part of a question asks for. What it says is all a learner is told about it.",
+        "oneOf": [
+          {
+            "description": "To choose one, or as many as they want.",
+            "properties": {
+              "choices": {
+                "description": "The choices.",
+                "items": {
+                  "$ref": "#/components/schemas/QuestionChoice"
+                },
+                "type": "array"
+              },
+              "kind": {
+                "const": "choose",
+                "type": "string"
+              },
+              "several": {
+                "description": "Whether several may be chosen. How many are right is never said.",
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "kind",
+              "several",
+              "choices"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "To write a line of text.",
+            "properties": {
+              "kind": {
+                "const": "write",
+                "type": "string"
+              },
+              "max": {
+                "description": "The most characters it takes.",
+                "format": "uint16",
+                "maximum": 65535,
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "kind",
+              "max"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "To write a number.",
+            "properties": {
+              "kind": {
+                "const": "number",
+                "type": "string"
+              },
+              "units": {
+                "description": "The units to choose from; none when only the number counts.",
+                "items": {
+                  "$ref": "#/components/schemas/QuestionChoice"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "kind",
+              "units"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "To give each thing one of the choices.",
+            "properties": {
+              "choices": {
+                "description": "What goes with them: always mixed.",
+                "items": {
+                  "$ref": "#/components/schemas/QuestionChoice"
+                },
+                "type": "array"
+              },
+              "items": {
+                "description": "The things.",
+                "items": {
+                  "$ref": "#/components/schemas/QuestionChoice"
+                },
+                "type": "array"
+              },
+              "kind": {
+                "const": "pair",
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "items",
+              "choices"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "QuestionBank": {
+        "description": "The bank of a course or a category.",
+        "properties": {
+          "above": {
+            "description": "The banks of the categories above it, the nearest first, whose questions may be taken too.",
+            "items": {
+              "$ref": "#/components/schemas/QuestionBankPlace"
+            },
+            "type": "array"
+          },
+          "folders": {
+            "description": "Its folders, by name.",
+            "items": {
+              "$ref": "#/components/schemas/QuestionFolder"
+            },
+            "type": "array"
+          },
+          "loose": {
+            "description": "How many questions are in no folder.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "place": {
+            "$ref": "#/components/schemas/QuestionBankPlace",
+            "description": "Where it is."
+          },
+          "tags": {
+            "description": "The tags of its questions, by name.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "types": {
+            "description": "The types of question of the campus: those somebody answers, and then the others.",
+            "items": {
+              "$ref": "#/components/schemas/QuestionTypeOffered"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "place",
+          "folders",
+          "loose",
+          "tags",
+          "types",
+          "above"
+        ],
+        "type": "object"
+      },
+      "QuestionBankPlace": {
+        "description": "A place with a bank.",
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/ScopeKind",
+            "description": "Whether it is a course or a category."
+          },
+          "may_manage": {
+            "description": "Whether the caller writes in it.",
+            "type": "boolean"
+          },
+          "name": {
+            "description": "Its name.",
+            "type": "string"
+          },
+          "questions": {
+            "description": "How many questions it has.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "scope": {
+            "description": "Its scope.",
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "scope",
+          "kind",
+          "name",
+          "questions",
+          "may_manage"
+        ],
+        "type": "object"
+      },
+      "QuestionChoice": {
+        "description": "One of the things a learner chooses from.",
+        "properties": {
+          "key": {
+            "description": "What names it in an answer. A type gives its own, and whoever answers receives another.",
+            "type": "string"
+          },
+          "says": {
+            "$ref": "#/components/schemas/QuestionSaying",
+            "description": "What it says."
+          }
+        },
+        "required": [
+          "key",
+          "says"
+        ],
+        "type": "object"
+      },
+      "QuestionFolder": {
+        "description": "A folder of a bank.",
+        "properties": {
+          "id": {
+            "description": "The folder.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "name": {
+            "description": "Its name.",
+            "type": "string"
+          },
+          "parent": {
+            "description": "The one it is in; none for one at the top.",
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "questions": {
+            "description": "How many questions it has, without those of the folders in it.",
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "parent",
+          "name",
+          "questions"
+        ],
+        "type": "object"
+      },
+      "QuestionGiven": {
+        "description": "What is answered to a part.",
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "description": "The choices taken.",
+            "properties": {
+              "keys": {
+                "description": "Their keys.",
+                "items": {
+                  "type": "string"
+                },
+                "maxItems": 100,
+                "type": "array"
+              },
+              "kind": {
+                "const": "chosen",
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "keys"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "A text.",
+            "properties": {
+              "kind": {
+                "const": "text",
+                "type": "string"
+              },
+              "text": {
+                "description": "What was written.",
+                "maxLength": 10000,
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "text"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "A number.",
+            "properties": {
+              "kind": {
+                "const": "number",
+                "type": "string"
+              },
+              "number": {
+                "description": "As it was written.",
+                "maxLength": 60,
+                "type": "string"
+              },
+              "unit": {
+                "description": "The key of its unit.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "kind",
+              "number"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "What each thing was given, by the keys of both.",
+            "properties": {
+              "kind": {
+                "const": "paired",
+                "type": "string"
+              },
+              "pairs": {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "description": "The key of the choice, by that of the thing.",
+                "type": "object"
+              }
+            },
+            "required": [
+              "kind",
+              "pairs"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "QuestionGraded": {
+        "description": "How an answer was graded.",
+        "properties": {
+          "feedback": {
+            "description": "What is told about what was answered, with format.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "fraction": {
+            "description": "The part of the mark it is worth, from 0 to 1; none when a person grades it.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "marks": {
+            "description": "How each thing of what was answered stands. It tells only of what was answered: never that something else was\nright.",
+            "items": {
+              "$ref": "#/components/schemas/QuestionMarked"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "fraction",
+          "marks",
+          "feedback"
+        ],
+        "type": "object"
+      },
+      "QuestionMarked": {
+        "description": "How one thing of an answer stands.",
+        "properties": {
+          "key": {
+            "description": "The choice or the thing, by its key; the whole part without it.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "part": {
+            "description": "The part it is of.",
+            "type": "string"
+          },
+          "verdict": {
+            "$ref": "#/components/schemas/QuestionVerdict",
+            "description": "How it stands."
+          }
+        },
+        "required": [
+          "part",
+          "key",
+          "verdict"
+        ],
+        "type": "object"
+      },
+      "QuestionPart": {
+        "description": "A part of a question.",
+        "properties": {
+          "asks": {
+            "$ref": "#/components/schemas/QuestionAsks",
+            "description": "What it asks for."
+          },
+          "name": {
+            "description": "Its name, unique in the question: lower-case letters, digits and `_`.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "asks"
+        ],
+        "type": "object"
+      },
+      "QuestionSaying": {
+        "description": "What a choice says.",
+        "oneOf": [
+          {
+            "description": "A text with format, with its files.",
+            "properties": {
+              "as": {
+                "const": "content",
+                "type": "string"
+              },
+              "value": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "as",
+              "value"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "Some words as they were written.",
+            "properties": {
+              "as": {
+                "const": "text",
+                "type": "string"
+              },
+              "value": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "as",
+              "value"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "A text of the type, by its key, in the language of whoever reads it.",
+            "properties": {
+              "as": {
+                "const": "said",
+                "type": "string"
+              },
+              "value": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "as",
+              "value"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "QuestionStanding": {
+        "description": "How a version of a question stands.",
+        "oneOf": [
+          {
+            "const": "draft",
+            "description": "Somebody is writing it: no quiz asks it, and it may still change.",
+            "type": "string"
+          },
+          {
+            "const": "ready",
+            "description": "It may be asked, and never changes.",
+            "type": "string"
+          }
+        ]
+      },
+      "QuestionState": {
+        "description": "How a question stands.",
+        "oneOf": [
+          {
+            "const": "draft",
+            "description": "No version of it is ready.",
+            "type": "string"
+          },
+          {
+            "const": "ready",
+            "description": "It may be asked.",
+            "type": "string"
+          },
+          {
+            "const": "retired",
+            "description": "It is not given to anybody new.",
+            "type": "string"
+          }
+        ]
+      },
+      "QuestionTypeOffered": {
+        "description": "A type of question as it is offered to whoever writes one.",
+        "properties": {
+          "asks": {
+            "description": "Whether somebody answers it, and it has a mark.",
+            "type": "boolean"
+          },
+          "code": {
+            "description": "Its code, whose name is among the texts of its plugin.",
+            "type": "string"
+          },
+          "icon": {
+            "description": "The name of its icon.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "icon",
+          "asks"
+        ],
+        "type": "object"
+      },
+      "QuestionVerdict": {
+        "description": "How something of an answer stands.",
+        "oneOf": [
+          {
+            "const": "right",
+            "description": "It is right.",
+            "type": "string"
+          },
+          {
+            "const": "partly",
+            "description": "It is worth something.",
+            "type": "string"
+          },
+          {
+            "const": "wrong",
+            "description": "It is wrong.",
+            "type": "string"
+          }
+        ]
+      },
+      "QuestionVersionInfo": {
+        "description": "A version of a question.",
+        "properties": {
+          "created_at": {
+            "description": "When it was written.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "name": {
+            "description": "The name it had.",
+            "type": "string"
+          },
+          "number": {
+            "description": "Its number.",
+            "format": "int32",
+            "type": "integer"
+          },
+          "standing": {
+            "$ref": "#/components/schemas/QuestionStanding",
+            "description": "How it stands."
+          }
+        },
+        "required": [
+          "number",
+          "standing",
+          "name",
+          "created_at"
         ],
         "type": "object"
       },
@@ -15743,6 +16592,46 @@
           "scales",
           "letters",
           "display"
+        ],
+        "type": "object"
+      },
+      "TriedQuestion": {
+        "description": "A question as a learner would see it, with what they would be told.",
+        "properties": {
+          "graded": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/QuestionGraded"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How the answer was graded, when there was one."
+          },
+          "parts": {
+            "description": "Its parts.",
+            "items": {
+              "$ref": "#/components/schemas/QuestionPart"
+            },
+            "type": "array"
+          },
+          "right": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/QuestionAnswer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The right answer, when there was an answer and there is one to tell."
+          }
+        },
+        "required": [
+          "parts",
+          "graded",
+          "right"
         ],
         "type": "object"
       },
@@ -49158,6 +50047,1243 @@
         ]
       }
     },
+    "/questions/banks/{scope}": {
+      "get": {
+        "operationId": "get_questions_banks_scope",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "scope",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuestionBank"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "The question bank of a course or a category: its folders, its tags and the banks above it",
+        "tags": [
+          "questions"
+        ]
+      }
+    },
+    "/questions/banks/{scope}/copy": {
+      "post": {
+        "operationId": "post_questions_banks_scope_copy",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "scope",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Any value; a request that changes something with a session cookie must carry it.",
+            "in": "header",
+            "name": "x-kampus",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "description": "Questions to be copied.",
+                "properties": {
+                  "folder": {
+                    "default": null,
+                    "description": "The folder of that bank; none without it.",
+                    "format": "uuid",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "questions": {
+                    "description": "The questions, 200 at most.",
+                    "items": {
+                      "format": "uuid",
+                      "type": "string"
+                    },
+                    "maxItems": 200,
+                    "minItems": 1,
+                    "type": "array"
+                  },
+                  "to": {
+                    "description": "The course or the category whose bank they go to.",
+                    "format": "uuid",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "questions",
+                  "to"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CopiedQuestions"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "Copy some questions to this bank or another, with their files",
+        "tags": [
+          "questions"
+        ]
+      }
+    },
+    "/questions/banks/{scope}/delete": {
+      "post": {
+        "operationId": "post_questions_banks_scope_delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "scope",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Any value; a request that changes something with a session cookie must carry it.",
+            "in": "header",
+            "name": "x-kampus",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "description": "Questions to be deleted.",
+                "properties": {
+                  "questions": {
+                    "description": "The questions, 200 at most.",
+                    "items": {
+                      "format": "uuid",
+                      "type": "string"
+                    },
+                    "maxItems": 200,
+                    "minItems": 1,
+                    "type": "array"
+                  }
+                },
+                "required": [
+                  "questions"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeletedQuestions"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "Delete some questions; those an activity asks stay, and are told",
+        "tags": [
+          "questions"
+        ]
+      }
+    },
+    "/questions/banks/{scope}/folders": {
+      "post": {
+        "operationId": "post_questions_banks_scope_folders",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "scope",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Any value; a request that changes something with a session cookie must carry it.",
+            "in": "header",
+            "name": "x-kampus",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "description": "What is written of a folder.",
+                "properties": {
+                  "name": {
+                    "description": "Its name.",
+                    "maxLength": 200,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "parent": {
+                    "default": null,
+                    "description": "The one it goes in; at the top without it.",
+                    "format": "uuid",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "name"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuestionFolder"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "Add a folder",
+        "tags": [
+          "questions"
+        ]
+      }
+    },
+    "/questions/banks/{scope}/folders/{folder}": {
+      "delete": {
+        "operationId": "delete_questions_banks_scope_folders_folder",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "scope",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "folder",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Any value; a request that changes something with a session cookie must carry it.",
+            "in": "header",
+            "name": "x-kampus",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Done, with nothing to answer"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "Delete a folder; what it had goes to the one it was in",
+        "tags": [
+          "questions"
+        ]
+      },
+      "patch": {
+        "operationId": "patch_questions_banks_scope_folders_folder",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "scope",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "folder",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Any value; a request that changes something with a session cookie must carry it.",
+            "in": "header",
+            "name": "x-kampus",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "description": "What is written of a folder.",
+                "properties": {
+                  "name": {
+                    "description": "Its name.",
+                    "maxLength": 200,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "parent": {
+                    "default": null,
+                    "description": "The one it goes in; at the top without it.",
+                    "format": "uuid",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "name"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Done, with nothing to answer"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "Change the name of a folder and where it goes",
+        "tags": [
+          "questions"
+        ]
+      }
+    },
+    "/questions/banks/{scope}/move": {
+      "post": {
+        "operationId": "post_questions_banks_scope_move",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "scope",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Any value; a request that changes something with a session cookie must carry it.",
+            "in": "header",
+            "name": "x-kampus",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "description": "Questions to be put in a folder.",
+                "properties": {
+                  "folder": {
+                    "default": null,
+                    "description": "The folder; none without it.",
+                    "format": "uuid",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "questions": {
+                    "description": "The questions, 200 at most.",
+                    "items": {
+                      "format": "uuid",
+                      "type": "string"
+                    },
+                    "maxItems": 200,
+                    "minItems": 1,
+                    "type": "array"
+                  }
+                },
+                "required": [
+                  "questions"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Done, with nothing to answer"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "Put some questions in a folder of the bank, or in none",
+        "tags": [
+          "questions"
+        ]
+      }
+    },
+    "/questions/banks/{scope}/questions": {
+      "get": {
+        "operationId": "get_questions_banks_scope_questions",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "scope",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageOfListedQuestion"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "A page of the questions of a bank, those last changed first (query `limit`, `after`, `search`, `folder`, `loose`, `type`, `tag`, `state`)",
+        "tags": [
+          "questions"
+        ]
+      },
+      "post": {
+        "operationId": "post_questions_banks_scope_questions",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "scope",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Any value; a request that changes something with a session cookie must carry it.",
+            "in": "header",
+            "name": "x-kampus",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "description": "A question to be added to a bank.",
+                "properties": {
+                  "folder": {
+                    "default": null,
+                    "description": "The folder it goes in; none without it.",
+                    "format": "uuid",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "question": {
+                    "additionalProperties": false,
+                    "description": "What it says.",
+                    "properties": {
+                      "definition": {
+                        "description": "What its type keeps."
+                      },
+                      "feedback": {
+                        "default": "",
+                        "description": "What is told to everybody once they answered, with format.",
+                        "maxLength": 200000,
+                        "type": "string"
+                      },
+                      "mark": {
+                        "description": "Its mark.",
+                        "type": "string"
+                      },
+                      "name": {
+                        "default": "",
+                        "description": "Its name, which learners do not see; the start of its text without it.",
+                        "maxLength": 200,
+                        "type": "string"
+                      },
+                      "ready": {
+                        "description": "Whether it may be asked from now on; a draft otherwise.",
+                        "type": "boolean"
+                      },
+                      "tags": {
+                        "default": [],
+                        "description": "Its tags.",
+                        "items": {
+                          "type": "string"
+                        },
+                        "maxItems": 20,
+                        "type": "array"
+                      },
+                      "text": {
+                        "description": "The text of the question, with format.",
+                        "maxLength": 200000,
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "text",
+                      "mark",
+                      "definition",
+                      "ready"
+                    ],
+                    "type": "object"
+                  },
+                  "type": {
+                    "description": "Its type.",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "type",
+                  "question"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Question"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "Add a question to a bank",
+        "tags": [
+          "questions"
+        ]
+      }
+    },
+    "/questions/banks/{scope}/retire": {
+      "post": {
+        "operationId": "post_questions_banks_scope_retire",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "scope",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Any value; a request that changes something with a session cookie must carry it.",
+            "in": "header",
+            "name": "x-kampus",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "description": "Questions to be retired or brought back.",
+                "properties": {
+                  "questions": {
+                    "description": "The questions, 200 at most.",
+                    "items": {
+                      "format": "uuid",
+                      "type": "string"
+                    },
+                    "maxItems": 200,
+                    "minItems": 1,
+                    "type": "array"
+                  },
+                  "retired": {
+                    "description": "Whether they are retired.",
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "questions",
+                  "retired"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Done, with nothing to answer"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "Retire some questions, which are given to nobody new, or bring them back",
+        "tags": [
+          "questions"
+        ]
+      }
+    },
+    "/questions/banks/{scope}/try": {
+      "post": {
+        "operationId": "post_questions_banks_scope_try",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "scope",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Any value; a request that changes something with a session cookie must carry it.",
+            "in": "header",
+            "name": "x-kampus",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "description": "A question to be tried as a learner would see it, kept or not.",
+                "properties": {
+                  "answer": {
+                    "additionalProperties": {
+                      "description": "What is answered to a part.",
+                      "oneOf": [
+                        {
+                          "additionalProperties": false,
+                          "description": "The choices taken.",
+                          "properties": {
+                            "keys": {
+                              "description": "Their keys.",
+                              "items": {
+                                "type": "string"
+                              },
+                              "maxItems": 100,
+                              "type": "array"
+                            },
+                            "kind": {
+                              "const": "chosen",
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "keys"
+                          ],
+                          "type": "object"
+                        },
+                        {
+                          "additionalProperties": false,
+                          "description": "A text.",
+                          "properties": {
+                            "kind": {
+                              "const": "text",
+                              "type": "string"
+                            },
+                            "text": {
+                              "description": "What was written.",
+                              "maxLength": 10000,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "text"
+                          ],
+                          "type": "object"
+                        },
+                        {
+                          "additionalProperties": false,
+                          "description": "A number.",
+                          "properties": {
+                            "kind": {
+                              "const": "number",
+                              "type": "string"
+                            },
+                            "number": {
+                              "description": "As it was written.",
+                              "maxLength": 60,
+                              "type": "string"
+                            },
+                            "unit": {
+                              "description": "The key of its unit.",
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "number"
+                          ],
+                          "type": "object"
+                        },
+                        {
+                          "additionalProperties": false,
+                          "description": "What each thing was given, by the keys of both.",
+                          "properties": {
+                            "kind": {
+                              "const": "paired",
+                              "type": "string"
+                            },
+                            "pairs": {
+                              "additionalProperties": {
+                                "type": "string"
+                              },
+                              "description": "The key of the choice, by that of the thing.",
+                              "type": "object"
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "pairs"
+                          ],
+                          "type": "object"
+                        }
+                      ]
+                    },
+                    "default": null,
+                    "description": "What was answered, to be graded.",
+                    "type": [
+                      "object",
+                      "null"
+                    ]
+                  },
+                  "definition": {
+                    "description": "What its type keeps."
+                  },
+                  "seed": {
+                    "description": "What its choices are mixed with: the same one gives the same order.",
+                    "format": "uint32",
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "type": {
+                    "description": "Its type.",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "type",
+                  "definition",
+                  "seed"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TriedQuestion"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "A question as a learner would see it, graded when it is answered; nothing of it is kept",
+        "tags": [
+          "questions"
+        ]
+      }
+    },
+    "/questions/{question}": {
+      "get": {
+        "operationId": "get_questions_question",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "question",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Question"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "A question, whole, with its last version or the one of a number (query `version`)",
+        "tags": [
+          "questions"
+        ]
+      },
+      "put": {
+        "operationId": "put_questions_question",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "question",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Any value; a request that changes something with a session cookie must carry it.",
+            "in": "header",
+            "name": "x-kampus",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "description": "What a question says, as it is written.",
+                "properties": {
+                  "definition": {
+                    "description": "What its type keeps."
+                  },
+                  "feedback": {
+                    "default": "",
+                    "description": "What is told to everybody once they answered, with format.",
+                    "maxLength": 200000,
+                    "type": "string"
+                  },
+                  "mark": {
+                    "description": "Its mark.",
+                    "type": "string"
+                  },
+                  "name": {
+                    "default": "",
+                    "description": "Its name, which learners do not see; the start of its text without it.",
+                    "maxLength": 200,
+                    "type": "string"
+                  },
+                  "ready": {
+                    "description": "Whether it may be asked from now on; a draft otherwise.",
+                    "type": "boolean"
+                  },
+                  "tags": {
+                    "default": [],
+                    "description": "Its tags.",
+                    "items": {
+                      "type": "string"
+                    },
+                    "maxItems": 20,
+                    "type": "array"
+                  },
+                  "text": {
+                    "description": "The text of the question, with format.",
+                    "maxLength": 200000,
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "text",
+                  "mark",
+                  "definition",
+                  "ready"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Question"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "Change a question: a draft is written over, and one that is ready gets another version",
+        "tags": [
+          "questions"
+        ]
+      }
+    },
+    "/questions/{question}/versions": {
+      "get": {
+        "operationId": "get_questions_question_versions",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "question",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/QuestionVersionInfo"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "The versions of a question, the last one first",
+        "tags": [
+          "questions"
+        ]
+      }
+    },
     "/records/courses/{id}/exports": {
       "get": {
         "operationId": "get_records_courses_id_exports",
@@ -55705,6 +57831,10 @@
     {
       "description": "Course modules: activities and materials placed in the sections of a course",
       "name": "activities"
+    },
+    {
+      "description": "Question bank: the questions of a course or a category, in folders and with their versions",
+      "name": "questions"
     },
     {
       "description": "Academic records: the grade records of a course, their categories and the grades people get",
