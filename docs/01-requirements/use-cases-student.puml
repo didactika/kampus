@@ -23,6 +23,7 @@ rectangle "Kampus" {
     usecase "Read a forum" as UC_readForum
     usecase "Start a discussion" as UC_startDiscussion
     usecase "Answer in a discussion" as UC_answerDiscussion
+    usecase "Follow a forum" as UC_followForum
   }
   package "assignment" {
     usecase "Hand in an assignment" as UC_handInAssignment
@@ -37,6 +38,7 @@ A_Student --> UC_answerSurvey
 A_Student --> UC_readForum
 A_Student --> UC_startDiscussion
 A_Student --> UC_answerDiscussion
+A_Student --> UC_followForum
 A_Student --> UC_handInAssignment
 
 @enduml

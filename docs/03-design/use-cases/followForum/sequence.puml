@@ -1,0 +1,19 @@
+@startuml
+!theme plain
+skinparam linetype polyline
+skinparam responseMessageBelowArrow true
+
+actor "Student" as a
+participant "kampus-api" as api
+participant "Forum service" as svc
+database "forum schema + outbox" as db
+
+a -> api : Opens the notices of the forum
+api -> svc : request
+svc -> db : Shows what they are told of now: what the forum says until they choose (RN-352)
+a -> api : Chooses the discussions they follow, each new one too, or every message
+api -> svc : request
+svc -> db : Keeps it for that forum
+svc -> db : When something is written, tells those who follow it and would find it (RN-353)
+svc --> a : result
+@enduml
