@@ -55,7 +55,7 @@ import { usePages } from "../../lists/ListPager";
 import { useAction } from "../../shell/useAction";
 import { accountName } from "../people/words";
 import { AccountPicker } from "./AccountPicker";
-import { roleName } from "./words";
+import { GIVEN_BY_MODULES, roleName } from "./words";
 
 /** The props of `ScopeGrants`. */
 export interface ScopeGrantsProps {
@@ -86,6 +86,7 @@ export function ScopeGrants({ campus, scope, kind, grants, roles: all, people, n
   const names = new Map(all.map((r) => [r.id, roleName(t, r)]));
   const here = useMemo(() => grants.filter((g) => g.scope === scope), [grants, scope]);
   const { shown, pager } = usePages(here);
+  const more = here.filter((grant) => grant.origin !== "manual").length >= GIVEN_BY_MODULES;
 
   /** From when and until when a role is held, when it is not for good from the start. */
   const held = (grant: GrantView) =>
@@ -159,6 +160,11 @@ export function ScopeGrants({ campus, scope, kind, grants, roles: all, people, n
           <Typography color="text.secondary">{t("admin.scope.grants.none")}</Typography>
         )}
         {pager}
+        {more ? (
+          <Typography variant="body2" color="text.secondary" sx={{ mt: 1.5 }}>
+            {t("admin.scope.grants.more", { n: GIVEN_BY_MODULES })}
+          </Typography>
+        ) : null}
       </SectionCard>
     </Stack>
   );

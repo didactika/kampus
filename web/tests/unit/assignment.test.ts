@@ -35,7 +35,7 @@
 
 import { describe, expect, it } from "vitest";
 
-import { EVERYBODY, isOf, lackOf, ofListAddress, ownStanding, type Rules, standingOf, submissionsHref, timeLeft, wordsIn } from "../../../crates/activity/plugins/assignment/web/src/assignment";
+import { datesIn, EVERYBODY, isOf, lackOf, ofListAddress, ownOnes, ownStanding, type Rules, standingOf, submissionsHref, timeLeft, wordsIn } from "../../../crates/activity/plugins/assignment/web/src/assignment";
 import { gradeOf, partsOf } from "../../../crates/activity/plugins/assignment/web/src/grades";
 
 /** What an assignment asks for: a text of three words at most and two files. */
@@ -106,6 +106,19 @@ describe("the grades of several people", () => {
   it("are sent in parts", () => {
     expect(partsOf([1, 2, 3, 4, 5], 2)).toEqual([[1, 2], [3, 4], [5]]);
     expect(partsOf([], 2)).toEqual([]);
+  });
+});
+
+describe("the dates of one person", () => {
+  const dates = datesIn({ due_at: "2027-01-10T10:00:00Z", cutoff_at: "", closes_at: 3 });
+
+  it("are read from the settings of the assignment, none where there is none", () => {
+    expect(dates).toEqual({ due_at: "2027-01-10T10:00:00Z", cutoff_at: null });
+  });
+
+  it("are kept as theirs only when they are not those of the assignment", () => {
+    expect(ownOnes({ due_at: "2027-01-10T10:00:00.000Z", cutoff_at: null }, dates)).toEqual({ due_at: null, cutoff_at: null });
+    expect(ownOnes({ due_at: null, cutoff_at: "2027-02-01T10:00:00Z" }, dates)).toEqual({ due_at: null, cutoff_at: "2027-02-01T10:00:00Z" });
   });
 });
 

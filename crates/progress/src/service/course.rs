@@ -449,7 +449,7 @@ impl Progress {
     }
 
     /// Approves a person for a criterion of their course: whoever approves must hold the role the criterion
-    /// names in the course. Approving twice changes nothing.
+    /// names in the course and, in separate groups, share a group with the person. Approving twice changes nothing.
     ///
     /// # Errors
     ///
@@ -476,6 +476,9 @@ impl Progress {
                 Error::permission_denied("progress.role_required").with_param("role", role.to_string())
             );
         }
+        self.activities
+            .require_kept_to(actor, (course.id, course.scope), &[account])
+            .await?;
         let mut tx = self.db.begin().await?;
         let inserted = sqlx::query(sql(format!(
             "insert into {} (criterion_id, account_id, approved_by) values ($1, $2, $3) on conflict do nothing",

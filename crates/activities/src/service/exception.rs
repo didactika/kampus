@@ -40,7 +40,7 @@
 use std::collections::HashMap;
 
 use kampus_access::{Actor, PrincipalId};
-use kampus_common::{Error, FieldError, Result, Timestamp};
+use kampus_common::{Error, ErrorKind, FieldError, Result, Timestamp};
 use kampus_courses::GroupId;
 use kampus_module::feature;
 use serde::{Deserialize, Serialize};
@@ -235,13 +235,18 @@ fn limits(module: &Module) -> Values {
 }
 
 /// The settings an exception changes that the course module does not limit: an exception moves what a
-/// course module limits for someone, and never adds a date, a limit or a count the others do not have.
-fn not_on_module(values: &Values, own: &Values) -> Vec<FieldError> {
+/// course module limits for someone, and never adds a date, a limit or a count the others do not have. The last moment is
+/// the one it may add where the type keeps one, since that is how an activity ends for somebody before it does for the rest.
+fn not_on_module(values: &Values, own: &Values, ends: bool) -> Vec<FieldError> {
     [
         ("opens_at", values.opens_at.is_some(), own.opens_at.is_some()),
         ("closes_at", values.closes_at.is_some(), own.closes_at.is_some()),
         ("due_at", values.due_at.is_some(), own.due_at.is_some()),
-        ("cutoff_at", values.cutoff_at.is_some(), own.cutoff_at.is_some()),
+        (
+            "cutoff_at",
+            values.cutoff_at.is_some(),
+            ends || own.cutoff_at.is_some(),
+        ),
         (
             "time_limit_seconds",
             values.time_limit_seconds.is_some(),
@@ -257,13 +262,19 @@ fn not_on_module(values: &Values, own: &Values) -> Vec<FieldError> {
 
 impl Activities {
     /// Whether a course module takes exceptions: its type supports them and it sets a date, a time limit
-    /// or a number of attempts for them to change. A course module without any, such as one that is not
-    /// graded and has no dates, needs none.
+    /// or a number of attempts for them to change, or its type keeps a last moment, which may be set for
+    /// somebody. A course module without any, such as one that is not graded and has no dates, needs none.
     #[must_use]
     pub fn takes_exceptions(&self, module: &Module) -> bool {
         self.type_declaration(&module.type_code)
             .is_some_and(|t| t.has(feature::EXCEPTIONS))
-            && !limits(module).is_empty()
+            && (self.ends(module) || !limits(module).is_empty())
+    }
+
+    /// Whether the type of a course module keeps a last moment to take part.
+    fn ends(&self, module: &Module) -> bool {
+        self.type_declaration(&module.type_code)
+            .is_some_and(|t| t.settings.iter().any(|setting| setting.key == "cutoff_at"))
     }
 
     /// Fails unless a course module takes exceptions.
@@ -278,7 +289,7 @@ impl Activities {
             )
             .with_param("type", module.type_code.clone()));
         }
-        if limits(module).is_empty() {
+        if limits(module).is_empty() && !self.ends(module) {
             return Err(Error::validation(
                 "activities.exceptions_not_needed",
                 vec![FieldError::new("module", "nothing_to_change")],
@@ -304,10 +315,39 @@ impl Activities {
         values: Values,
         reason: Option<&str>,
     ) -> Result<Exception> {
+        self.replace_exception(actor, (module, target), (values, reason), None)
+            .await
+    }
+
+    /// As [`Activities::set_exception`], for whoever read the one there is: from its version, 0 when there is none.
+    ///
+    /// # Errors
+    ///
+    /// Those of [`Activities::set_exception`], and `precondition_failed` (`activities.exception_changed`) when it is
+    /// another one by now.
+    pub async fn change_exception(
+        &self,
+        actor: &Actor,
+        (module, target): (ModuleId, Target),
+        (values, reason): (Values, Option<&str>),
+        version: i32,
+    ) -> Result<Exception> {
+        self.replace_exception(actor, (module, target), (values, reason), Some(version))
+            .await
+    }
+
+    /// Writes an exception in the place of the one there is, which has to be of a version when one is given.
+    async fn replace_exception(
+        &self,
+        actor: &Actor,
+        (module, target): (ModuleId, Target),
+        (values, reason): (Values, Option<&str>),
+        expected: Option<i32>,
+    ) -> Result<Exception> {
         let stored = self.stored(module).await?;
         self.access.require(actor, EXCEPTION_MANAGE, stored.scope).await?;
         self.require_exceptions(&stored)?;
-        let mut problems = not_on_module(&values, &limits(&stored));
+        let mut problems = not_on_module(&values, &limits(&stored), self.ends(&stored));
         if values.is_empty() {
             problems.push(FieldError::new("values", "required"));
         }
@@ -349,18 +389,26 @@ impl Activities {
         } else {
             "group_id"
         };
-        sqlx::query(sql(format!(
-            "delete from {} where course_module_id = $1 and {key} = $2",
+        let before: Option<i32> = sqlx::query_scalar(sql(format!(
+            "delete from {} where course_module_id = $1 and {key} = $2 returning version",
             self.table("exception")
         )))
         .bind(module.as_uuid())
         .bind(person.or(group))
-        .execute(&mut *tx)
+        .fetch_optional(&mut *tx)
         .await
         .map_err(kampus_db::classify)?;
+        let before = before.unwrap_or_default();
+        if expected.is_some_and(|expected| expected != before) {
+            return Err(Error::new(
+                ErrorKind::PreconditionFailed,
+                "activities.exception_changed",
+            ));
+        }
         let row = sqlx::query(sql(format!(
             "insert into {} (id, course_module_id, account_id, group_id, opens_at, closes_at, due_at, cutoff_at,
-             time_limit_seconds, attempts, reason, created_by) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+             time_limit_seconds, attempts, reason, created_by, version)
+             values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
              returning {COLUMNS}",
             self.table("exception")
         )))
@@ -376,6 +424,7 @@ impl Activities {
         .bind(values.attempts)
         .bind(reason.map(str::trim).filter(|r| !r.is_empty()))
         .bind(principal(actor))
+        .bind(before + 1)
         .fetch_one(&mut *tx)
         .await
         .map_err(kampus_db::classify)
@@ -389,15 +438,11 @@ impl Activities {
                 error
             }
         })?;
-        self.publish_in(
-            &mut tx,
-            crate::events::EXCEPTION_CHANGED,
-            &stored,
-            principal(actor),
-        )
-        .await?;
+        let written = exception(&row);
+        self.publish_exception_in(&mut tx, &stored, written.target, actor)
+            .await?;
         tx.commit().await.map_err(kampus_db::classify)?;
-        Ok(exception(&row))
+        Ok(written)
     }
 
     /// The exceptions of a course module; needs `activities.exception.manage` in it.
@@ -448,6 +493,35 @@ impl Activities {
         Ok(rows.iter().map(exception).collect())
     }
 
+    /// The exceptions of some people on a course module, whoever asks: the module that shows them checks what it tells.
+    ///
+    /// # Errors
+    ///
+    /// `unavailable` when the database fails.
+    pub async fn exceptions_of_people(
+        &self,
+        module: ModuleId,
+        accounts: &[PrincipalId],
+    ) -> Result<HashMap<PrincipalId, Exception>> {
+        let rows = sqlx::query(sql(format!(
+            "select {COLUMNS} from {} where course_module_id = $1 and account_id = any($2)",
+            self.table("exception")
+        )))
+        .bind(module.as_uuid())
+        .bind(accounts.iter().map(PrincipalId::as_uuid).collect::<Vec<_>>())
+        .fetch_all(self.db.pool())
+        .await
+        .map_err(kampus_db::classify)?;
+        Ok(rows
+            .iter()
+            .map(exception)
+            .filter_map(|found| match found.target {
+                Target::Person(account) => Some((account, found)),
+                Target::Group(_) => None,
+            })
+            .collect())
+    }
+
     /// Removes an exception; needs `activities.exception.manage` in its course module.
     ///
     /// # Errors
@@ -466,22 +540,62 @@ impl Activities {
         let stored = self.stored(ModuleId::from_uuid(module)).await?;
         self.access.require(actor, EXCEPTION_MANAGE, stored.scope).await?;
         let mut tx = self.db.begin().await?;
-        sqlx::query(sql(format!(
-            "delete from {} where id = $1",
+        let row = sqlx::query(sql(format!(
+            "delete from {} where id = $1 returning {COLUMNS}",
             self.table("exception")
         )))
         .bind(id.as_uuid())
-        .execute(&mut *tx)
+        .fetch_optional(&mut *tx)
         .await
-        .map_err(kampus_db::classify)?;
-        self.publish_in(
-            &mut tx,
+        .map_err(kampus_db::classify)?
+        .ok_or_else(|| Error::not_found("activities.exception_not_found"))?;
+        self.publish_exception_in(&mut tx, &stored, exception(&row).target, actor)
+            .await?;
+        tx.commit().await.map_err(kampus_db::classify)
+    }
+
+    /// Publishes that the exception of a person or a group changed, in the transaction of the change.
+    async fn publish_exception_in(
+        &self,
+        conn: &mut PgConnection,
+        module: &Module,
+        target: Target,
+        actor: &Actor,
+    ) -> Result<()> {
+        let whom = match target {
+            Target::Person(account) => serde_json::json!({ "account": account, "group": null }),
+            Target::Group(group) => serde_json::json!({ "account": null, "group": group }),
+        };
+        self.publish_with_in(
+            conn,
             crate::events::EXCEPTION_CHANGED,
-            &stored,
+            (module, whom),
             principal(actor),
         )
-        .await?;
-        tx.commit().await.map_err(kampus_db::classify)
+        .await
+    }
+
+    /// The exception of a person or a group on a course module, whoever asks; none without one.
+    ///
+    /// # Errors
+    ///
+    /// `unavailable` when the database fails.
+    pub async fn exception_of(&self, module: ModuleId, target: Target) -> Result<Option<Exception>> {
+        let (person, group) = match target {
+            Target::Person(person) => (Some(person.as_uuid()), None),
+            Target::Group(group) => (None, Some(group.as_uuid())),
+        };
+        let row = sqlx::query(sql(format!(
+            "select {COLUMNS} from {} where course_module_id = $1 and (account_id = $2 or group_id = $3)",
+            self.table("exception")
+        )))
+        .bind(module.as_uuid())
+        .bind(person)
+        .bind(group)
+        .fetch_optional(self.db.pool())
+        .await
+        .map_err(kampus_db::classify)?;
+        Ok(row.as_ref().map(exception))
     }
 
     /// What applies to a person on a course module: their own exception, setting by setting; otherwise the

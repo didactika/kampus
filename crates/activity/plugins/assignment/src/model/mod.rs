@@ -212,6 +212,19 @@ pub struct Counts {
     pub to_grade: i64,
 }
 
+/// The dates of one person, instead of those of the assignment.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
+pub struct OwnDates {
+    /// When theirs is due; that of the assignment without it.
+    pub due_at: Option<Timestamp>,
+    /// Their last moment to hand in; that of the assignment without it.
+    pub cutoff_at: Option<Timestamp>,
+    /// Whether that moment passed, so they hand in nothing else.
+    pub closed: bool,
+    /// Why, for whoever may change it.
+    pub reason: Option<String>,
+}
+
 /// An assignment as a person finds it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
 pub struct Assignment {
@@ -223,6 +236,8 @@ pub struct Assignment {
     pub counts: Option<Counts>,
     /// Whether they grade.
     pub grades: bool,
+    /// Whether they may give somebody other dates.
+    pub moves_dates: bool,
 }
 
 /// Which people are asked for, by where their work stands.
@@ -271,6 +286,14 @@ pub struct Worker {
     pub handed_in_at: Option<Timestamp>,
     /// Whether that was past their due date.
     pub late: bool,
+    /// When theirs is due.
+    pub due_at: Option<Timestamp>,
+    /// Their last moment to hand in.
+    pub cutoff_at: Option<Timestamp>,
+    /// The dates that are only theirs.
+    pub own_dates: Option<OwnDates>,
+    /// The version of what sets them, to change them; 0 without any.
+    pub dates_version: i32,
     /// How many files it has; 0 for a draft, whose content is only its author's.
     pub files: i64,
     /// How many words its text has; 0 for a draft.
@@ -470,6 +493,10 @@ pub struct Reviewing {
     pub due_at: Option<Timestamp>,
     /// The last moment they may hand in.
     pub cutoff_at: Option<Timestamp>,
+    /// The dates that are only theirs.
+    pub own_dates: Option<OwnDates>,
+    /// The version of what sets them, to change them; 0 without any.
+    pub dates_version: i32,
     /// Their grade.
     pub mark: Option<Mark>,
     /// Whether it waits for a grade.
