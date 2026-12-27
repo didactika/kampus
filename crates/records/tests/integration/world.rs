@@ -38,16 +38,19 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::sync::{Arc, Mutex};
 
 use async_trait::async_trait;
-use kampus_access::{Access, Actor, PrincipalId, ScopeKind};
+use kampus_access::{Access, Actor, PrincipalId, RoleId, ScopeId, ScopeKind, Value};
 use kampus_activities::{Activities, Module, ModuleFields};
 use kampus_common::{AdapterSettings, Result, SystemClock, Timestamp};
+use kampus_courses::permissions::GROUPS_ACCESS_ALL;
 use kampus_courses::{
-    CategoryFields, Course, CourseFields, CourseId, CourseState, Courses, Participants, Place, Visibility,
+    CategoryFields, Course, CourseFields, CourseId, CourseState, Courses, GroupFields, GroupVisibility,
+    Participants, Place, Visibility,
 };
 use kampus_db::{Database, Prefix, Upgrader};
 use kampus_files::Files;
 use kampus_identity::{FixedPolicies, Identity, MemoryCourier, Notice, PasswordCost, SecretKey};
 use kampus_records::{Records, ScaleFields};
+use kampus_settings::Settings;
 use kampus_users::Users;
 use serde_json::json;
 
@@ -96,6 +99,10 @@ pub(crate) struct World {
     pub(crate) courses: Courses,
     /// Activities, to place the activities that give grades.
     pub(crate) activities: Activities,
+    /// Access, to say who teaches.
+    pub(crate) access: Access,
+    /// The campus.
+    pub(crate) campus: ScopeId,
     /// The people who take part in the course.
     pub(crate) roster: Arc<Roster>,
     /// The database.
@@ -182,6 +189,10 @@ pub(crate) async fn world() -> World {
         .unwrap();
     kampus_tasks::Tasks::new(db.clone())
         .sync_declarations(&modules, kampus_common::Clock::now(&SystemClock))
+        .await
+        .unwrap();
+    Settings::new(db.clone(), access.clone())
+        .sync_declarations(&modules)
         .await
         .unwrap();
     let store = tempfile::tempdir().unwrap();
@@ -301,6 +312,8 @@ pub(crate) async fn world() -> World {
     }
     World {
         records,
+        access,
+        campus,
         courses,
         activities,
         roster,
@@ -314,6 +327,68 @@ pub(crate) async fn world() -> World {
 }
 
 impl World {
+    /// Makes Max teach the course, in a group with Lea, seeing no other group when groups work apart.
+    pub(crate) async fn max_teaches_a_group(&self) -> RoleId {
+        let teacher = {
+            let mut conn = self.db.pool().acquire().await.unwrap();
+            self.access
+                .campus_role_in(&mut conn, self.campus, "teacher")
+                .await
+                .unwrap()
+        };
+        self.access
+            .grant_for_module("enrol", teacher, self.course.scope, who(&self.max), None)
+            .await
+            .unwrap();
+        self.access
+            .set_override(
+                &self.admin,
+                self.course.scope,
+                teacher,
+                GROUPS_ACCESS_ALL,
+                Some(Value::Deny),
+            )
+            .await
+            .unwrap();
+        let group = self
+            .courses
+            .create_group(
+                &self.admin,
+                self.course.id,
+                GroupFields {
+                    name: "Red".to_owned(),
+                    code: None,
+                    description: None,
+                    section: None,
+                    visibility: GroupVisibility::Everyone,
+                },
+            )
+            .await
+            .unwrap();
+        for person in [&self.lea, &self.max] {
+            self.courses
+                .add_member(&self.admin, group.id, who(person))
+                .await
+                .unwrap();
+        }
+        teacher
+    }
+
+    /// Makes groups work apart in the course or in part of it.
+    pub(crate) async fn work_apart(&self, scope: ScopeId) {
+        Settings::new(self.db.clone(), self.access.clone())
+            .set(
+                &self.admin,
+                "courses.group_mode",
+                scope,
+                json!("separate"),
+                false,
+                None,
+            )
+            .await
+            .unwrap();
+    }
+
     /// Adds a page to the first section of the course, as the activity that gives grades in tests.
     pub(crate) async fn page(&self, title: &str) -> Module {
         let section = self

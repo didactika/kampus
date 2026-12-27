@@ -37,6 +37,7 @@
 //! holds here too, and every change of a piece of work goes one after another.
 
 mod archive;
+mod dates;
 mod files;
 mod grade;
 pub(crate) mod life;
@@ -46,6 +47,7 @@ pub mod rules;
 mod sheet;
 mod store;
 pub(crate) mod summary;
+mod tell;
 mod work;
 
 use std::collections::HashSet;
@@ -56,8 +58,10 @@ use kampus_activity::people::Roster;
 use kampus_common::{Error, ErrorKind, FieldError, Result};
 use kampus_courses::Courses;
 use kampus_db::Database;
+use kampus_events::Events;
 use kampus_files::{FileId, Files};
 use kampus_module::ServiceContext;
+use kampus_notify::Notify;
 use kampus_progress::Progress;
 use kampus_records::Records;
 use kampus_settings::Settings;
@@ -66,6 +70,7 @@ use kampus_users::Users;
 use crate::module::NAME;
 use crate::permissions::{SUBMISSIONS_VIEW, SUBMIT};
 
+pub use dates::NewDates;
 pub use grade::{Grading, Quick};
 pub use review::Listing;
 pub use sheet::{Decimals, Sheet};
@@ -103,8 +108,12 @@ pub struct Assignments {
     activities: Activities,
     /// Courses, which tells who takes part.
     courses: Courses,
+    /// Events, which tells what happens to the work.
+    events: Events,
     /// Files, which keeps what is handed in.
     files: Files,
+    /// Notifications, for whoever grades and whoever hands in.
+    notify: Notify,
     /// Progress, which counts what is handed in.
     progress: Progress,
     /// Records, which keeps the grades.
@@ -126,7 +135,9 @@ pub fn register(context: ServiceContext) -> Result<ServiceContext> {
         access: context.service()?,
         activities: context.service()?,
         courses: context.service()?,
+        events: context.service()?,
         files: context.service()?,
+        notify: context.service()?,
         progress: context.service()?,
         records: context.service()?,
         settings: context.service()?,

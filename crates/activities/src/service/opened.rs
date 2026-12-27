@@ -35,7 +35,7 @@
 //! What every type asks first of a course module: that the person may open it, what applies to them there, whether it is
 //! open now, and whose work they may look at in it.
 
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 use kampus_access::{Actor, PrincipalId, ScopeId};
 use kampus_common::{Error, Result, Timestamp};
@@ -46,7 +46,7 @@ use sqlx::Row;
 
 use super::exception::own_values;
 use super::principal;
-use crate::{Activities, Module, ModuleId, Values, sql};
+use crate::{Activities, Module, ModuleId, ModuleState, Values, sql};
 
 /// A course module a person opened.
 #[derive(Debug, Clone)]
@@ -158,6 +158,55 @@ impl Activities {
         })
     }
 
+    /// A course module of a type with its own dates, whoever asks, for what no person does: a job or a reaction to an event.
+    /// Whether somebody may open it is asked with [`Activities::opened`].
+    ///
+    /// # Errors
+    ///
+    /// `not_found` for one of another type or in the bin.
+    pub async fn of_itself(&self, id: ModuleId, type_code: &str) -> Result<Opened> {
+        let module = self.stored(id).await?;
+        if module.type_code != type_code || module.state != ModuleState::Active {
+            return Err(Error::not_found("activities.module_not_found"));
+        }
+        let course = self.courses.section(module.section).await?.course;
+        Ok(Opened {
+            values: own_values(&module),
+            module,
+            course,
+        })
+    }
+
+    /// The course modules of a type that are due inside a window for everybody or for whoever has an exception, whoever
+    /// asks, for a job that reminds of them.
+    ///
+    /// # Errors
+    ///
+    /// `unavailable` when the database fails.
+    pub async fn due_within(
+        &self,
+        type_code: &str,
+        (from, to): (Timestamp, Timestamp),
+    ) -> Result<Vec<ModuleId>> {
+        let ids: Vec<uuid::Uuid> = sqlx::query_scalar(sql(format!(
+            "select m.id from {} m left join {} s on s.course_module_id = m.id
+             where m.type_code = $1 and m.state = 'active'
+                 and (nullif(s.values ->> 'due_at', '')::timestamptz between $2 and $3
+                     or exists (select 1 from {} e where e.course_module_id = m.id and e.due_at between $2 and $3))
+             order by m.id",
+            self.table("course_module"),
+            self.table("module_setting"),
+            self.table("exception")
+        )))
+        .bind(type_code)
+        .bind(from.as_offset_date_time())
+        .bind(to.as_offset_date_time())
+        .fetch_all(self.db.pool())
+        .await
+        .map_err(kampus_db::classify)?;
+        Ok(ids.into_iter().map(ModuleId::from_uuid).collect())
+    }
+
     /// Whose work an actor looks at, with a permission, in each of some course modules of a course: everyone's, or in
     /// separate groups, without `courses.groups.access_all`, that of the members of their own groups. A course module
     /// where they do not hold the permission is left out. The number of queries does not grow with how many there are.
@@ -220,11 +269,45 @@ impl Activities {
             return Err(Error::not_found("courses.course_not_found"));
         }
         self.access.require(actor, permission, scope).await?;
+        let people = self
+            .kept_to(actor, course, scope)
+            .await?
+            .map(|people| people.iter().map(PrincipalId::as_uuid).collect());
+        self.only_group(actor, course, people, group).await
+    }
+
+    /// The people an actor is kept to in a course, or in a section or an activity of it given by its scope: none when
+    /// they may look at everyone, and in separate groups, without `courses.groups.access_all`, the members of their own
+    /// groups. It says nothing of what they may do with them, which is a permission to check apart.
+    ///
+    /// # Errors
+    ///
+    /// `unavailable` when the database fails.
+    pub async fn kept_to(
+        &self,
+        actor: &Actor,
+        course: CourseId,
+        scope: ScopeId,
+    ) -> Result<Option<BTreeSet<PrincipalId>>> {
         if self.apart_among(actor, &[scope]).await?.is_empty() {
-            return self.only_group(actor, course, None, group).await;
+            return Ok(None);
         }
         let people = self.group_companions(actor, course).await?;
-        self.only_group(actor, course, Some(people), group).await
+        Ok(Some(people.into_iter().map(PrincipalId::from_uuid).collect()))
+    }
+
+    /// Fails unless an actor may act on each of some people in a scope of a course, as [`Activities::kept_to`] tells.
+    ///
+    /// # Errors
+    ///
+    /// `permission_denied` when somebody is of no group of theirs.
+    pub async fn require_kept_to(
+        &self,
+        actor: &Actor,
+        (course, scope): (CourseId, ScopeId),
+        people: &[PrincipalId],
+    ) -> Result<()> {
+        require_among(self.kept_to(actor, course, scope).await?.as_ref(), people)
     }
 
     /// Whose work an actor looks at in one course module, as [`Activities::reviewed_among`] answers for many: the
@@ -306,6 +389,18 @@ impl Activities {
         let people = self.courses.members_of_groups(&mine).await?;
         Ok(people.iter().map(PrincipalId::as_uuid).collect())
     }
+}
+
+/// Fails unless all of some people are among those an actor is kept to, or the actor is kept to nobody.
+///
+/// # Errors
+///
+/// `permission_denied` when somebody is not.
+pub fn require_among(kept_to: Option<&BTreeSet<PrincipalId>>, people: &[PrincipalId]) -> Result<()> {
+    if kept_to.is_none_or(|kept| people.iter().all(|person| kept.contains(person))) {
+        return Ok(());
+    }
+    Err(Error::permission_denied("access.denied").with_param("permission", GROUPS_ACCESS_ALL))
 }
 
 /// Course modules by their type.

@@ -39,6 +39,7 @@ import { optional } from "../../../api/server";
 import type { GrantView, Me, RoleView, ScopeSetting } from "../../../api/types";
 import INSTALLED from "../../../plugins/installed.generated.json";
 import { accountsById, NOBODY } from "../people/by-id";
+import { grantsOf } from "../roles/grants-data";
 import { overridesData, type OverridesData } from "../roles/overrides-data";
 import { type Asked, logData, type LogData } from "../system/log-data";
 import type { ScopeTab } from "./scope-tabs";
@@ -62,7 +63,7 @@ export async function scopeData(campus: string, scope: string, tab: ScopeTab, as
   if (tab === "activity") return { ...none, log: await logData(campus, scope, asked) };
   if (tab === "permissions") return { ...none, ...(await overridesData(scope, "category")) };
   if (tab === "roles") {
-    const [roles, grants] = await Promise.all([optional<RoleView[]>(`/access/scopes/${campus}/roles`, []), optional<GrantView[]>(`/access/scopes/${scope}/grants`, [])]);
+    const [roles, grants] = await Promise.all([optional<RoleView[]>(`/access/scopes/${campus}/roles`, []), grantsOf(scope)]);
     const people = await accountsById(campus, grants.map((g) => g.principal), (address) => optional(address, NOBODY));
     return { ...none, roles, grants, people: Object.fromEntries(people) };
   }

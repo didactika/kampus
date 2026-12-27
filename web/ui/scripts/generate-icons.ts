@@ -169,6 +169,7 @@ const NAMES = [
   "menu_book",
   "mobile_lock_portrait",
   "more_horiz",
+  "more_time",
   "more_vert",
   "notifications",
   "open_in_new",

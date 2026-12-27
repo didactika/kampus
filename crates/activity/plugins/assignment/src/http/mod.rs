@@ -50,7 +50,7 @@ use kampus_module::{Operation, ServiceContext};
 use serde::Deserialize;
 use uuid::Uuid;
 
-use crate::service::{Decimals, Grading, Listing, Quick, Saved};
+use crate::service::{Decimals, Grading, Listing, NewDates, Quick, Saved};
 use crate::{Around, Assignment, Assignments, Order, Outcome, Preview, Reviewing, Standing, Workers};
 
 /// The most bytes of a sheet of grades, which has room for some tens of thousands of people.
@@ -116,6 +116,12 @@ pub const OPERATIONS: &[&[Operation]] = &[&[
         "Grade the work of a person and say something of it, or take the grade away with nothing (`If-Match` with the version of the grade, 0 for the first)",
     )
     .body::<Grading>()
+    .returns::<Reviewing>(),
+    Operation::put(
+        "/assignments/{id}/submissions/{work}/dates",
+        "Give a person other dates than the assignment, close it for them, or leave them those of the assignment again (`If-Match` with the version of their dates, 0 without any)",
+    )
+    .body::<NewDates>()
     .returns::<Reviewing>(),
     Operation::post(
         "/assignments/{id}/submissions/{work}/return",
@@ -228,6 +234,7 @@ pub fn routes(context: &ServiceContext) -> Router {
         .route("/assignments/{id}/submissions/{work}", get(submission))
         .route("/assignments/{id}/submissions/{work}/around", get(around))
         .route("/assignments/{id}/submissions/{work}/grade", put(grade))
+        .route("/assignments/{id}/submissions/{work}/dates", put(set_dates))
         .route("/assignments/{id}/submissions/{work}/return", post(give_back))
         .with_state(shared)
 }
@@ -427,6 +434,27 @@ async fn grade(
             &caller.actor,
             (id(&module)?, key(&person)?),
             (grading, version),
+            &shared.context,
+        )
+        .await?;
+    Ok(Json(found))
+}
+
+/// Gives a person other dates.
+async fn set_dates(
+    State(shared): State<Arc<Shared>>,
+    Extension(caller): Extension<Caller>,
+    Path((module, person)): Path<(String, String)>,
+    headers: HeaderMap,
+    Body(dates): Body<NewDates>,
+) -> ApiResult<Json<Reviewing>> {
+    let version = if_match(&headers)?;
+    let found = shared
+        .assignments()?
+        .set_dates(
+            &caller.actor,
+            (id(&module)?, key(&person)?),
+            (dates, version),
             &shared.context,
         )
         .await?;

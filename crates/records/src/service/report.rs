@@ -108,7 +108,7 @@ impl Records {
     }
 
     /// One grade with its entries, as the actor may see it: their own when it is shown, anyone's with
-    /// `records.view_all`, hidden ones only with `records.view_hidden`.
+    /// `records.view_all`, in separate groups those of their own groups, and hidden ones only with `records.view_hidden`.
     ///
     /// # Errors
     ///
@@ -193,7 +193,7 @@ impl Records {
     }
 
     /// The grades of a person in a course that the actor may see; a person sees their own, and someone with
-    /// `records.view_all` sees anyone's.
+    /// `records.view_all` sees anyone's, or in separate groups those of their own groups.
     ///
     /// # Errors
     ///
@@ -227,7 +227,8 @@ impl Records {
 
     /// A page of the grader report in the order of the names of the people, found by words of those names: everyone who
     /// takes part in the course, graded or not, and those who no longer do and keep their grades, each with the grades
-    /// the actor may see. `active` keeps only the first or only the second. Needs `records.view_all`.
+    /// the actor may see. `active` keeps only the first or only the second. In separate groups, without
+    /// `courses.groups.access_all`, it has only the members of the groups of the actor. Needs `records.view_all`.
     ///
     /// # Errors
     ///
@@ -260,6 +261,7 @@ impl Records {
             let graded = self.graded(course.id).await?;
             people.extend(graded.into_iter().filter(|p| !taking_part.contains(p)));
         }
+        people.retain(|p| viewer.reaches(*p));
         let lines: Vec<_> = people.iter().map(|p| (p.as_uuid(), *p)).collect();
         let found = self.users.page_by_name(&lines, search, page).await?;
         let accounts: Vec<uuid::Uuid> = found.lines.iter().map(|line| line.key).collect();

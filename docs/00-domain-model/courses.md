@@ -51,7 +51,7 @@ Module `kampus-courses` (level 3, [architecture](../03-design/architecture.md#mo
 | RN-053 | Only people enrolled in the course can be members of its groups; a group may be limited to one section, and then only people with access to that section can join it. |
 | RN-054 | A group membership owned by a module (enrolment, a rule) is removed only by that module (DEC-038). |
 | RN-055 | A group with visibility "each member only" or "nobody" cannot be used for group mode; that is checked when it is chosen, not when it is used. |
-| RN-056 | With `separate` group mode, people see and work only with the groups they belong to, unless they hold `courses.groups.access_all` in the scope. |
+| RN-056 | With `separate` group mode, people see and work only with the groups they belong to, unless they hold `courses.groups.access_all` in the scope. It holds for whoever teaches too: the work, the grades, the progress, the visits and the reports of others are read and changed only for the members of those groups, whatever other permission they hold. What is of the whole course (its grades, its progress, its reports) goes by the mode of the course, and what is of one activity by its own. |
 | RN-057 | Group mode is a setting resolved course → section → activity (DEC-008), so a section can work in groups while the rest of the course does not. |
 | RN-058 | A group set holds each group at most once; groups can belong to several sets. |
 | RN-059 | Joining keys of groups are stored hashed, like any secret (DEC-030). |
@@ -92,7 +92,7 @@ Module `kampus-courses` (level 3, [architecture](../03-design/architecture.md#mo
 
 | Kind | Items |
 | --- | --- |
-| Service API | `create_category`, `move_category`, `create_course`, `update_course`, `transition_course`, `add_section`, `move_section`, `delete_section`, `effective_visibility`, `create_group`, `add_member`, `remove_member`, `group_mode`, `catalogue`, `catalogue_config`, `set_catalogue_config`, `reset_catalogue_config`, `saved_searches`, `create_saved_search`, `update_saved_search`, `delete_saved_search`, `order_saved_searches`, `my_courses`, `mark_course` |
+| Service API | `create_category`, `move_category`, `create_course`, `update_course`, `transition_course`, `add_section`, `move_section`, `delete_section`, `effective_visibility`, `create_group`, `update_group`, `delete_group`, `add_member`, `remove_member`, `create_group_set`, `update_group_set`, `delete_group_set`, `group_mode`, `catalogue`, `catalogue_config`, `set_catalogue_config`, `reset_catalogue_config`, `saved_searches`, `create_saved_search`, `update_saved_search`, `delete_saved_search`, `order_saved_searches`, `my_courses`, `mark_course` |
 | Settings | `courses.group_mode`, `courses.outline`, `courses.catalogue_view`, `courses.catalogue_size` |
 | Events | `courses.category_created`, `courses.category_updated`, `courses.category_moved`, `courses.category_deleted`, `courses.course_created`, `courses.course_updated`, `courses.course_state_changed`, `courses.course_deleted`, `courses.section_created`, `courses.section_updated`, `courses.section_moved`, `courses.section_deleted`, `courses.group_created`, `courses.group_updated`, `courses.group_deleted`, `courses.group_member_added`, `courses.group_member_removed` |
 | API | [courses.openapi.yaml](../03-design/api/courses.openapi.yaml) |

@@ -1,0 +1,21 @@
+@startsalt
+{+
+  {* Kampus | forum | Search | Help | Account }
+  ==
+  Home > forum > Page of a discussion
+  --
+  <b>Answer in a discussion
+  Say something about what others said
+  --
+  {
+    1. Answers the discussion, or a message in it | [ Answer ]
+    2. Writes it and sends it | "                    "
+  }
+  --
+  <&warning> Whoever teaches answers one perso…: Says who will read it, and keeps it for…
+  <&warning> It is a question: Shows the answers of the others from th…
+  <&warning> The person changes or deletes wha…: Lets them for some minutes, and to dele…
+  --
+  [ Continue ] | [ Cancel ] | [ ? Help ]
+}
+@endsalt

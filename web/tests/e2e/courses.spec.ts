@@ -293,6 +293,51 @@ test("somebody of the course is put in a group from its card and taken out", asy
   await expect.poll(members, SOON).toEqual([]);
 });
 
+test("a group and a set are renamed from their cards, and deleting the set leaves the group", async ({ page, undo }) => {
+  const course = await firstCourse(page);
+  const word = stamp();
+  type Named = { readonly id: string; readonly name: string; readonly visibility?: string };
+  const group = await change<Named>(page, "POST", `/courses/courses/${course}/groups`, { name: `E2E group ${word}` });
+  const listed = async (kind: "groups" | "group-sets") => (await read<readonly Named[]>(page, `/courses/courses/${course}/${kind}`)).filter((one) => one.name.endsWith(word));
+  undo(async () => {
+    if ((await listed("groups")).length) await remove(page, `/courses/groups/${group.id}`);
+  });
+  const set = await change<Named>(page, "POST", `/courses/courses/${course}/group-sets`, { name: `E2E set ${word}` });
+  undo(async () => {
+    if ((await listed("group-sets")).length) await change(page, "DELETE", `/courses/group-sets/${set.id}`);
+  });
+  await page.goto(`/courses/${course}/participants?tab=groups`);
+  const choose = async (name: string, action: string) => {
+    await page.getByRole("button", { name: t("builder.actions.of", { name }) }).click();
+    await page.getByRole("menuitem", { name: t(action) }).click();
+  };
+
+  await choose(`E2E group ${word}`, "participants.groups.edit");
+  const editing = page.getByRole("dialog", { name: t("participants.groups.edit.of", { name: `E2E group ${word}` }) });
+  await editing.getByRole("textbox", { name: t("participants.groups.name") }).fill(`E2E team ${word}`);
+  await editing.getByRole("combobox", { name: t("participants.groups.visibility") }).click();
+  await page.getByRole("option", { name: t("participants.groups.visibility.members") }).click();
+  await expectAccessible(page);
+  await editing.getByRole("button", { name: t("participants.groups.save") }).click();
+  await expect(page.getByRole("region", { name: `E2E team ${word}` })).toBeVisible(SOON);
+  expect(await listed("groups")).toMatchObject([{ id: group.id, name: `E2E team ${word}`, visibility: "members" }]);
+
+  await choose(`E2E set ${word}`, "participants.sets.edit");
+  const naming = page.getByRole("dialog", { name: t("participants.sets.edit.of", { name: `E2E set ${word}` }) });
+  await naming.getByRole("textbox", { name: t("participants.groups.name") }).fill(`E2E teams ${word}`);
+  await naming.getByRole("button", { name: t("participants.groups.save") }).click();
+  await expect(page.getByRole("region", { name: `E2E teams ${word}` })).toBeVisible(SOON);
+
+  await choose(`E2E teams ${word}`, "participants.sets.delete");
+  await page.getByRole("dialog").getByRole("button", { name: t("participants.sets.delete") }).click();
+  await expect(page.getByRole("region", { name: `E2E teams ${word}` })).toBeHidden(SOON);
+  await expect(page.getByRole("region", { name: `E2E team ${word}` })).toBeVisible();
+  await choose(`E2E team ${word}`, "participants.groups.delete");
+  await page.getByRole("dialog").getByRole("button", { name: t("participants.groups.delete") }).click();
+  await expect(page.getByRole("region", { name: `E2E team ${word}` })).toBeHidden(SOON);
+  expect(await listed("groups")).toEqual([]);
+});
+
 test("a learner sees their own grade in the course, and whoever grades takes the gradebook away in a file", async ({ page, undo, person }) => {
   test.setTimeout(120_000);
   const somebody = await person("Nora");

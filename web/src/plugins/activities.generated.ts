@@ -38,6 +38,7 @@ import type { ActivityPlugin } from "../host";
 import { activity as activity_assignment } from "@kampus/activity-assignment";
 import { activity as activity_choice } from "@kampus/activity-choice";
 import { activity as activity_folder } from "@kampus/activity-folder";
+import { activity as activity_forum } from "@kampus/activity-forum";
 import { activity as activity_label } from "@kampus/activity-label";
 import { activity as activity_link } from "@kampus/activity-link";
 import { activity as activity_survey } from "@kampus/activity-survey";
@@ -47,6 +48,7 @@ export const ACTIVITIES: Readonly<Record<string, ActivityPlugin>> = {
   [activity_assignment.code]: activity_assignment,
   [activity_choice.code]: activity_choice,
   [activity_folder.code]: activity_folder,
+  [activity_forum.code]: activity_forum,
   [activity_label.code]: activity_label,
   [activity_link.code]: activity_link,
   [activity_survey.code]: activity_survey,

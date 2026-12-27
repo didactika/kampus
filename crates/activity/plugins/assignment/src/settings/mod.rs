@@ -37,3 +37,4 @@
 pub mod activities;
 pub mod campus;
 pub mod files;
+pub mod notifications;

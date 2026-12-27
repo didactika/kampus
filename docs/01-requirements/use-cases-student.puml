@@ -19,6 +19,11 @@ rectangle "Kampus" {
   package "survey" {
     usecase "Answer a survey" as UC_answerSurvey
   }
+  package "forum" {
+    usecase "Read a forum" as UC_readForum
+    usecase "Start a discussion" as UC_startDiscussion
+    usecase "Answer in a discussion" as UC_answerDiscussion
+  }
   package "assignment" {
     usecase "Hand in an assignment" as UC_handInAssignment
   }
@@ -32,6 +37,9 @@ A_Student --> UC_readFolder
 A_Student --> UC_openLink
 A_Student --> UC_answerChoice
 A_Student --> UC_answerSurvey
+A_Student --> UC_readForum
+A_Student --> UC_startDiscussion
+A_Student --> UC_answerDiscussion
 A_Student --> UC_handInAssignment
 A_Student --> UC_seeWhatIsLeft
 
