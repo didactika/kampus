@@ -34,7 +34,12 @@
 
 //! What the program answers.
 
-use std::process::{Command, Output};
+use std::collections::BTreeMap;
+use std::io::{Cursor, Read as _, Write as _};
+use std::path::Path;
+use std::process::{Command, Output, Stdio};
+
+use zip::write::SimpleFileOptions;
 
 use super::support::fixture;
 
@@ -125,4 +130,79 @@ fn a_conversion_writes_the_plugin_and_its_report_and_never_over_another() {
     assert!(answer.status.success());
     let manifest = std::fs::read_to_string(elsewhere.join("plugin/kampus-plugin.toml")).unwrap();
     assert!(manifest.contains("id = \"org.example.workshop.local_loans\""));
+}
+
+/// Runs the program with something in its standard input.
+fn answer_to(arguments: &[&str], sent: &[u8]) -> Output {
+    let mut child = Command::new(env!("CARGO_BIN_EXE_moodle2kampus"))
+        .args(arguments)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    child.stdin.take().unwrap().write_all(sent).unwrap();
+    child.wait_with_output().unwrap()
+}
+
+/// The files of a folder with their content, by path.
+fn files(folder: &Path, inside: &str, found: &mut BTreeMap<String, Vec<u8>>) {
+    for entry in std::fs::read_dir(folder.join(inside)).unwrap() {
+        let entry = entry.unwrap();
+        let path = format!("{inside}{}", entry.file_name().into_string().unwrap());
+        if entry.file_type().unwrap().is_dir() {
+            files(folder, &format!("{path}/"), found);
+        } else {
+            found.insert(path, std::fs::read(entry.path()).unwrap());
+        }
+    }
+}
+
+#[test]
+fn a_zip_is_answered_with_a_zip_of_the_same_files() {
+    let mut plugin = BTreeMap::new();
+    files(&fixture("local_loans"), "", &mut plugin);
+    let mut writer = zip::ZipWriter::new(Cursor::new(Vec::new()));
+    for (path, content) in &plugin {
+        writer
+            .start_file(format!("loans/{path}"), SimpleFileOptions::default())
+            .unwrap();
+        writer.write_all(content).unwrap();
+    }
+    let sent = writer.finish().unwrap().into_inner();
+    let arguments = ["convert", "-", "--zip", "--date", "2026-12-24"];
+    let answer = answer_to(&arguments, &sent);
+    let report = String::from_utf8(answer.stderr).unwrap();
+    assert!(answer.status.success(), "{report}");
+
+    let folder = tempfile::tempdir().unwrap();
+    let out = folder.path().to_str().unwrap();
+    let written = answer_to(&["convert", "-", "--out", out, "--date", "2026-12-24"], &sent);
+    assert!(written.status.success());
+    let mut expected = BTreeMap::new();
+    files(folder.path(), "", &mut expected);
+    let mut archive = zip::ZipArchive::new(Cursor::new(&answer.stdout)).unwrap();
+    let mut found = BTreeMap::new();
+    for index in 0..archive.len() {
+        let mut entry = archive.by_index(index).unwrap();
+        let mut content = Vec::new();
+        entry.read_to_end(&mut content).unwrap();
+        found.insert(entry.name().unwrap().into_owned(), content);
+    }
+    assert!(found.keys().any(|path| path.starts_with("work/")));
+    assert_eq!(found, expected);
+    assert_eq!(report.as_bytes(), found["report/report.md"]);
+    assert_eq!(answer.stdout, answer_to(&arguments, &sent).stdout);
+}
+
+#[test]
+fn what_is_sent_and_is_not_a_plugin_gives_one_sentence_and_no_zip() {
+    let answer = answer_to(&["convert", "-", "--zip"], b"nothing of the kind");
+    assert!(!answer.status.success());
+    assert_eq!(answer.stdout, [] as [u8; 0]);
+    let said = String::from_utf8(answer.stderr).unwrap();
+    assert_eq!(said.lines().count(), 1, "{said}");
+    let both = answer_to(&["convert", "-", "--zip", "--out", "somewhere"], b"");
+    assert!(!both.status.success());
+    assert!(!answer_to(&["convert", "-"], b"").status.success());
 }

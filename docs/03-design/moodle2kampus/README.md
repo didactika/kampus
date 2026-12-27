@@ -13,6 +13,7 @@ The converter of plugins (RF-101, DEC-006, DEC-095): a program of the command li
 cargo run -p moodle2kampus -- analyse <folder or zip>                 # for people
 cargo run -p moodle2kampus -- analyse <folder or zip> --format json   # for programs
 cargo run -p moodle2kampus -- convert <folder or zip> --out <folder>  # a plugin of Kampus and its report
+cargo run -p moodle2kampus -- convert - --zip < sent.zip > given.zip  # the same for another program: from a zip to a zip
 cargo run -p moodle2kampus -- finish <plugin> --work <folder>/work    # what waits for somebody, with an assistant or without it
 cargo run -p moodle2kampus -- suite <plugins> --out <folder>          # many plugins: converted, built and installed
 ```
@@ -31,8 +32,14 @@ cargo run -p moodle2kampus -- suite <plugins> --out <folder>          # many plu
 | Writers | `src/write` | From the model to files: a native plugin, which is a crate, or an installable one, which is a package. Both share the texts, the views and the notice of each file |
 | Report | `src/report` | What is ready, what is lost and what is left: [the report](./report.md) |
 | Work | `src/work` | A package for each function that waits for somebody, and the loop that finishes them and keeps only what passes: [the work that is left](./work.md) |
-| Conversion | `src/conversion.rs` | All of it in one step, in memory first and then in a folder |
+| Conversion | `src/conversion.rs` | All of it in one step, in memory first and then in a folder or in a zip |
 | Suite | `src/suite` | The conversion of many plugins, built, installed and counted: [the suite](./suite.md) |
+
+## For another program
+
+With `-` as the plugin, `convert` reads a zip from its standard input, and with `--zip` it writes in its standard output a zip with the files it would write in a folder: the plugin, its report and its packages of work. The report also goes to the standard error, as Markdown, so that whoever runs it needs not open the zip. When it fails it writes nothing in the standard output, says why in one sentence and ends with an error. It neither writes any file nor needs one, runs nothing but `rustfmt`, and without it leaves the code as it is; the same zip on the same day gives the same bytes.
+
+The zip that comes in is not trusted: a path that leaves it, an absolute one, a name that is not UTF-8, the same file twice and more files or bytes than the limits stop the conversion, and links are left out and said. What it reads is counted as it is unpacked, never as the zip says. Whoever runs the program for others bounds its memory and its time besides, since a source that is written to break a parser may end it.
 
 ## The table of equivalences
 
