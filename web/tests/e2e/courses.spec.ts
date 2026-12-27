@@ -334,8 +334,8 @@ test("a group and a set are renamed from their cards, and deleting the set leave
   await expect(page.getByRole("region", { name: `E2E team ${word}` })).toBeVisible();
   await choose(`E2E team ${word}`, "participants.groups.delete");
   await page.getByRole("dialog").getByRole("button", { name: t("participants.groups.delete") }).click();
+  await expect.poll(() => listed("groups"), SOON).toEqual([]);
   await expect(page.getByRole("region", { name: `E2E team ${word}` })).toBeHidden(SOON);
-  expect(await listed("groups")).toEqual([]);
 });
 
 test("a learner sees their own grade in the course, and whoever grades takes the gradebook away in a file", async ({ page, undo, person }) => {
