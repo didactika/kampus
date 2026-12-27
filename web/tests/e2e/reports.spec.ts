@@ -34,13 +34,24 @@
 
 /** The reports of the campus and of a course: where they are, what they are narrowed by and what is done with them. */
 
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 
 import { adminTab, expectAccessible, firstCourse, moreOfCourse, read, self, SOON, tAccount as t } from "./support";
 
 /** A report offered in a place. */
 interface Offered {
   readonly reports: readonly { readonly code: string; readonly text: string }[];
+}
+
+/** The first course of the catalogue where a report has people. */
+async function courseWithPeople(page: Page, report: string): Promise<string> {
+  const { campus } = await self(page);
+  const { items } = await read<{ readonly items: readonly { readonly id: string; readonly scope: string }[] }>(page, `/courses/campuses/${campus}/catalogue`);
+  for (const { id, scope } of items) {
+    const { rows } = await read<{ readonly rows: readonly unknown[] }>(page, `/reports/scopes/${scope}/reports/${report}`);
+    if (rows.length) return id;
+  }
+  throw new Error("the campus has no course with people");
 }
 
 test("the reports of the campus are in the tab of the reports, each with its page", async ({ page }) => {
@@ -76,7 +87,7 @@ test("a report of a course waits for the activity it is about and keeps what it 
 });
 
 test("whoever reads a report of people may write to them, and is told that they are not told why", async ({ page }) => {
-  const course = await firstCourse(page);
+  const course = await courseWithPeople(page, "progress.completion");
   await page.goto(`/courses/${course}/reports/progress.completion`);
   await page.getByRole("button", { name: t("reports.write") }).click();
   const dialog = page.getByRole("dialog", { name: t("reports.write") });
