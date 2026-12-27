@@ -327,6 +327,7 @@ fn answer(e: &Expr) -> String {
             let keys: Vec<String> = items
                 .iter()
                 .filter_map(|item| match &item.key.as_ref()?.kind {
+                    ExprKind::Text(key) if key.is_empty() || key.contains('`') => Some("a key".to_owned()),
                     ExprKind::Text(key) => Some(format!("`{key}`")),
                     _ => None,
                 })

@@ -71,6 +71,11 @@ pub struct Options {
 /// The plugins Kampus brings.
 const OF_KAMPUS: &str = include_str!("../../data/kampus-plugins.txt");
 
+/// Whether Kampus brings a plugin with a name, which a campus cannot have twice.
+pub(crate) fn is_of_kampus(component: &str) -> bool {
+    OF_KAMPUS.lines().any(|own| own == component)
+}
+
 /// What every translator reads, and the notes they leave.
 struct Context<'p> {
     /// The plugin.
@@ -328,7 +333,7 @@ fn identity(context: &mut Context<'_>, texts: &mut Texts) -> Identity {
             .notes
             .push(Note::check("version.php", 0, plugin.kind.target.note));
     }
-    if OF_KAMPUS.lines().any(|own| own == component) {
+    if is_of_kampus(&component) {
         context.notes.push(Note::to_do(
             "version.php",
             0,

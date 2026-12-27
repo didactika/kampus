@@ -43,7 +43,8 @@ use axum::body::Body;
 use axum::http::{HeaderMap, Method, Request, StatusCode, header};
 use http_body_util::BodyExt;
 use kampus_access::{Access, Actor, ScopeId, ScopeKind};
-use kampus_activities::Activities;
+use kampus_activities::{Activities, ModuleFields};
+use kampus_courses::{Place, Visibility};
 use kampus_db::{Database, Prefix, Upgrader};
 use kampus_events::{Dispatcher, Events};
 use kampus_identity::{Identity, MemoryCourier, Notice, PasswordCost, SecretKey};
@@ -51,7 +52,7 @@ use kampus_module::{Module, ServiceContext};
 use kampus_server::config::Tenancy;
 use kampus_server::http::campus::Campuses;
 use kampus_server::http::{Api, AppState, router};
-use kampus_server::wiring::modules::{SCHEMAS, sync_declarations};
+use kampus_server::wiring::modules::{SCHEMAS, declare, sync_declarations};
 use kampus_server::wiring::ports::Ports;
 use kampus_server::wiring::registry::MODULES;
 use kampus_server::wiring::services::{Parts, Services};
@@ -208,9 +209,12 @@ pub(crate) async fn site() -> Site {
 }
 
 impl Site {
-    /// The site with a plugin that is not in the build: its tables, its type of activity and its service, but not its
-    /// routes.
+    /// The site with a plugin that is not in the build: its tables, all it declares and its service, but not its
+    /// routes. One that is in the build is there already.
     pub(crate) async fn with_plugin(mut self, plugin: &'static Module) -> Self {
+        if MODULES.iter().any(|module| module.name == plugin.name) {
+            return self;
+        }
         self.added.push(plugin);
         let modules: &'static [&'static Module] = MODULES
             .iter()
@@ -228,7 +232,7 @@ impl Site {
             .service::<Activities>()
             .unwrap()
             .with_modules(modules);
-        activities.sync_declarations(modules).await.unwrap();
+        declare(&self.db, modules).await.unwrap();
         self.context = self.context.with(activities);
         if let Some(services) = plugin.services {
             self.context = services(self.context).unwrap();
@@ -449,7 +453,7 @@ impl Site {
         }
     }
 
-    /// Enrols people in a course with a role, by the code of its template.
+    /// Enrols people in a course with a role, by the code of its template, such as `learner` or `teacher`.
     pub(crate) async fn enrol(&self, course: &Course, role: &str, people: &[&Person]) {
         let instance = self
             .post(
@@ -474,7 +478,38 @@ impl Site {
         .ok();
     }
 
-    /// Adds a course module to the section of a course; answers it as it was added.
+    /// Adds a course module to the section of a course, also of the type of a plugin that is not in the build; answers its
+    /// identifier.
+    pub(crate) async fn module(
+        &self,
+        course: &Course,
+        type_code: &str,
+        title: &str,
+        settings: Value,
+    ) -> Uuid {
+        let activities: Activities = self.context.service().unwrap();
+        let fields = ModuleFields {
+            title: title.to_owned(),
+            on_course_page: true,
+            visibility: Visibility::Shown,
+            settings: serde_json::from_value(settings).unwrap(),
+        };
+        let section = course.section.parse().unwrap();
+        let added = activities
+            .create_module(
+                &self.administrator,
+                section,
+                type_code,
+                fields,
+                Place::Last,
+                &self.context,
+            )
+            .await
+            .unwrap();
+        added.id.as_uuid()
+    }
+
+    /// Adds a course module of a type of the build to the section of a course, by its route; answers it as it was added.
     pub(crate) async fn add(&self, course: &Course, type_code: &str, title: &str, settings: Value) -> Answer {
         self.post(
             &self.admin,
@@ -603,6 +638,18 @@ impl Site {
             }
             tokio::time::sleep(Duration::from_millis(50)).await;
         }
+    }
+
+    /// How many events of a type were published.
+    pub(crate) async fn published(&self, code: &str) -> i64 {
+        sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
+            "select count(*) from {}.\"event\" where type_code = $1",
+            self.db.prefix().schema("events")
+        )))
+        .bind(code)
+        .fetch_one(self.db.pool())
+        .await
+        .unwrap()
     }
 
     /// Removes the installation.

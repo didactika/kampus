@@ -47,6 +47,8 @@ mod notice;
 pub(crate) mod text;
 mod web;
 
+pub(crate) use native::{depends, requires};
+
 use std::collections::BTreeMap;
 use std::io::Write as _;
 use std::path::{Component, Path};

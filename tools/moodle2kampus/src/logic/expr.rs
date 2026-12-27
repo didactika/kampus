@@ -37,7 +37,8 @@
 use super::body::{Body, Done, Fields, Held, stop};
 use super::calls::MEANWHILE;
 use super::condition::{nothing, path};
-use super::out::ASKS;
+use super::form::denied;
+use super::out::{ASKS, unnamed, uses};
 use super::value::{Absent, Code, Fixed, How, Seen, Ty, simple};
 use crate::model::name;
 use crate::php::{ArrayItem, Expr, ExprKind, Part};
@@ -631,21 +632,23 @@ impl Body<'_, '_> {
         let second = self.fitted(otherwise, &second, &ty)?;
         let lent = !ty.is_copy() && first.how == How::Lent && second.how == How::Lent;
         let give = |code: &Code| if lent { code.text.clone() } else { code.own() };
-        let chosen = match turned {
-            Some(asked) => format!(
-                "if let Some({}) = {} {{ {} }} else {{ {} }}",
-                asked.name,
-                asked.source,
+        let (mut condition, mut then, mut otherwise) = match turned {
+            Some(asked) => (
+                format!("let Some({}) = {}", asked.name, asked.source),
                 give(&second),
-                give(&first)
-            ),
-            None => format!(
-                "if {} {{ {} }} else {{ {} }}",
-                test.code(),
                 give(&first),
-                give(&second)
             ),
+            None => (test.code(), give(&first), give(&second)),
         };
+        unnamed(&mut condition, |name| uses(&then, name));
+        if let Some(holds) = denied(&condition) {
+            condition = holds.to_owned();
+            std::mem::swap(&mut then, &mut otherwise);
+        }
+        if ty == Ty::Int && !condition.contains("let ") && [then.as_str(), &otherwise] == ["1", "0"] {
+            return Ok(Code::free(format!("i64::from({condition})"), ty));
+        }
+        let chosen = format!("if {condition} {{ {then} }} else {{ {otherwise} }}");
         let seen = Seen {
             lone: false,
             ..first.seen().or(second.seen())

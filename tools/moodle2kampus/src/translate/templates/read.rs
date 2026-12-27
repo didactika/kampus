@@ -82,7 +82,7 @@ pub(super) enum Node {
 pub(super) struct Template {
     /// Its nodes.
     pub(super) nodes: Vec<Node>,
-    /// Its first comment.
+    /// Its comments.
     pub(super) comment: String,
     /// Whether a tag and a section cross.
     pub(super) crossed: bool,
@@ -177,9 +177,8 @@ impl<'t> Reader<'t> {
     fn mustache(&mut self) {
         match marked(self.rest) {
             Mark::Comment(text, rest) => {
-                if self.template.comment.is_empty() {
-                    text.clone_into(&mut self.template.comment);
-                }
+                self.template.comment.push_str(text);
+                self.template.comment.push('\n');
                 self.rest = rest;
             }
             Mark::Value(path, html, rest) => {

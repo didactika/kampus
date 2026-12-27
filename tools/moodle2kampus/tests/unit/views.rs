@@ -85,6 +85,64 @@ fn a_list_is_shown_with_the_type_its_example_gives() {
 }
 
 #[test]
+fn two_views_that_have_each_other_inside_do_not_make_one_type_from_the_other_twice() {
+    let model = model(&[
+        (
+            "templates/branch.mustache",
+            "<p>{{title}}</p>{{> local_sample/leaves}}",
+        ),
+        (
+            "templates/leaves.mustache",
+            "<p>{{total}}</p>{{> local_sample/branch}}",
+        ),
+    ]);
+    let written = write::write(&model, &Options::default()).unwrap();
+    let branch = written.beside.get("views/Branch.tsx").unwrap();
+    assert!(
+        branch.contains("export interface BranchData extends LeavesData {"),
+        "{branch}"
+    );
+    let leaves = written.beside.get("views/Leaves.tsx").unwrap();
+    assert!(leaves.contains("export interface LeavesData {"), "{leaves}");
+    assert!(
+        leaves.contains("import { Branch, type BranchData } from \"./Branch\";"),
+        "{leaves}"
+    );
+    assert!(
+        leaves.contains("<Branch data={data as BranchData} />"),
+        "{leaves}"
+    );
+}
+
+#[test]
+fn two_views_whose_files_differ_only_in_their_case_have_names_that_differ_more() {
+    let model = model(&[
+        ("templates/bookmark.mustache", "<p>{{title}}</p>"),
+        ("templates/book_mark.mustache", "<p>{{total}}</p>"),
+        (
+            "templates/shelf.mustache",
+            "{{> local_sample/bookmark}}{{> local_sample/book_mark}}",
+        ),
+    ]);
+    let written = write::write(&model, &Options::default()).unwrap();
+    let shelf = written.beside.get("views/Shelf.tsx").unwrap();
+    let named = |value: &str| {
+        let views = ["Bookmark", "BookMark", "Bookmark2", "BookMark2"];
+        let of = |view: &&&str| {
+            let text = written.beside.get(&format!("views/{view}.tsx"));
+            text.is_some_and(|text| text.contains(value))
+        };
+        views.iter().find(of).copied().unwrap()
+    };
+    let (title, total) = (named("title"), named("total"));
+    assert!(!title.eq_ignore_ascii_case(total), "{title} {total}");
+    assert!(
+        shelf.contains(&format!("<{title} ")) && shelf.contains(&format!("<{total} ")),
+        "{shelf}"
+    );
+}
+
+#[test]
 fn a_view_without_an_example_is_read_by_what_it_uses() {
     let text = component(
         "{{#hasnotes}}<p>{{intro}}</p>{{/hasnotes}}{{#notes}}<p>{{title}}</p>{{/notes}}{{#words}}<p>{{.}}</p>{{/words}}\

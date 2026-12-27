@@ -35,6 +35,7 @@
 //! The statements of a function in Rust before they are written: what nobody uses is taken out, the changes that go
 //! together are put in a transaction, and only then they become text.
 
+use super::form::{alike, answered, clamped, denied, gathered, is_one};
 use super::value::{Code, Ty};
 
 /// Where the connection of a read goes in the code.
@@ -331,13 +332,13 @@ fn raises(out: &Out) -> bool {
     }
 }
 
-/// The names a block gives and nothing after them reads.
+/// The names a block gives whose value, or the last one they are given, nothing after them reads.
 pub(super) fn unused(block: &[Out]) -> Vec<String> {
     let mut names: Vec<String> = Vec::new();
     for (position, out) in block.iter().enumerate() {
         if let Out::Let { name, .. } | Out::LetIf { name, .. } | Out::Guard { name, .. } = out {
             names.retain(|n| n != name);
-            if !reads(&block[position + 1..], name) {
+            if !reads(&block[position + 1..], name) || is_stale(&block[position + 1..], name) {
                 names.push(name.clone());
             }
         }
@@ -357,6 +358,33 @@ fn reads(block: &[Out], name: &str) -> bool {
     found
 }
 
+/// Whether the last thing a block does with a name is to give it another value.
+fn is_stale(block: &[Out], name: &str) -> bool {
+    let mut is_given = false;
+    for out in block {
+        out.each(false, &mut |code, _| {
+            let value = code.strip_prefix(name).and_then(|rest| rest.strip_prefix(" = "));
+            is_given = value.is_some() || is_given && !uses(code, name);
+        });
+    }
+    is_given
+}
+
+/// Whether what goes after a name only asks it for something.
+fn is_asked(rest: &str) -> bool {
+    let asks = [
+        ".as_",
+        ".clone()",
+        ".concat()",
+        ".contains(",
+        ".is_",
+        ".iter()",
+        ".join(",
+        ".len()",
+    ];
+    asks.iter().any(|ask| rest.starts_with(ask)) && !outside(rest).contains(" = ")
+}
+
 /// Of the variables that change in a function, those that change in this part of it.
 pub(super) fn changing(block: &[Out], changes: &[bool]) -> Vec<bool> {
     let mut given = Vec::new();
@@ -370,7 +398,7 @@ pub(super) fn changing(block: &[Out], changes: &[bool]) -> Vec<bool> {
     let is_given = |name: &str| {
         codes.iter().any(|code| {
             code.strip_prefix(name)
-                .is_some_and(|rest| rest.starts_with(" = ") || rest.starts_with('.'))
+                .is_some_and(|rest| rest.starts_with(" = ") || rest.starts_with('.') && !is_asked(rest))
                 || code.contains(&format!("&mut {name}"))
         })
     };
@@ -487,10 +515,10 @@ fn sweep(block: &mut Vec<Out>, given: &dyn Fn(&str) -> bool, stays: &dyn Fn(&str
                 if let Some(inside) = otherwise {
                     tidy(inside);
                 }
-                if otherwise.as_ref().is_some_and(Vec::is_empty) {
-                    *otherwise = None;
-                }
                 joined(branches, otherwise);
+                if let Some(does) = only_asks(branches, otherwise.as_deref()) {
+                    out = does;
+                }
             }
             Out::LetIf {
                 branches, otherwise, ..
@@ -542,7 +570,19 @@ fn sweep(block: &mut Vec<Out>, given: &dyn Fn(&str) -> bool, stays: &dyn Fn(&str
         later.push(out);
     }
     later.reverse();
+    gathered(&mut later);
+    clamped(&mut later);
+    answered(&mut later);
     *block = later;
+}
+
+/// What a choice that does nothing asks, when asking it does something.
+fn only_asks(branches: &[(String, Vec<Out>)], otherwise: Option<&[Out]>) -> Option<Out> {
+    let ([(condition, inside)], None) = (branches, otherwise) else {
+        return None;
+    };
+    (inside.is_empty() && acts(condition) && !condition.contains("let "))
+        .then(|| Out::Do(condition.trim_start_matches('!').to_owned()))
 }
 
 /// Whether the statements of a block use a name.
@@ -555,7 +595,7 @@ fn uses_name(block: &[Out], name: &str) -> bool {
 }
 
 /// Asks only whether something is there when the name a condition gives it is not used.
-fn unnamed(condition: &mut String, used: impl Fn(&str) -> bool) {
+pub(super) fn unnamed(condition: &mut String, used: impl Fn(&str) -> bool) {
     let Some((name, rest)) = condition
         .strip_prefix("let Some(")
         .and_then(|rest| rest.split_once(") = "))
@@ -690,7 +730,9 @@ impl Writing<'_> {
                 text.to_owned()
             };
         }
-        let single = value.is_some_and(|v| v.whole) && !text.contains("if ");
+        let is_own = text.trim_start_matches([ASKS, CHANGES]).starts_with("self.");
+        let is_own = is_own && text.ends_with(".await?") && is_one(text);
+        let single = (value.is_some_and(|v| v.whole) || is_own) && !text.contains("if ");
         match text.strip_suffix('?').filter(|_| single) {
             Some(result) => result.to_owned(),
             None => format!("Ok({text})"),
@@ -752,6 +794,11 @@ impl Writing<'_> {
 
     /// The blocks of a choice.
     fn choice(&self, branches: &[(String, Vec<Out>)], otherwise: Option<&[Out]>, last: bool) -> String {
+        if let ([(condition, block)], Some(other)) = (branches, otherwise)
+            && let Some(holds) = denied(condition)
+        {
+            return self.choice(&[(holds.to_owned(), other.to_vec())], Some(block), last);
+        }
         let mut text = String::new();
         for (position, (condition, block)) in branches.iter().enumerate() {
             text.push_str(if position == 0 { "if " } else { " else if " });
@@ -769,6 +816,12 @@ impl Writing<'_> {
         branches: &[(String, Vec<Out>, Option<String>)],
         otherwise: &(Vec<Out>, Option<String>),
     ) -> String {
+        if let [(condition, block, value)] = branches
+            && let Some(holds) = denied(condition)
+        {
+            let holds = (holds.to_owned(), otherwise.0.clone(), otherwise.1.clone());
+            return self.chosen(&[holds], &(block.clone(), value.clone()));
+        }
         let block = |block: &[Out], value: &Option<String>| {
             format!(
                 "{{\n{}{}\n}}",
@@ -861,12 +914,16 @@ fn in_place(code: &str) -> Option<String> {
         return Some(format!("{name}.clone_from(&{from})"));
     }
     let from = value.strip_suffix(".to_owned()")?;
-    (is_path(from) || is_text(from)).then(|| format!("{from}.clone_into(&mut {name})"))
+    let is_chosen = from.starts_with("(if ") && is_one(from);
+    (is_path(from) || is_text(from) || is_chosen).then(|| format!("{from}.clone_into(&mut {name})"))
 }
 
 /// A choice inside another one that does nothing else, as one choice; what one of them does when it does not hold stays
-/// where it is.
+/// where it is. Those that follow each other and do the same are one too.
 fn joined(branches: &mut Vec<(String, Vec<Out>)>, otherwise: &mut Option<Vec<Out>>) {
+    if otherwise.as_ref().is_some_and(Vec::is_empty) {
+        *otherwise = None;
+    }
     while let ([(condition, block)], None) = (branches.as_mut_slice(), &otherwise)
         && let [
             Out::If {
@@ -895,6 +952,7 @@ fn joined(branches: &mut Vec<(String, Vec<Out>)>, otherwise: &mut Option<Vec<Out
         branches.extend(inside);
         *otherwise = last;
     }
+    alike(branches);
 }
 
 /// The code of a function without the marks a transaction would have taken.

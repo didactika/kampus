@@ -67,6 +67,24 @@ const TAKEN: &[&str] = &[
     "row", "self", "trimmed", "tx",
 ];
 
+/// Whether two names are the same or are told apart by one letter only.
+fn are_alike(one: &str, other: &str) -> bool {
+    let (short, long) = if one.len() < other.len() {
+        (one, other)
+    } else {
+        (other, one)
+    };
+    let differ = short.bytes().zip(long.bytes()).position(|(a, b)| a != b);
+    match differ {
+        None => short.len() == long.len(),
+        Some(at) if short.len() == long.len() => {
+            let is_word = |name: &str| name.len() > 5 && name.bytes().all(|b| b.is_ascii_alphabetic());
+            is_word(short) && is_word(long) && short[at + 1..] == long[at + 1..]
+        }
+        Some(at) => long.len() - short.len() == 1 && short[at..] == long[at + 1..],
+    }
+}
+
 /// Why a function cannot be written with what it takes.
 pub(super) fn refused(function: &Function) -> Option<&'static str> {
     if function.parameters.iter().any(|p| p.by_reference) {
@@ -374,7 +392,7 @@ impl<'m> Program<'m> {
                 ..Seen::default()
             };
             let mut named = parameter_name(&parameter.name, &ty);
-            while TAKEN.contains(&named.as_str()) || parameters.iter().any(|p| p.name == named) {
+            while TAKEN.contains(&named.as_str()) || parameters.iter().any(|p| are_alike(&p.name, &named)) {
                 named.push_str("_given");
             }
             if ty != Ty::Json {
