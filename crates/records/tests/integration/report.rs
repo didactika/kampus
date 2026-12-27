@@ -141,3 +141,85 @@ async fn a_page_of_the_grader_report_costs_the_same_queries_whatever_its_people(
     assert_eq!(few, more);
     w.drop().await;
 }
+
+#[tokio::test]
+async fn in_separate_groups_a_teacher_reads_and_grades_only_their_own() {
+    let w = world().await;
+    graded(&w).await;
+    let quiz = w
+        .records
+        .grades_for(&w.admin, w.course.id, who(&w.lea))
+        .await
+        .unwrap()
+        .remove(0)
+        .record;
+    let given = |account, raw: i64| GradeWrite {
+        account,
+        raw: Some(Decimal::from(raw)),
+        text: None,
+        feedback: None,
+    };
+    let (lea, outside) = (who(&w.lea), who(&w.admin));
+    w.records
+        .set_grades(&w.admin, quiz, vec![given(outside, 7)], Source::Teacher)
+        .await
+        .unwrap();
+    w.max_teaches_a_group().await;
+    let seen = async || {
+        w.records
+            .grader_report(&w.max, w.course.id, None, None, &PageRequest::default())
+            .await
+            .unwrap()
+            .total
+    };
+    assert_eq!(seen().await, 3, "groups do not work apart yet");
+
+    w.work_apart(w.course.scope).await;
+    assert_eq!(seen().await, 2);
+    assert_eq!(
+        read(&w, None, None, (10, None)).await.total,
+        3,
+        "whoever may see every group does"
+    );
+    let grades = async |account| {
+        w.records
+            .grades_for(&w.max, w.course.id, account)
+            .await
+            .unwrap()
+            .len()
+    };
+    assert!(grades(lea).await > 0);
+    assert_eq!(grades(outside).await, 0);
+    let refused = w.records.grade_detail(&w.max, quiz, outside).await.unwrap_err();
+    assert_eq!(refused.code(), "records.grade_not_found");
+
+    let (max, records) = (&w.max, &w.records);
+    let refused = [
+        records
+            .set_grades(max, quiz, vec![given(lea, 9), given(outside, 9)], Source::Teacher)
+            .await
+            .map(drop),
+        records
+            .override_grade(max, quiz, outside, Decimal::ONE, None)
+            .await
+            .map(drop),
+        records.clear_override(max, quiz, outside).await.map(drop),
+        records.set_grade_locked(max, quiz, outside, true).await.map(drop),
+        records.set_grade_hidden(max, quiz, outside, None).await.map(drop),
+        records
+            .set_grade_excluded(max, quiz, outside, true)
+            .await
+            .map(drop),
+    ];
+    for refused in refused {
+        assert_eq!(refused.unwrap_err().kind(), ErrorKind::PermissionDenied);
+    }
+    let kept = records.grade_detail(max, quiz, lea).await.unwrap().grade;
+    assert_eq!(kept.raw, Some(Decimal::from(7)), "all or none");
+    let changed = records
+        .set_grades(max, quiz, vec![given(lea, 9)], Source::Teacher)
+        .await
+        .unwrap();
+    assert!(changed[0].changed);
+    w.drop().await;
+}

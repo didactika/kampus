@@ -54,6 +54,7 @@ use super::store::{Kept, Noted, number};
 use super::{
     MAX_AT_ONCE, MAX_FEEDBACK, MAX_FEEDBACK_FILES, MAX_NOTE, author, changed, once_each, rules, sql,
 };
+use crate::events::{COMMENTED, RETURNED};
 use crate::module::NAME;
 use crate::permissions::{GRADE, SUBMIT};
 use crate::{Assignments, Mark, Outcome, Refused, Reviewing, State, What};
@@ -101,6 +102,14 @@ struct Said {
     feedback: Option<String>,
     /// The files, in their order.
     files: Vec<FileId>,
+}
+
+impl Said {
+    /// Whether it says something that was not said before: other words, or one more file.
+    fn adds_to(&self, before: &Self) -> bool {
+        (self.feedback.is_some() && self.feedback != before.feedback)
+            || self.files.iter().any(|file| !before.files.contains(file))
+    }
 }
 
 /// A grade to be kept, inside the range of the assignment.
@@ -259,9 +268,8 @@ impl Assignments {
         if there != version {
             return Err(changed());
         }
-        let said = match (giving.said, &before) {
-            (Some(said), _) => said,
-            (None, Some(before)) => Said {
+        let already = match &before {
+            Some(before) => Said {
                 feedback: before.feedback.clone(),
                 files: self
                     .files_in(&mut tx, OF_GRADE, before.id)
@@ -270,8 +278,10 @@ impl Assignments {
                     .map(|file| file.id)
                     .collect(),
             },
-            (None, None) => Said::default(),
+            None => Said::default(),
         };
+        let said = giving.said.unwrap_or_else(|| already.clone());
+        let commented = giving.value == was && said.adds_to(&already);
         let nothing = giving.value.is_none() && said.feedback.is_none() && said.files.is_empty();
         self.write_in(&mut tx, (submission, before.as_ref()), (giving.value, &said), by)
             .await?;
@@ -295,6 +305,9 @@ impl Assignments {
             self.records
                 .submit_activity_grades_in(&mut tx, id, 0, &[write])
                 .await?;
+        }
+        if commented {
+            self.publish_in(&mut tx, COMMENTED, opened, (account, by)).await?;
         }
         tx.commit().await.map_err(kampus_db::classify)?;
         Ok(if nothing { 0 } else { version + 1 })
@@ -485,6 +498,7 @@ impl Assignments {
         self.note_in(&mut tx, kept.id, (What::Returned, by), noted)
             .await?;
         self.progress.withdraw_submission_in(&mut tx, id, account).await?;
+        self.publish_in(&mut tx, RETURNED, &opened, (account, by)).await?;
         tx.commit().await.map_err(kampus_db::classify)?;
         self.reviewed(actor, (&opened, account)).await
     }

@@ -36,16 +36,19 @@
 
 use axum::http::StatusCode;
 use kampus_common::{Clock, SystemClock};
-use serde_json::json;
+use serde_json::{Value, json};
 
 use super::support::site::site;
-use super::world::{assignment, give_back, hand_in, learners, read, refused, save, work_of};
+use super::world::{assignment, at, give_back, hand_in, learners, read, refused, save, work_of};
 
 /// Long ago.
 const PAST: &str = "2020-01-01T00:00:00Z";
 
 /// Long after.
 const FUTURE: &str = "2126-01-01T00:00:00Z";
+
+/// Before that.
+const SOON: &str = "2125-01-01T00:00:00Z";
 
 #[tokio::test]
 async fn nobody_hands_in_before_it_opens_or_after_the_last_moment() {
@@ -109,8 +112,8 @@ async fn work_given_back_after_the_last_moment_is_open_until_a_later_one() {
     let lea = learners(&site, &course, &["lea"]).await.remove(0);
     let module = assignment(&site, &course, json!({ "drafts": true })).await;
     hand_in(&site, &module, &lea.session, "<p>One</p>").await.ok();
-    let close = async |at: String| {
-        site.change(&module, json!({ "settings": { "cutoff_at": at } }))
+    let close = async |moment: String| {
+        site.change(&module, json!({ "settings": { "cutoff_at": moment } }))
             .await
             .ok();
     };
@@ -129,5 +132,86 @@ async fn work_given_back_after_the_last_moment_is_open_until_a_later_one() {
     close(SystemClock.now().to_string()).await;
     let answer = save(&site, &module, &lea.session, 2, json!({ "text": "<p>Two</p>" })).await;
     refused(&answer, StatusCode::CONFLICT, "ended");
+    site.drop().await;
+}
+
+#[tokio::test]
+async fn a_person_has_other_dates_from_the_list_and_whoever_changes_them_read_the_ones_there_are() {
+    let site = site().await;
+    let course = site.course("D4").await;
+    let people = learners(&site, &course, &["ana", "bea"]).await;
+    let due = json!({ "due_at": PAST, "cutoff_at": PAST });
+    let module = assignment(&site, &course, due).await;
+    let ana = &people[0];
+    let path = at(&module, &format!("/submissions/{}/dates", ana.id));
+    let set =
+        async |version: i64, dates: Value| site.put_version(&site.admin, &path, &json!(version), dates).await;
+    let answer = set(0, json!({ "due_at": FUTURE, "cutoff_at": SOON })).await;
+    refused(&answer, StatusCode::UNPROCESSABLE_ENTITY, "dates_invalid");
+    let more = json!({ "due_at": FUTURE, "cutoff_at": FUTURE, "reason": "Was in hospital" });
+    let told = set(0, more.clone()).await.ok().body;
+    assert_eq!(told["own_dates"]["closed"], false);
+    assert_eq!(told["dates_version"], 1);
+    refused(&set(0, more).await, StatusCode::PRECONDITION_FAILED, "changed");
+    hand_in(&site, &module, &ana.session, "<p>One</p>").await.ok();
+    let answer = hand_in(&site, &module, &people[1].session, "<p>One</p>").await;
+    refused(&answer, StatusCode::CONFLICT, "ended");
+
+    let teacher = site.person("teo").await;
+    site.enrol(&course, "non_editing_teacher", &[&teacher]).await;
+    let listed = site
+        .get(&teacher.session, &at(&module, "/submissions"))
+        .await
+        .ok()
+        .body;
+    assert_eq!(listed["items"][0]["own_dates"]["due_at"], FUTURE);
+    assert_eq!(
+        listed["items"][0]["own_dates"]["reason"],
+        Value::Null,
+        "why is not for everybody"
+    );
+    assert_eq!(listed["items"][1]["own_dates"], Value::Null);
+    assert_eq!(read(&site, &module, &teacher.session).await["moves_dates"], false);
+    let answer = site
+        .put_version(&teacher.session, &path, &json!(1), json!({ "closed": true }))
+        .await;
+    assert_eq!(answer.status, StatusCode::FORBIDDEN);
+
+    let told = set(1, json!({})).await.ok().body;
+    assert_eq!(
+        (&told["own_dates"], &told["dates_version"]),
+        (&Value::Null, &json!(0))
+    );
+    assert_eq!(told["due_at"], PAST, "those of the assignment again");
+    site.drop().await;
+}
+
+#[tokio::test]
+async fn an_assignment_without_dates_is_closed_for_one_person_and_opened_again() {
+    let site = site().await;
+    let course = site.course("D5").await;
+    let people = learners(&site, &course, &["ana", "bea"]).await;
+    let module = assignment(&site, &course, json!({ "drafts": true })).await;
+    let ana = &people[0];
+    save(&site, &module, &ana.session, 0, json!({ "text": "<p>Half</p>" }))
+        .await
+        .ok();
+    let path = at(&module, &format!("/submissions/{}/dates", ana.id));
+    let told = site
+        .put_version(&site.admin, &path, &json!(0), json!({ "closed": true }))
+        .await
+        .ok()
+        .body;
+    assert_eq!(told["own_dates"]["closed"], true);
+    assert_eq!(told["work"]["text"], "<p>Half</p>", "what they had is read now");
+    let answer = hand_in(&site, &module, &ana.session, "<p>One</p>").await;
+    refused(&answer, StatusCode::CONFLICT, "ended");
+    hand_in(&site, &module, &people[1].session, "<p>One</p>")
+        .await
+        .ok();
+    site.put_version(&site.admin, &path, &json!(1), json!({ "closed": false }))
+        .await
+        .ok();
+    hand_in(&site, &module, &ana.session, "<p>One</p>").await.ok();
     site.drop().await;
 }

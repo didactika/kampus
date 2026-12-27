@@ -1,0 +1,21 @@
+@startsalt
+{+
+  {* Kampus | forum | Search | Help | Account }
+  ==
+  Home > forum > Page of the forum
+  --
+  <b>Start a discussion
+  Ask or tell something to the course, or to a group
+  --
+  {
+    1. Asks to start a discussion | [ Ask ]
+    2. Writes it and sends it | "                    "
+  }
+  --
+  <&warning> They may not start one: Does not offer it, and says why: the fo…
+  <&warning> It is for several groups: Makes one in each, with its own files (…
+  <&warning> It has no title or no text, or a …: Says what is wrong, beside it
+  --
+  [ Continue ] | [ Cancel ] | [ ? Help ]
+}
+@endsalt

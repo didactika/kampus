@@ -33,7 +33,8 @@
 // ------------------------------------------------------------------------------
 
 //! The one rule of who sees which grade, which every reading goes through: their own when it is shown, everyone's with
-//! `records.view_all`, and what is hidden, or computed from something hidden, only with `records.view_hidden`.
+//! `records.view_all`, or in separate groups those of their own groups, and what is hidden, or computed from something
+//! hidden, only with `records.view_hidden`.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
@@ -49,7 +50,7 @@ use crate::permissions::{VIEW_ALL, VIEW_HIDDEN, VIEW_OWN};
 use crate::{Grade, Record, RecordId, Records};
 
 /// What the viewer of a course may see.
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone)]
 pub(super) struct Viewer {
     /// The person, when it is one.
     me: Option<uuid::Uuid>,
@@ -57,6 +58,8 @@ pub(super) struct Viewer {
     own: bool,
     /// Whether they see everyone's.
     all: bool,
+    /// The people they are kept to, when groups work apart.
+    kept_to: Option<BTreeSet<PrincipalId>>,
     /// Whether they see what is hidden.
     hidden: bool,
 }
@@ -77,7 +80,13 @@ impl Viewer {
         if !self.hidden && (hidden_at(record.hidden_until, now) || hidden_at(grade.hidden_until, now)) {
             return false;
         }
-        self.all || (self.own && self.me == Some(grade.account.as_uuid()))
+        (self.all && self.reaches(grade.account))
+            || (self.sees_own() && self.me == Some(grade.account.as_uuid()))
+    }
+
+    /// Whether a person is among those the viewer looks at in the course.
+    pub(super) fn reaches(&self, account: PrincipalId) -> bool {
+        self.kept_to.as_ref().is_none_or(|kept| kept.contains(&account))
     }
 }
 
@@ -88,6 +97,7 @@ impl Records {
             me: principal(actor),
             own: self.access.check(actor, VIEW_OWN, course.scope).await?.allowed,
             all: self.access.check(actor, VIEW_ALL, course.scope).await?.allowed,
+            kept_to: self.activities.kept_to(actor, course.id, course.scope).await?,
             hidden: self.access.check(actor, VIEW_HIDDEN, course.scope).await?.allowed,
         })
     }
@@ -112,7 +122,7 @@ impl Records {
         Ok(visible(viewer, &layout, &formulas, all))
     }
 
-    /// What the actor may see in each of some courses, by the scope of each.
+    /// What the actor may see of their own in each of some courses, by the scope of each.
     pub(super) async fn viewers(
         &self,
         actor: &Actor,
@@ -128,6 +138,7 @@ impl Records {
                     me: principal(actor),
                     own: own.contains(scope),
                     all: all.contains(scope),
+                    kept_to: Some(BTreeSet::new()),
                     hidden: hidden.contains(scope),
                 };
                 (*scope, viewer)

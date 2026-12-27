@@ -26,6 +26,9 @@ state "Grade an assignment" as uc {
   state "Says that there is a draft, without showing it" as A5
   S2 --> A5 : It is a draft its author may still change
   A5 --> S1
+  state "Keeps the dates of that person, who is told of them" as A9
+  S2 --> A9 : Somebody needs more time, or must hand in nothing else
+  A9 --> S2
 }
 
 @enduml

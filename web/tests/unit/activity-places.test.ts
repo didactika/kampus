@@ -72,3 +72,9 @@ describe("the pages of an activity", () => {
 it("a time or a number of attempts of zero limits nothing", () => {
   expect(limitsOf({ opens_at: "", closes_at: "2030-01-15T09:00:00Z", time_limit_seconds: 0, attempts: 2 })).toEqual(["closes_at", "attempts"]);
 });
+
+it("a last moment may be said for one person where work has a due date and may have one", () => {
+  expect(limitsOf({ due_at: "2030-01-15T09:00:00Z", cutoff_at: null })).toEqual(["due_at", "cutoff_at"]);
+  expect(limitsOf({ due_at: "2030-01-15T09:00:00Z" })).toEqual(["due_at"]);
+  expect(limitsOf({ due_at: null, cutoff_at: null })).toEqual([]);
+});

@@ -1,0 +1,22 @@
+{
+  "name": "@kampus/activity-forum",
+  "version": "0.1.0",
+  "description": "The forum activity of Kampus",
+  "license": "AGPL-3.0-or-later",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "files": [
+    "src",
+    "strings"
+  ],
+  "peerDependencies": {
+    "@kampus/sdk": "*",
+    "@kampus/ui": "*",
+    "@kampus/web": "*",
+    "@mui/material": "*",
+    "react": "*"
+  }
+}

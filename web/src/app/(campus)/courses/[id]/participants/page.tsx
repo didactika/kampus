@@ -38,6 +38,8 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 
+import type { Schema } from "@kampus/sdk";
+
 import { optional } from "../../../../../api/server";
 import type { CourseWithOwners, RoleView, ViewAsRole } from "../../../../../api/types";
 import { openCourse } from "../../../../../features/course/frame/open-course";
@@ -80,7 +82,7 @@ export default async function ParticipantsPage({ params, searchParams }: Partici
   const [instances, requests, groups, sets, roles, systemGroups, viewable] = await Promise.all([
     optional<InstanceView[]>(`/enrol/courses/${id}/enrolment-instances`, []),
     optional<RequestView[]>(`/enrol/courses/${id}/enrolment-requests`, []),
-    tab === "groups" ? optional<{ readonly id: string; readonly name: string; readonly code: string | null }[]>(`/courses/courses/${id}/groups`, []) : Promise.resolve([]),
+    tab === "groups" ? optional<Schema<"Group">[]>(`/courses/courses/${id}/groups`, []) : Promise.resolve([]),
     tab === "groups" ? optional<GroupSetView[]>(`/courses/courses/${id}/group-sets`, []) : Promise.resolve([] as GroupSetView[]),
     tab === "methods" ? optional<RoleView[]>(`/access/scopes/${course.scope}/roles`, []) : Promise.resolve([] as RoleView[]),
     tab === "methods" ? optional<{ readonly id: string; readonly name: string }[]>(`/users/scopes/${campus}/system-groups`, []) : Promise.resolve([]),

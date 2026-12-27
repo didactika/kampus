@@ -92,10 +92,14 @@ pub const EVENTS: &[EventDeclaration] = &[
         personal_fields: &[],
     },
     declared(MODULE_PURGED, "A course module was removed for good"),
-    declared(
-        EXCEPTION_CHANGED,
-        "An exception of a course module was granted, changed or removed",
-    ),
+    EventDeclaration {
+        code: EXCEPTION_CHANGED,
+        version: 1,
+        summary: "An exception of a course module for a person or a group was granted, changed or removed",
+        fields: &["module", "section", "type", "account", "group"],
+        audited: false,
+        personal_fields: &["account"],
+    },
     EventDeclaration {
         code: CONDITIONS_CHANGED,
         version: 1,

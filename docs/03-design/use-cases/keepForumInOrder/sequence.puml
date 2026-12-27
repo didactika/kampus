@@ -1,0 +1,18 @@
+@startuml
+!theme plain
+skinparam linetype polyline
+skinparam responseMessageBelowArrow true
+
+actor "Teacher" as a
+participant "kampus-api" as api
+participant "Forum service" as svc
+database "forum schema + outbox" as db
+
+a -> api : Chooses a discussion or a message
+api -> svc : request
+svc -> db : Offers what may be done with it
+a -> api : Puts it before the others, or closes it
+api -> svc : request
+svc -> db : Shows it first (RN-348), or says that nobody writes in it any more (RN-347)
+svc --> a : result
+@enduml
