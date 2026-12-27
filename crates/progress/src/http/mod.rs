@@ -42,7 +42,7 @@ use axum::routing::{get, post, put};
 use axum::{Extension, Json, Router};
 use kampus_access::{Actor, PrincipalId};
 use kampus_activities::{Activities, ModuleId};
-use kampus_common::{Error, ErrorKind, PageRequest, Result};
+use kampus_common::{Error, ErrorKind, FieldError, PageRequest, Result};
 use kampus_identity::Identity;
 use kampus_identity::http::Caller;
 use kampus_module::http::{ApiResult, Body, id};
@@ -649,6 +649,9 @@ async fn my_advances(
     Ok(Json(found).into_response())
 }
 
+/// How many activities are told at most of what somebody has left to do.
+const MOST_UNFINISHED: usize = 50;
+
 /// What the caller has left to do in some courses.
 async fn unfinished(
     State(shared): State<Shared>,
@@ -656,12 +659,17 @@ async fn unfinished(
     Query(pairs): Query<Vec<(String, String)>>,
 ) -> ApiResult<Response> {
     let courses = kampus_courses::support::asked::asked_courses(&pairs)?;
-    let limit = pairs
-        .iter()
-        .find(|(name, _)| name == "limit")
-        .and_then(|(_, limit)| limit.parse().ok())
-        .unwrap_or(10_usize)
-        .clamp(1, 50);
+    let limit = match pairs.iter().find(|(name, _)| name == "limit") {
+        Some((_, limit)) => limit
+            .parse()
+            .ok()
+            .filter(|limit| (1..=MOST_UNFINISHED).contains(limit))
+            .ok_or_else(|| {
+                let field = vec![FieldError::new("limit", "range")];
+                Error::validation("common.page_invalid", field).with_param("max", MOST_UNFINISHED.to_string())
+            })?,
+        None => 10,
+    };
     let found = shared
         .progress()?
         .unfinished(&caller.actor, &courses, limit, &shared.context)

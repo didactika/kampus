@@ -210,6 +210,15 @@ async fn what_somebody_has_left_to_do_is_what_waits_for_them_now_what_is_due_fir
     );
     let (titles, total) = left(&site, &by_ana, &course, 1).await;
     assert_eq!((titles, total), (vec!["Late already".to_owned()], 3));
+    for limit in ["abc", "0", "51"] {
+        let read = format!("/api/v1/progress/unfinished?course={course}&limit={limit}");
+        let refused = site.call(Method::GET, &read, Some(&by_ana), &[], None).await;
+        assert_eq!(
+            (refused.status.as_u16(), &refused.body["code"]),
+            (422, &json!("common.page_invalid")),
+            "{limit}"
+        );
+    }
     let mark = format!("/progress/course-modules/{essay}/mark");
     site.done(&by_ana, Method::PUT, &mark, None).await;
     assert_eq!(left(&site, &by_ana, &course, 10).await.1, 2);
