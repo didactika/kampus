@@ -1,0 +1,23 @@
+@startuml
+!theme plain
+skinparam linetype polyline
+hide empty description
+
+state "Start a discussion" as uc {
+  state "Offers a title, a text and files and, where groups count, for which of them it is" as S1
+  state "Checks it, keeps it once however many times it was sent, counts that they took part and sh" as S2
+  [*] --> S1 : Asks to start a discussion
+  S1 --> S2 : Writes it and sends it
+  S2 --> [*]
+  state "Does not offer it, and says why: the forum is closed, they started theirs or they wrote as" as A1
+  S1 --> A1 : They may not start one
+  A1 --> [*]
+  state "Makes one in each, with its own files" as A2
+  S2 --> A2 : It is for several groups
+  A2 --> [*]
+  state "Says what is wrong, beside it" as A3
+  S2 --> A3 : It has no title or no text, or a file is too large
+  A3 --> S2
+}
+
+@enduml

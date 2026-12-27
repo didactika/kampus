@@ -56,3 +56,12 @@ export type WrittenToMany = Schema<"WrittenToMany">;
 
 /** A report the person took to a file. */
 export type ReportExport = Schema<"ReportExport">;
+
+/** A report the person has sent by email. */
+export type ReportSchedule = Schema<"ReportSchedule">;
+
+/** How often. */
+export type ReportEvery = Schema<"ReportEvery">;
+
+/** Somebody it may be sent to. */
+export type ReportReader = Schema<"ReportReader">;

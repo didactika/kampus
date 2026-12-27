@@ -55,7 +55,7 @@ pub use activity::{
     ACTIVITY_CONTRACT, ActivityFuture, ActivityKind, ActivitySetting, ActivitySummary,
     ActivityTypeDeclaration, CourseModuleHooks, GradeItemDeclaration, Identities, ModuleChange, ModuleCopy,
     ModuleExport, ModuleImport, ModuleReset, OwnWork, PeopleExport, PeopleHooks, PeoplePart, Reviewed,
-    SummaryAsk, SummaryDeclaration, TakingPartAsk, TakingPartDeclaration, feature,
+    SummaryAsk, SummaryDeclaration, TakingPartAsk, TakingPartDeclaration, WhoTookPart, feature,
 };
 pub use command::{Argument, Command, CommandContext, CommandFuture};
 pub use condition::{
