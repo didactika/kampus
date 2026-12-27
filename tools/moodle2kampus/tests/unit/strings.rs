@@ -46,12 +46,14 @@ fn a_text_has_its_values_between_braces_and_no_marks() {
         $string['pluginname'] = 'Sample';
         $string['hello'] = 'Hello, {$a}';
         $string['handedin'] = '<b>{$a->fullname}</b> handed in {$a->what}';
+        $string['openit'] = 'Please <a href=\"{$a->address}\">open {$a->what}</a> now.';
         $string['privacy:metadata'] = 'Nothing.';",
     )]);
     let english = &model.strings["en"];
     assert_eq!(english["local_sample.name"], "Sample");
     assert_eq!(english["local_sample.hello"], "Hello, {value}");
     assert_eq!(english["local_sample.handedin"], "{fullname} handed in {what}");
+    assert_eq!(english["local_sample.openit"], "Please open {what} now.");
     assert!(!english.keys().any(|k| k.contains("privacy")));
     assert_eq!(model.text_keys["hello"], "local_sample.hello");
 }

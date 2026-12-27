@@ -49,6 +49,7 @@ use serde::{Deserialize, Serialize};
 use crate::conversion::{self, Conversion};
 use crate::failure::{Failure, Result};
 use crate::model::LogicState;
+use crate::translate::is_of_kampus;
 use crate::work::command;
 use crate::write;
 
@@ -112,7 +113,7 @@ pub struct Tried {
     pub kind: String,
     /// Its name in Kampus.
     pub component: String,
-    /// Why it was not converted; empty when it was.
+    /// Why it was not tried, or not converted; empty when it was.
     pub refused: String,
     /// Its functions that are written whole.
     pub written: usize,
@@ -209,7 +210,9 @@ fn part(task: &Task, plugins: &[&Found]) -> Result<Vec<Tried>> {
         match conversion::convert(&task.plugins.join(&plugin.path), &options) {
             Ok(done) => {
                 counted(&mut said, &done);
-                if tried.iter().any(|t: &Tried| t.component == said.component) {
+                if is_of_kampus(&said.component) {
+                    "Kampus brings a plugin with its name".clone_into(&mut said.refused);
+                } else if tried.iter().any(|t: &Tried| t.component == said.component) {
                     "another plugin of the same part has its name".clone_into(&mut said.refused);
                 } else {
                     done.written

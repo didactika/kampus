@@ -26,7 +26,7 @@ The plugins are the packages of the folder and the folders whose version file na
 
 | Step | It passes when |
 | --- | --- |
-| Convert | The converter writes it as a native plugin |
+| Convert | The converter writes it as a native plugin. One with the name of a plugin that comes with Kampus is not: the two could not be in the same campus |
 | Build | Its crate compiles with those of Kampus. One that does not is taken out and the others go on |
 | Findings | Clippy says nothing of it, with the lints of Kampus |
 | Rules | The conformance of its type finds nothing |
@@ -41,6 +41,21 @@ The suite needs the database of the tests, as the tests of Kampus do.
 The plugins are built in parts, and what is known of each one is written as soon as its part ends. The same command goes on where it was stopped. That file also has what the compiler, the linter and the tests say of the plugin, which is where to look when it does not go through. To try a plugin again, its file of `results` is taken out; to try them all, the folder. The builds of all the parts share `<out>/target`, or the folder `CARGO_TARGET_DIR` names.
 
 At the end it writes a table with the counts by type of plugin, without naming any.
+
+## The last count
+
+From nothing, on the commit `c490021d` of 2026-12-27, with every plugin of one release of the platform. Only the counts are kept.
+
+| Type | Plugins | Converted | Build | Without findings | Keep the rules | Install | Functions whole | Begun | To write |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| activity | 23 | 20 | 20 | 20 | 20 | 20 | 220 | 167 | 3,706 |
+| local | 344 | 344 | 344 | 344 | 344 | 344 | 221 | 177 | 2,877 |
+| outline | 4 | 4 | 4 | 4 | 4 | 4 | 0 | 0 | 3 |
+| widget | 40 | 39 | 39 | 39 | 39 | 39 | 0 | 0 | 19 |
+| **All** | 411 | 407 | 407 | 407 | 407 | 407 | 441 | 344 | 6,605 |
+
+- The 4 that are not converted have the name of a plugin Kampus brings: what they do is there already.
+- Of 7,390 functions, 441 are whole (6.0 %), 344 are begun (4.7 %) and 6,605 wait with their package (89.4 %). The figure is this one wherever it is said.
 
 ## In the repository
 

@@ -76,6 +76,12 @@ enum Command {
     Convert(Convert),
     /// Finishes the functions a conversion left, with an assistant whose answers are checked, or says which ones wait.
     Finish(Finish),
+    /// Says how something of Kampus is called and declared, by the name of a type or of a function.
+    Offers {
+        /// The names, as `Records` or `set_grades`.
+        #[arg(required = true)]
+        names: Vec<String>,
+    },
     /// Converts all the plugins of a folder, builds them with Kampus and installs each one in a campus. What it says of
     /// each plugin stays, so that it goes on where it was stopped.
     Suite(Suite),
@@ -180,6 +186,7 @@ fn run(arguments: Arguments) -> Result<String> {
         }
         Command::Convert(chosen) => convert(&chosen),
         Command::Finish(chosen) => finish(chosen),
+        Command::Offers { names } => work::offers(&names),
         Command::Suite(chosen) => suite(chosen),
     }
 }
@@ -235,18 +242,24 @@ fn finish(chosen: Finish) -> Result<String> {
     let done = work::finish(&task, &mut |line| {
         let _ = writeln!(std::io::stderr(), "{line}");
     })?;
-    let (mut finished, mut waiting) = (0, Vec::new());
+    let (mut finished, mut gone, mut waiting) = (0, 0, Vec::new());
     for (name, outcome) in &done.0 {
         match outcome {
             Outcome::Waiting { why } => {
                 let why = why.lines().next().unwrap_or_default();
                 waiting.push(format!("- {name}: {why}\n"));
             }
+            Outcome::Gone => gone += 1,
             Outcome::Already | Outcome::Now { .. } => finished += 1,
         }
     }
+    let taken = if gone == 0 {
+        String::new()
+    } else {
+        format!("{gone} are not there any more: nothing of them was left to do.\n")
+    };
     Ok(format!(
-        "{finished} of {} functions are finished.\n{}",
+        "{finished} of {} functions are finished.\n{taken}{}",
         done.0.len(),
         waiting.concat()
     ))
