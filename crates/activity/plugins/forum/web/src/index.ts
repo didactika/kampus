@@ -32,11 +32,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // ------------------------------------------------------------------------------
 
-/** The forum, as the client shows it. */
+/** The forum, as the web client registers it: its code and its view, which has its list and each of its discussions. */
 
 import type { ActivityPlugin } from "@kampus/web/host";
 
 import { ForumView } from "./ForumView";
 
-/** The forum. */
+/** The type of activity of this plugin. */
 export const activity: ActivityPlugin = { code: "activity_forum", render: ForumView };

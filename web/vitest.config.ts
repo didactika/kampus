@@ -41,7 +41,7 @@ export default defineConfig({
   test: {
     projects: [
       { test: { name: "functions", include: ["tests/unit/**/*.test.ts"], environment: "node" } },
-      { test: { name: "hooks", include: ["tests/unit/**/*.test.tsx"], environment: "jsdom" } },
+      { esbuild: { jsx: "automatic" }, test: { name: "hooks", include: ["tests/unit/**/*.test.tsx"], environment: "jsdom" } },
     ],
   },
 });

@@ -81,7 +81,7 @@ describe("what a person still needs to open an activity", () => {
 });
 
 describe("the view of an activity", () => {
-  const props = (type: string) => ({ module: { type } }) as unknown as ActivityProps;
+  const props = (type: string) => ({ module: { type }, asked: { q: "ana" } }) as unknown as ActivityPageProps;
   const registry: Readonly<Record<string, ActivityPlugin>> = {
     activity_poll: { code: "activity_poll", render: () => "a question" },
     activity_broken: { code: "activity_broken", render: () => Promise.reject(new Error("no answer")) },
@@ -99,6 +99,12 @@ describe("the view of an activity", () => {
     expect(await kindOf("activity_gone")).toBe(EmptyState);
     expect(said).toHaveBeenCalledOnce();
     said.mockRestore();
+  });
+
+  it("is told what its address asks", async () => {
+    const render = vi.fn(() => "a question");
+    await renderActivity({ activity_poll: { code: "activity_poll", render } }, props("activity_poll"), t);
+    expect(render).toHaveBeenCalledWith(expect.objectContaining({ asked: { q: "ana" } }));
   });
 
   it("leaves an activity that is not found to the page", async () => {
