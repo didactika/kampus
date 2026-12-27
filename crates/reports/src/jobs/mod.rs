@@ -32,8 +32,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // ------------------------------------------------------------------------------
 
-//! The jobs of reports: the files people asked for, written when they ask and every five minutes as a safety net, and
-//! those whose week ended, removed each day.
+//! The jobs of reports: the files people asked for, written when they ask and every five minutes as a safety net, the
+//! reports that are sent, begun when they are due and ended with their files, and the files whose week ended, removed each
+//! day.
 
 use kampus_module::{JobDeclaration, JobFuture, JobRun, ScheduleDeclaration};
 
@@ -41,6 +42,9 @@ use crate::Reports;
 
 /// The job that writes the files people asked for.
 pub const EXPORT_JOB: &str = "reports.export";
+
+/// The job that begins to send the reports that are due.
+pub const SEND_JOB: &str = "reports.send";
 
 /// The jobs of this module.
 pub const JOBS: &[JobDeclaration] = &[
@@ -52,6 +56,15 @@ pub const JOBS: &[JobDeclaration] = &[
         timeout_seconds: 1_800,
         concurrency: Some("all"),
         run: export,
+    },
+    JobDeclaration {
+        code: SEND_JOB,
+        summary: "Begin to send the reports that are due",
+        max_attempts: 3,
+        backoff_seconds: 60,
+        timeout_seconds: 600,
+        concurrency: Some("all"),
+        run: send,
     },
     JobDeclaration {
         code: "reports.export_expire",
@@ -72,17 +85,34 @@ pub const SCHEDULES: &[ScheduleDeclaration] = &[
         time_zone: "UTC",
     },
     ScheduleDeclaration {
+        job: SEND_JOB,
+        cron: "*/15 * * * *",
+        time_zone: "UTC",
+    },
+    ScheduleDeclaration {
         job: "reports.export_expire",
         cron: "15 5 * * *",
         time_zone: "UTC",
     },
 ];
 
-/// Writes the files that wait.
+/// Writes the files that wait, and ends the reports that are sent whose files are all there.
 fn export(run: JobRun<'_>) -> JobFuture<'_> {
     Box::pin(async move {
         let reports = run.services.service::<Reports>()?;
         while reports.run_exports(run.services).await? > 0 {}
+        reports.end_sending(run.services).await?;
+        Ok(())
+    })
+}
+
+/// Begins to send the reports that are due.
+fn send(run: JobRun<'_>) -> JobFuture<'_> {
+    Box::pin(async move {
+        run.services
+            .service::<Reports>()?
+            .begin_sending(run.services)
+            .await?;
         Ok(())
     })
 }

@@ -34,7 +34,7 @@
 
 "use client";
 
-/** The files of a report the person asked for: each downloaded once it is written, for as long as it is kept. */
+/** The files of a report the person asked for or is sent: each downloaded once it is written, for as long as it is kept. */
 
 import { useRouter } from "next/navigation";
 
@@ -67,7 +67,7 @@ export function ReportFiles({ files }: { readonly files: readonly ReportExport[]
           <Row
             key={item.id}
             icon="table_view"
-            title={<span suppressHydrationWarning>{t("reports.files.of", { date: date(item.created_at) })}</span>}
+            title={<span suppressHydrationWarning>{t(item.sent ? "reports.files.sent" : "reports.files.of", { date: date(item.created_at) })}</span>}
             meta={about(item)}
             actions={
               item.file ? (

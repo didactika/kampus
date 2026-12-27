@@ -56,7 +56,7 @@ test("a file of a message goes on from where a cut left it, and its reader opens
   await away.getByRole("button", { name: t("messages.new"), exact: true }).click();
   const dialog = away.getByRole("dialog", { name: t("messages.new") });
   await dialog.getByRole("textbox", { name: t("messages.new.find") }).fill(luis.name);
-  await dialog.getByRole("list", { name: t("messages.new.people") }).getByRole("button", { name: luis.name }).click();
+  await dialog.getByRole("list", { name: t("people.found") }).getByRole("button", { name: luis.name }).click();
   await dialog.getByRole("button", { name: t("messages.new.open") }).click();
   await expect(dialog).toBeHidden(SOON);
 
