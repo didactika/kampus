@@ -1,0 +1,21 @@
+@startuml
+!theme plain
+skinparam linetype polyline
+skinparam responseMessageBelowArrow true
+
+actor "Student" as a
+participant "kampus-api" as api
+participant "Forum service" as svc
+database "forum schema + outbox" as db
+
+a -> api : Opens the forum
+api -> svc : request
+svc -> db : Shows the discussions they read (RN-341), those that go first and then by their last message, each with how much of it is new (RN-344)
+a -> api : Opens a discussion
+api -> svc : request
+svc -> db : Shows its first message and its answers from the first one that was not read, each followed by those that hang from it (RN-343)
+a -> api : Goes on reading
+api -> svc : request
+svc -> db : Brings the messages before or after, and notes what was shown (RN-344)
+svc --> a : result
+@enduml
