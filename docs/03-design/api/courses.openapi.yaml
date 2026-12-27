@@ -60,6 +60,9 @@ paths:
   /api/v1/courses/courses/{course_id}/group-sets:
     get: { summary: Group sets of a course with their groups, responses: { '200': { description: Group sets } } }
     post: { summary: Create a group set, responses: { '201': { description: Created } } }
+  /api/v1/courses/group-sets/{set_id}:
+    put: { summary: Give a group set another name and code, responses: { '200': { description: The group set }, '409': { description: Name in use in the course (courses.group_set_name_taken) } } }
+    delete: { summary: 'Delete a group set; its groups stay', responses: { '204': { description: Deleted } } }
   /api/v1/courses/group-sets/{set_id}/groups/{group_id}:
     put: { summary: 'Put a group of the same course in the set, once (RN-058)', responses: { '204': { description: In the set } } }
     delete: { summary: Take a group out of the set, responses: { '204': { description: Out of the set } } }

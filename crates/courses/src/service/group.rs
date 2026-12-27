@@ -528,6 +528,65 @@ impl Courses {
         })
     }
 
+    /// Gives a group set another name and code; needs `courses.groups.manage` in its course.
+    ///
+    /// # Errors
+    ///
+    /// `not_found` for an unknown set, `permission_denied` without the permission, `validation` for an empty
+    /// name, `conflict` for a name in use in the course.
+    pub async fn update_group_set(
+        &self,
+        actor: &Actor,
+        set: GroupSetId,
+        name: &str,
+        code: Option<String>,
+    ) -> Result<GroupSet> {
+        let mut problems = Vec::new();
+        let name = required("name", name, &mut problems);
+        valid("courses.group_set_invalid", problems)?;
+        let course = self.set_course(set).await?;
+        let mut tx = self.db.begin().await?;
+        self.access
+            .require_in(&mut tx, actor, GROUPS_MANAGE, course.scope)
+            .await?;
+        sqlx::query(sql(format!(
+            "update {} set name = $2, code = $3 where id = $1",
+            self.table("group_set")
+        )))
+        .bind(set.as_uuid())
+        .bind(&name)
+        .bind(optional(code))
+        .execute(&mut *tx)
+        .await
+        .map_err(kampus_db::classify)
+        .map_err(taken("courses.group_set_name_taken"))?;
+        let set = self.group_set_in(&mut tx, set).await?;
+        tx.commit().await.map_err(kampus_db::classify)?;
+        Ok(set)
+    }
+
+    /// Deletes a group set. Its groups stay, with their members; needs `courses.groups.manage` in its course.
+    ///
+    /// # Errors
+    ///
+    /// `not_found` for an unknown set, `permission_denied` without the permission.
+    pub async fn delete_group_set(&self, actor: &Actor, set: GroupSetId) -> Result<()> {
+        let course = self.set_course(set).await?;
+        let mut tx = self.db.begin().await?;
+        self.access
+            .require_in(&mut tx, actor, GROUPS_MANAGE, course.scope)
+            .await?;
+        sqlx::query(sql(format!(
+            "delete from {} where id = $1",
+            self.table("group_set")
+        )))
+        .bind(set.as_uuid())
+        .execute(&mut *tx)
+        .await
+        .map_err(kampus_db::classify)?;
+        tx.commit().await.map_err(kampus_db::classify)
+    }
+
     /// Puts a group of the same course in a set, once; needs `courses.groups.manage` in the course.
     ///
     /// # Errors
@@ -847,7 +906,7 @@ impl Courses {
     }
 
     /// The course of a group set.
-    async fn set_course(&self, set: GroupSetId) -> Result<Course> {
+    pub(crate) async fn set_course(&self, set: GroupSetId) -> Result<Course> {
         let course: uuid::Uuid = sqlx::query_scalar(sql(format!(
             "select course_id from {} where id = $1",
             self.table("group_set")

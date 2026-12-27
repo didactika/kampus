@@ -837,6 +837,68 @@ async fn a_group_set_holds_groups_of_its_own_course_once() {
 }
 
 #[tokio::test]
+async fn a_group_set_is_renamed_and_deleted_and_its_groups_stay() {
+    let w = world().await;
+    let c = &w.courses;
+    let science = c
+        .create_category(&w.admin, w.campus, None, category("Science"), Place::Last)
+        .await
+        .unwrap();
+    let physics = c
+        .create_course(&w.admin, science.id, course("PHY101"), Place::Last)
+        .await
+        .unwrap();
+    let red = c
+        .create_group(&w.admin, physics.id, group("Red", GroupVisibility::Everyone))
+        .await
+        .unwrap();
+    let labs = c
+        .create_group_set(&w.admin, physics.id, "Labs", None)
+        .await
+        .unwrap();
+    c.create_group_set(&w.admin, physics.id, "Projects", None)
+        .await
+        .unwrap();
+    c.add_to_set(&w.admin, labs.id, red.id).await.unwrap();
+
+    let renamed = c
+        .update_group_set(&w.admin, labs.id, " Workshops ", Some("WS".into()))
+        .await
+        .unwrap();
+    assert_eq!(
+        (renamed.name.as_str(), renamed.code.as_deref(), renamed.groups),
+        ("Workshops", Some("WS"), vec![red.id])
+    );
+    assert_eq!(
+        error(
+            c.update_group_set(&w.admin, labs.id, "projects", None)
+                .await
+        )
+        .1,
+        "courses.group_set_name_taken"
+    );
+    assert_eq!(
+        error(c.update_group_set(&w.admin, labs.id, " ", None).await).1,
+        "courses.group_set_invalid"
+    );
+    let ana = w.person("ana@example.org").await;
+    assert_eq!(
+        error(c.delete_group_set(&ana, labs.id).await).0,
+        ErrorKind::PermissionDenied
+    );
+
+    c.delete_group_set(&w.admin, labs.id).await.unwrap();
+    let left = c.group_sets(&w.admin, physics.id).await.unwrap();
+    assert_eq!(left.iter().map(|s| s.name.as_str()).collect::<Vec<_>>(), ["Projects"]);
+    assert_eq!(c.group(red.id).await.unwrap().name, "Red");
+    assert_eq!(
+        error(c.delete_group_set(&w.admin, labs.id).await).1,
+        "courses.group_set_not_found"
+    );
+    w.drop().await;
+}
+
+#[tokio::test]
 async fn a_hidden_section_hides_the_sections_inside_it() {
     let w = world().await;
     let c = &w.courses;

@@ -57,6 +57,9 @@ Groups split participants. A section can have its own groups and its own group m
 | --- | --- | --- | --- | --- |
 | A1 | 2 | The actor removes a membership created by enrolment | `conflict`: the enrolment owns it (RN-054) | Failure |
 | A2 | 3 | A hidden group is chosen for group mode | Refused when chosen (RN-055) | Failure |
+| A3 | 1 | The actor changes a group: its name, its description or who sees it | Checked as when it is created; refused when somebody else changed it meanwhile | Success |
+| A4 | 1 | The actor deletes a group | After asking, its memberships and its exceptions go with it, and nobody meets an access condition that asks for it. The people stay in the course | Success |
+| A5 | 3 | The actor renames or deletes a set | A set that is deleted leaves its groups as they are | Success |
 
 ## Business rules
 
