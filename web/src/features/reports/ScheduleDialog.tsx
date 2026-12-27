@@ -101,7 +101,7 @@ export function ScheduleDialog({ open, scope, report, choices, there, onClose }:
     );
   const often = (one: ReportEvery) => ({ value: one, label: t(`reports.schedule.${one}${byPeriod(report) ? ".before" : ""}`) });
   return (
-    <FormDialog open={open} title={t("reports.schedule")} lead={t("reports.schedule.lead")} submit={t(there ? "action.save" : "reports.schedule.arrange")} icon={there ? "save" : "schedule_send"} busy={busy} ready={people.length > 0 && people.length <= MOST} onSubmit={() => void save()} onClose={onClose}>
+    <FormDialog open={open} title={t("reports.schedule")} lead={t("reports.schedule.lead")} submit={t(there ? "reports.schedule.save" : "reports.schedule.arrange")} icon={there ? "save" : "schedule_send"} busy={busy} ready={people.length > 0 && people.length <= MOST} onSubmit={() => void save()} onClose={onClose}>
       <SelectField label={t("reports.schedule.every")} width="full" value={every} onChange={(value) => setEvery(value as ReportEvery)} options={[often("week"), often("month")]} />
       <PeopleChooser
         chosen={people}
