@@ -3898,6 +3898,7 @@ export const TEXTS: Readonly<Record<string, string>> = {
   "reports.schedule.people": "Para {names}",
   "reports.schedule.people.more.one": "Para {names} y {n} persona más",
   "reports.schedule.people.more.other": "Para {names} y {n} personas más",
+  "reports.schedule.save": "Guardar",
   "reports.schedule.stop": "Dejar de enviar",
   "reports.schedule.stop.lead": "Nadie lo recibirá más. Los archivos ya enviados se conservan hasta que termine su semana.",
   "reports.schedule.stop.title": "¿Dejar de enviar este informe?",

@@ -34,9 +34,10 @@
 
 /** The reports of the campus and of a course: where they are, what they are narrowed by and what is done with them. */
 
-import { expect, test } from "@playwright/test";
+import { expect } from "@playwright/test";
 
-import { adminTab, expectAccessible, firstCourse, moreOfCourse, read, self, SOON, tAccount as t } from "./support";
+import { test } from "./fixtures";
+import { adminTab, enrol, expectAccessible, firstCourse, moreOfCourse, read, self, SOON, stamp, tAccount as t, wayInto } from "./support";
 
 /** A report offered in a place. */
 interface Offered {
@@ -75,8 +76,10 @@ test("a report of a course waits for the activity it is about and keeps what it 
   await expectAccessible(page);
 });
 
-test("whoever reads a report of people may write to them, and is told that they are not told why", async ({ page }) => {
+test("whoever reads a report of people may write to them, and is told that they are not told why", async ({ page, undo, person }) => {
   const course = await firstCourse(page);
+  const somebody = await person("Noa");
+  await enrol(page, await wayInto(page, undo, course, { name: `E2E reports ${stamp()}` }), [somebody.id]);
   await page.goto(`/courses/${course}/reports/progress.completion`);
   await page.getByRole("button", { name: t("reports.write") }).click();
   const dialog = page.getByRole("dialog", { name: t("reports.write") });
@@ -110,7 +113,7 @@ test("a report is sent each week or month to whoever may read it, changed and st
   await row.getByRole("button", { name: t("reports.schedule.change") }).click();
   await dialog.getByRole("combobox", { name: t("reports.schedule.every") }).click();
   await page.getByRole("option", { name: t("reports.schedule.month"), exact: true }).click();
-  await dialog.getByRole("button", { name: t("action.save") }).click();
+  await dialog.getByRole("button", { name: t("reports.schedule.save") }).click();
   await expect(dialog).toBeHidden(SOON);
   await expect(list.getByText(t("reports.schedule.month")).last()).toBeVisible(SOON);
   await list.getByRole("listitem").last().getByRole("button", { name: t("reports.schedule.stop") }).click();
