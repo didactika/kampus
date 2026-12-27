@@ -52,6 +52,11 @@ const LOOKS: Readonly<Record<string, Look>> = {
   "records.grade_posted": { icon: "check_circle", tone: "success" },
   "progress.course_completed": { icon: "verified", tone: "success" },
   "progress.state_decided": { icon: "trending_up", tone: "info" },
+  "activity_assignment.work_handed_in": { icon: "inbox", tone: "info" },
+  "activity_assignment.work_returned": { icon: "undo", tone: "warning" },
+  "activity_assignment.work_commented": { icon: "forum", tone: "info" },
+  "activity_assignment.dates_given": { icon: "more_time", tone: "info" },
+  "activity_assignment.due_soon": { icon: "schedule", tone: "warning" },
 };
 
 /** The look of a type of notification. */
