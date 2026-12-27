@@ -111,11 +111,11 @@ export interface RequestView {
   readonly name: string;
 }
 
+/** Who may see a group, as it is offered: the first is what a new one has. */
+export const GROUP_VISIBILITIES = ["everyone", "members", "own_only", "nobody"] as const satisfies readonly Schema<"GroupVisibility">[];
+
 /** A group of the course with its members. */
-export interface GroupView {
-  readonly id: string;
-  readonly name: string;
-  readonly code: string | null;
+export interface GroupView extends Readonly<Schema<"Group">> {
   readonly members: readonly { readonly account: string; readonly name: string; readonly origin: Schema<"MemberOrigin"> }[];
 }
 
@@ -123,6 +123,7 @@ export interface GroupView {
 export interface GroupSetView {
   readonly id: string;
   readonly name: string;
+  readonly code: string | null;
   readonly groups: readonly string[];
 }
 

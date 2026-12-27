@@ -2867,10 +2867,14 @@
           "fields": [
             "module",
             "section",
-            "type"
+            "type",
+            "account",
+            "group"
           ],
-          "personal_fields": [],
-          "summary": "An exception of a course module was granted, changed or removed",
+          "personal_fields": [
+            "account"
+          ],
+          "summary": "An exception of a course module for a person or a group was granted, changed or removed",
           "version": 1
         },
         {
@@ -4908,7 +4912,50 @@
       ],
       "commands": [],
       "condition_kinds": [],
-      "events": [],
+      "events": [
+        {
+          "audited": false,
+          "code": "activity_assignment.handed_in",
+          "fields": [
+            "module",
+            "course",
+            "account"
+          ],
+          "personal_fields": [
+            "account"
+          ],
+          "summary": "Somebody handed in their work in an assignment",
+          "version": 1
+        },
+        {
+          "audited": false,
+          "code": "activity_assignment.returned",
+          "fields": [
+            "module",
+            "course",
+            "account"
+          ],
+          "personal_fields": [
+            "account"
+          ],
+          "summary": "The work of somebody was given back to go on with it",
+          "version": 1
+        },
+        {
+          "audited": false,
+          "code": "activity_assignment.commented",
+          "fields": [
+            "module",
+            "course",
+            "account"
+          ],
+          "personal_fields": [
+            "account"
+          ],
+          "summary": "Something new was said of the work of somebody, whose grade stays as it was",
+          "version": 1
+        }
+      ],
       "field_kinds": [],
       "file_areas": [
         {
@@ -4931,10 +4978,60 @@
         }
       ],
       "flags": [],
-      "jobs": [],
+      "jobs": [
+        {
+          "code": "activity_assignment.tell_due_soon",
+          "max_attempts": 3,
+          "schedule": {
+            "cron": "20 * * * *",
+            "time_zone": "UTC"
+          },
+          "summary": "Tell those who have not handed in an assignment that is due soon"
+        }
+      ],
       "menu_kinds": [],
       "name": "activity_assignment",
-      "notification_types": [],
+      "notification_types": [
+        {
+          "channels": [],
+          "code": "activity_assignment.work_handed_in",
+          "required": false,
+          "summary": "Somebody handed in work that you grade"
+        },
+        {
+          "channels": [
+            "inbox",
+            "email"
+          ],
+          "code": "activity_assignment.work_returned",
+          "required": false,
+          "summary": "Your work was given back"
+        },
+        {
+          "channels": [
+            "inbox"
+          ],
+          "code": "activity_assignment.work_commented",
+          "required": false,
+          "summary": "Your work has new comments"
+        },
+        {
+          "channels": [
+            "inbox"
+          ],
+          "code": "activity_assignment.dates_given",
+          "required": false,
+          "summary": "You have other dates in an assignment"
+        },
+        {
+          "channels": [
+            "inbox"
+          ],
+          "code": "activity_assignment.due_soon",
+          "required": false,
+          "summary": "An assignment you have not handed in is due soon"
+        }
+      ],
       "outlines": [],
       "page_kinds": [],
       "permissions": [
@@ -5336,6 +5433,354 @@
         }
       ],
       "summary": "Files kept together in folders",
+      "terms": [],
+      "widgets": []
+    },
+    {
+      "activity_types": [
+        {
+          "code": "activity_forum",
+          "contract": 1,
+          "features": [
+            "copy",
+            "exceptions",
+            "submissions",
+            "groups"
+          ],
+          "grades": [],
+          "icon": "forum",
+          "kind": "activity",
+          "settings": [
+            {
+              "accepts": {
+                "default": "",
+                "max": 100000,
+                "type": "content"
+              },
+              "key": "about"
+            },
+            {
+              "accepts": {
+                "default": "discussions",
+                "options": [
+                  "discussions",
+                  "announcements",
+                  "single",
+                  "questions"
+                ],
+                "type": "choice"
+              },
+              "key": "kind"
+            },
+            {
+              "accepts": {
+                "default": "",
+                "type": "instant"
+              },
+              "key": "closes_at"
+            },
+            {
+              "accepts": {
+                "default": false,
+                "type": "boolean"
+              },
+              "key": "one_each"
+            },
+            {
+              "accepts": {
+                "default": false,
+                "type": "boolean"
+              },
+              "key": "answered_announcements"
+            },
+            {
+              "accepts": {
+                "default": 5,
+                "max": 20,
+                "min": 0,
+                "type": "integer"
+              },
+              "key": "max_files"
+            },
+            {
+              "accepts": {
+                "default": 50,
+                "max": 500,
+                "min": 1,
+                "type": "integer"
+              },
+              "key": "max_file_mb"
+            },
+            {
+              "accepts": {
+                "default": 0,
+                "max": 365,
+                "min": 0,
+                "type": "integer"
+              },
+              "key": "idle_days"
+            },
+            {
+              "accepts": {
+                "default": 0,
+                "max": 1000,
+                "min": 0,
+                "type": "integer"
+              },
+              "key": "limit_messages"
+            },
+            {
+              "accepts": {
+                "default": 24,
+                "max": 720,
+                "min": 1,
+                "type": "integer"
+              },
+              "key": "limit_hours"
+            }
+          ],
+          "summary": "Discussions, announcements, or questions everybody answers",
+          "tells_who_took_part": true
+        }
+      ],
+      "commands": [],
+      "condition_kinds": [],
+      "events": [
+        {
+          "audited": false,
+          "code": "activity_forum.message_written",
+          "fields": [
+            "module",
+            "course",
+            "discussion",
+            "message",
+            "account"
+          ],
+          "personal_fields": [
+            "account"
+          ],
+          "summary": "Somebody wrote a message in a forum",
+          "version": 1
+        },
+        {
+          "audited": true,
+          "code": "activity_forum.message_edited",
+          "fields": [
+            "module",
+            "course",
+            "discussion",
+            "message",
+            "account"
+          ],
+          "personal_fields": [
+            "account"
+          ],
+          "summary": "A message of a forum changed",
+          "version": 1
+        },
+        {
+          "audited": true,
+          "code": "activity_forum.message_deleted",
+          "fields": [
+            "module",
+            "course",
+            "discussion",
+            "message",
+            "account"
+          ],
+          "personal_fields": [
+            "account"
+          ],
+          "summary": "A message of a forum was deleted",
+          "version": 1
+        },
+        {
+          "audited": true,
+          "code": "activity_forum.discussion_deleted",
+          "fields": [
+            "module",
+            "course",
+            "discussion",
+            "account"
+          ],
+          "personal_fields": [
+            "account"
+          ],
+          "summary": "A discussion of a forum was deleted with its messages",
+          "version": 1
+        },
+        {
+          "audited": true,
+          "code": "activity_forum.discussion_changed",
+          "fields": [
+            "module",
+            "course",
+            "discussion",
+            "pinned",
+            "closed"
+          ],
+          "personal_fields": [],
+          "summary": "A discussion of a forum was put first, closed or opened again",
+          "version": 1
+        }
+      ],
+      "field_kinds": [],
+      "file_areas": [
+        {
+          "allowed_types": [
+            "*/*"
+          ],
+          "code": "activity_forum.files",
+          "max_size": 524288000,
+          "summary": "The files of the messages of a forum",
+          "upload_permission": "activity_forum.message.answer"
+        }
+      ],
+      "flags": [],
+      "jobs": [],
+      "menu_kinds": [],
+      "name": "activity_forum",
+      "notification_types": [],
+      "outlines": [],
+      "page_kinds": [],
+      "permissions": [
+        {
+          "code": "activity_forum.discussion.start",
+          "granted_by": [
+            "campus_administrator",
+            "course_creator",
+            "learner",
+            "manager",
+            "non_editing_teacher",
+            "platform_administrator",
+            "teacher"
+          ],
+          "kind": "write",
+          "lowest_scope": "activity",
+          "risks": []
+        },
+        {
+          "code": "activity_forum.discussion.lead",
+          "granted_by": [
+            "campus_administrator",
+            "course_creator",
+            "manager",
+            "non_editing_teacher",
+            "platform_administrator",
+            "teacher"
+          ],
+          "kind": "write",
+          "lowest_scope": "activity",
+          "risks": []
+        },
+        {
+          "code": "activity_forum.message.answer",
+          "granted_by": [
+            "campus_administrator",
+            "course_creator",
+            "learner",
+            "manager",
+            "non_editing_teacher",
+            "platform_administrator",
+            "teacher"
+          ],
+          "kind": "write",
+          "lowest_scope": "activity",
+          "risks": []
+        },
+        {
+          "code": "activity_forum.message.answer_privately",
+          "granted_by": [
+            "campus_administrator",
+            "course_creator",
+            "manager",
+            "non_editing_teacher",
+            "platform_administrator",
+            "teacher"
+          ],
+          "kind": "write",
+          "lowest_scope": "activity",
+          "risks": [
+            "personal_data"
+          ]
+        },
+        {
+          "code": "activity_forum.message.manage",
+          "granted_by": [
+            "campus_administrator",
+            "course_creator",
+            "manager",
+            "non_editing_teacher",
+            "platform_administrator",
+            "teacher"
+          ],
+          "kind": "write",
+          "lowest_scope": "activity",
+          "risks": [
+            "personal_data"
+          ]
+        },
+        {
+          "code": "activity_forum.discussion.pin",
+          "granted_by": [
+            "campus_administrator",
+            "course_creator",
+            "manager",
+            "non_editing_teacher",
+            "platform_administrator",
+            "teacher"
+          ],
+          "kind": "write",
+          "lowest_scope": "activity",
+          "risks": []
+        },
+        {
+          "code": "activity_forum.discussion.close",
+          "granted_by": [
+            "campus_administrator",
+            "course_creator",
+            "manager",
+            "non_editing_teacher",
+            "platform_administrator",
+            "teacher"
+          ],
+          "kind": "write",
+          "lowest_scope": "activity",
+          "risks": []
+        }
+      ],
+      "preferences": [],
+      "privacy_handlers": [
+        {
+          "code": "activity_forum.messages",
+          "purpose": "What the person wrote in the forums of their courses, and what they have read there"
+        }
+      ],
+      "progress_rules": [],
+      "reports": [],
+      "rule_actions": [],
+      "settings": [
+        {
+          "accepts": {
+            "default": 30,
+            "max": 10080,
+            "min": 0,
+            "type": "integer"
+          },
+          "key": "activity_forum.edit_minutes",
+          "levels": [
+            "platform",
+            "tenant",
+            "campus",
+            "category",
+            "course"
+          ],
+          "permission": "courses.course.update",
+          "restart_required": false,
+          "summary": "For how many minutes people may change or delete what they wrote in a forum; with 0, never"
+        }
+      ],
+      "summary": "Discussions of the people of a course",
       "terms": [],
       "widgets": []
     },

@@ -46,7 +46,7 @@ use sqlx::Row;
 
 use super::exception::own_values;
 use super::principal;
-use crate::{Activities, Module, ModuleId, Values, sql};
+use crate::{Activities, Module, ModuleId, ModuleState, Values, sql};
 
 /// A course module a person opened.
 #[derive(Debug, Clone)]
@@ -156,6 +156,55 @@ impl Activities {
             course,
             values,
         })
+    }
+
+    /// A course module of a type with its own dates, whoever asks, for what no person does: a job or a reaction to an event.
+    /// Whether somebody may open it is asked with [`Activities::opened`].
+    ///
+    /// # Errors
+    ///
+    /// `not_found` for one of another type or in the bin.
+    pub async fn of_itself(&self, id: ModuleId, type_code: &str) -> Result<Opened> {
+        let module = self.stored(id).await?;
+        if module.type_code != type_code || module.state != ModuleState::Active {
+            return Err(Error::not_found("activities.module_not_found"));
+        }
+        let course = self.courses.section(module.section).await?.course;
+        Ok(Opened {
+            values: own_values(&module),
+            module,
+            course,
+        })
+    }
+
+    /// The course modules of a type that are due inside a window for everybody or for whoever has an exception, whoever
+    /// asks, for a job that reminds of them.
+    ///
+    /// # Errors
+    ///
+    /// `unavailable` when the database fails.
+    pub async fn due_within(
+        &self,
+        type_code: &str,
+        (from, to): (Timestamp, Timestamp),
+    ) -> Result<Vec<ModuleId>> {
+        let ids: Vec<uuid::Uuid> = sqlx::query_scalar(sql(format!(
+            "select m.id from {} m left join {} s on s.course_module_id = m.id
+             where m.type_code = $1 and m.state = 'active'
+                 and (nullif(s.values ->> 'due_at', '')::timestamptz between $2 and $3
+                     or exists (select 1 from {} e where e.course_module_id = m.id and e.due_at between $2 and $3))
+             order by m.id",
+            self.table("course_module"),
+            self.table("module_setting"),
+            self.table("exception")
+        )))
+        .bind(type_code)
+        .bind(from.as_offset_date_time())
+        .bind(to.as_offset_date_time())
+        .fetch_all(self.db.pool())
+        .await
+        .map_err(kampus_db::classify)?;
+        Ok(ids.into_iter().map(ModuleId::from_uuid).collect())
     }
 
     /// Whose work an actor looks at, with a permission, in each of some course modules of a course: everyone's, or in

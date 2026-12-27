@@ -48,6 +48,7 @@ use sqlx::postgres::PgRow;
 use sqlx::{PgConnection, Row};
 use uuid::Uuid;
 
+use super::dates::own_dates;
 use super::files::OF_WORK;
 use super::rules::{self, Stand, closed, late};
 use super::store::{Kept, Placed, instant, known, number, state};
@@ -263,6 +264,8 @@ impl Assignments {
             .activities
             .effective_values_of_people(&opened.module, &accounts)
             .await?;
+        let mut own = self.activities.exceptions_of_people(id, &accounts).await?;
+        let manages = !own.is_empty() && self.moves_dates(actor, opened.module.scope).await?;
         let drafts = rules::of(&opened.module.settings).drafts;
         let items = found.people.into_iter().map(|person| {
             let key = person.account.as_uuid();
@@ -277,6 +280,7 @@ impl Assignments {
             };
             let handed_in_at = row.and_then(|row| instant(row, "handed_in_at"));
             let values = values.remove(&person.account).unwrap_or_default();
+            let own = own.remove(&person.account);
             Worker {
                 key,
                 account: person.account,
@@ -285,6 +289,10 @@ impl Assignments {
                 state,
                 handed_in_at,
                 late: state == Some(State::Submitted) && late(&values, handed_in_at),
+                due_at: values.due_at,
+                cutoff_at: values.cutoff_at,
+                dates_version: own.as_ref().map_or(0, |own| own.version),
+                own_dates: own.and_then(|own| own_dates(own, manages)),
                 files: shown.map_or(0, |row| row.get("files")),
                 words: shown.map_or(0, |row| i64::from(row.get::<i32, _>("words"))),
                 to_grade: waiting.contains(&key),
@@ -430,6 +438,12 @@ impl Assignments {
             .await?;
         let id = opened.module.id;
         let values = self.activities.effective_values(id, account).await?;
+        let own = self
+            .activities
+            .exceptions_of_people(id, &[account])
+            .await?
+            .remove(&account);
+        let manages = own.is_some() && self.moves_dates(actor, opened.module.scope).await?;
         let mut told = Reviewing {
             key: account.as_uuid(),
             person: Person {
@@ -441,6 +455,8 @@ impl Assignments {
             work: None,
             due_at: values.due_at,
             cutoff_at: values.cutoff_at,
+            dates_version: own.as_ref().map_or(0, |own| own.version),
+            own_dates: own.and_then(|own| own_dates(own, manages)),
             version: 0,
             mark: None,
             to_grade: false,

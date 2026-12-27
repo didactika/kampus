@@ -262,11 +262,22 @@ impl Activities {
         module: &Module,
         actor: Option<uuid::Uuid>,
     ) -> Result<()> {
-        let mut event = kampus_events::Publish::new(
-            code,
-            Some(module.id.as_uuid()),
-            json!({ "module": module.id, "section": module.section, "type": module.type_code }),
-        );
+        self.publish_with_in(conn, code, (module, json!({})), actor).await
+    }
+
+    /// Publishes an event about a course module that says something else, in the transaction of the change.
+    pub(crate) async fn publish_with_in(
+        &self,
+        conn: &mut PgConnection,
+        code: &str,
+        (module, more): (&Module, Value),
+        actor: Option<uuid::Uuid>,
+    ) -> Result<()> {
+        let mut told = json!({ "module": module.id, "section": module.section, "type": module.type_code });
+        if let (Some(told), Value::Object(more)) = (told.as_object_mut(), more) {
+            told.extend(more);
+        }
+        let mut event = kampus_events::Publish::new(code, Some(module.id.as_uuid()), told);
         event.scope = Some(module.scope.as_uuid());
         event.actor = actor;
         event.summary = Some(format!("{code} {}", module.id));

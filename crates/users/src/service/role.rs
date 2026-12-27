@@ -92,6 +92,7 @@ impl Users {
                 role: Some(role),
                 limit: Some(page.limit() + 1),
                 after,
+                ..GrantFilter::default()
             };
             let grants = self.access.grants_in(acting, scope, &filter).await?;
             after = grants.last().map(|g| g.id);

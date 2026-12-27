@@ -49,6 +49,7 @@ use super::files::{OF_GRADE, OF_WORK};
 use super::rules::{self, Stand, closed, is_of, may_take_back};
 use super::store::{Kept, Noted};
 use super::{MAX_TEXT, author, changed, once_each, person, sql};
+use crate::events::HANDED_IN;
 use crate::module::NAME;
 use crate::permissions::{GRADE, SUBMISSIONS_VIEW, SUBMIT};
 use crate::settings::campus;
@@ -222,6 +223,7 @@ impl Assignments {
             mine,
             counts,
             grades,
+            moves_dates: reviews && self.moves_dates(actor, scope).await?,
         })
     }
 
@@ -388,6 +390,7 @@ impl Assignments {
             self.note_in(&mut tx, submission, (What::HandedIn, me), Noted::default())
                 .await?;
             self.progress.notify_submission_in(&mut tx, id, me).await?;
+            self.publish_in(&mut tx, HANDED_IN, &opened, (me, me)).await?;
         }
         tx.commit().await.map_err(kampus_db::classify)?;
         self.found(actor, &opened, services).await

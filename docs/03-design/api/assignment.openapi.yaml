@@ -4,7 +4,7 @@ info:
   version: 0.1.0
   description: >-
     What a person hands in to an assignment, and how whoever teaches reads it, grades it and gives it back (RN-280 to
-    RN-296). An assignment is asked by its course module; whoever does not see it, signed in or not, reads that it is not
+    RN-298). An assignment is asked by its course module; whoever does not see it, signed in or not, reads that it is not
     there, and whoever may not open it yet is refused. Conventions of DEC-025 and DEC-026.
 paths:
   /api/v1/activity_assignment/assignments/{id}:
@@ -41,6 +41,9 @@ paths:
   /api/v1/activity_assignment/assignments/{id}/submissions/{work}/return:
     parameters: [{ $ref: '#/components/parameters/Id' }, { $ref: '#/components/parameters/Work' }]
     post: { summary: 'Give the work back to its author, who goes on with it (RN-291)', requestBody: { required: true, content: { application/json: { schema: { type: object, required: [work_version], properties: { work_version: { type: integer, description: The version of the work that was read }, note: { type: [string, 'null'], maxLength: 2000 } } } } } }, responses: { '200': { description: The work as it is now }, '403': { description: 'Not allowed, or their own work (own_work)' }, '404': { description: As reading it }, '409': { description: 'It is not handed in (nothing_to_return)' }, '412': { description: 'It is no longer the one they read (changed)' }, '422': { description: 'Too long (note_too_long)' } } }
+  /api/v1/activity_assignment/assignments/{id}/submissions/{work}/dates:
+    parameters: [{ $ref: '#/components/parameters/Id' }, { $ref: '#/components/parameters/Work' }, { $ref: '#/components/parameters/Version' }]
+    put: { summary: 'Give the person other dates than the assignment, close handing in for them or, with neither, leave them those of the assignment (RN-297). The version is `dates_version`, 0 when they have none of their own. Needs `activities.exception.manage`', requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/NewDates' } } } }, responses: { '200': { description: 'The work as it is now, with `own_dates` and `dates_version`' }, '403': { description: Not allowed }, '404': { description: As reading it }, '412': { description: 'Somebody else changed the dates meanwhile (changed)' }, '422': { description: 'The last moment is before the due date (dates_invalid)' } } }
 components:
   parameters:
     Id: { name: id, in: path, required: true, description: The course module, schema: { type: string, format: uuid } }
@@ -50,6 +53,7 @@ components:
     Saved: { type: object, properties: { text: { type: [string, 'null'] }, files: { type: array, maxItems: 50, items: { type: string, format: uuid } }, declared: { type: boolean }, hand_in: { type: boolean } } }
     Grading: { type: object, required: [work_version], properties: { work_version: { type: integer, description: 'The version of the work that was read, 0 when there was none to read' }, value: { type: [string, 'null'], description: A decimal number }, feedback: { type: [string, 'null'] }, files: { type: array, maxItems: 20, items: { type: string, format: uuid } } } }
     Quick: { type: object, required: [key, work_version, version], properties: { key: { type: string, format: uuid, description: 'What their work is asked for by' }, work_version: { type: integer, description: 'As the list gives it' }, version: { type: integer, description: 'That of the grade, 0 before there is one' }, value: { type: [string, 'null'], description: 'A decimal number; none takes the grade away' } } }
+    NewDates: { type: object, properties: { due_at: { type: [string, 'null'], format: date-time }, cutoff_at: { type: [string, 'null'], format: date-time, description: The last moment work is accepted }, closed: { type: boolean, description: Whether they can hand in nothing else from now on }, reason: { type: [string, 'null'], description: Read only by whoever may change the dates } } }
     Several: { type: object, required: [grades], properties: { grades: { type: array, maxItems: 100, items: { $ref: '#/components/schemas/Quick' } } } }
     Outcome: { type: object, properties: { key: { type: string, format: uuid }, version: { type: integer, description: The version of the grade now }, refused: { type: [string, 'null'], enum: [changed, own_work, unknown, out_of_range, locked, null] } } }
     Preview: { type: object, properties: { changes: { type: array, items: { type: object, properties: { key: { type: string, format: uuid }, name: { type: string }, work_version: { type: integer }, version: { type: integer }, before: { type: [string, 'null'] }, after: { type: string } } } }, same: { type: integer, description: How many lines change nothing }, problems: { type: array, items: { type: object, properties: { line: { type: integer }, what: { type: string, enum: [unknown, repeated, own_work, no_number, out_of_range] }, name: { type: string }, written: { type: string } } } } } }

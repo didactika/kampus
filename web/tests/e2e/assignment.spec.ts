@@ -188,3 +188,41 @@ test("a teacher grades several in the list and with a sheet, and takes the work 
   await expect(dialog).toHaveCount(0);
   await expect(page.getByRole("row", { name: new RegExp(cleo.name) }).getByText(tAccount("activity_assignment.grade.of", { value: "6", max: "10" }))).toBeVisible();
 });
+
+test("a teacher closes handing in for one person, and gives them more time from the list", async ({ page, undo, person }) => {
+  test.setTimeout(90_000);
+  const { course, name, add, address } = await furnished(page, undo);
+  const [ada, bea] = [await person("Ada"), await person("Bea")];
+  await enrol(page, await wayInto(page, undo, course, { name }), [ada.id, bea.id]);
+  const module = await add("activity_assignment", `Poem ${name}`, { hand_in: "text", max_grade: 10, due_at: "2090-01-15T09:00:00Z" });
+  await page.goto(address(module));
+  await page.getByRole("link", { name: tAccount("activity_assignment.submissions"), exact: true }).click();
+  const row = page.getByRole("row", { name: new RegExp(ada.name) });
+  const choose = async (key: string) => {
+    await row.getByRole("button", { name: tAccount("activity_assignment.actions.of", { name: ada.name }) }).click();
+    await page.getByRole("menuitem", { name: tAccount(key) }).click();
+  };
+  await choose("activity_assignment.dates.close");
+  await expect(row.getByText(tAccount("activity_assignment.own.closed"))).toBeVisible();
+  const send = ada.page.getByRole("button", { name: t("activity_assignment.hand_in"), exact: true });
+  await ada.page.goto(address(module));
+  await expect(ada.page.getByText(t("activity_assignment.closed.ended")).first()).toBeVisible();
+  await expect(send).toHaveCount(0);
+  await expectAccessible(page);
+
+  await choose("activity_assignment.dates.open.until");
+  const dialog = page.getByRole("dialog", { name: tAccount("activity_assignment.dates.title", { name: ada.name }) });
+  await expect(dialog.getByLabel(tAccount("activity_assignment.dates.due_at")), "the date they have now").toHaveValue(/^2090-01-15T/);
+  await dialog.getByLabel(tAccount("activity_assignment.dates.cutoff_at")).fill("2089-01-01T10:00");
+  await dialog.getByRole("button", { name: tAccount("activity_assignment.dates.save") }).click();
+  await expect(page.getByText(tAccount("activity_assignment.dates.invalid"))).toBeVisible();
+  await dialog.getByLabel(tAccount("activity_assignment.dates.cutoff_at")).fill("");
+  await dialog.getByLabel(tAccount("activity_assignment.dates.due_at")).fill("2091-02-20T10:00");
+  await expectAccessible(page);
+  await dialog.getByRole("button", { name: tAccount("activity_assignment.dates.save") }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(row.getByText(/2091/)).toBeVisible();
+  await ada.page.reload();
+  await expect(send).toBeVisible();
+  await expect(page.getByRole("row", { name: new RegExp(bea.name) }).getByText(/209[01]/)).toHaveCount(0);
+});

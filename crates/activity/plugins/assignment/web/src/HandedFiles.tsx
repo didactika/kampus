@@ -82,7 +82,7 @@ export function HandedFiles({ label, files, onRemove, seen = false }: HandedFile
                 onClick={() => (as ? setOpen(shown ? null : file.id) : void run(async () => void window.open(await signedUrl(file.id), "_blank", "noopener")))}
                 sx={{ flex: 1, minInlineSize: 0, justifyContent: "flex-start", gap: 1.5, textAlign: "start", borderRadius: "var(--k-shape-borderRadius)", "&:focus-visible": { outline: "2px solid var(--k-palette-primary-main)" } }}
               >
-                <FileThumbnail file={file.id} name="" size={40} />
+                <FileThumbnail file={file.id} type={file.media_type} name="" size={40} />
                 <Box sx={{ flex: 1, minInlineSize: 0 }}>
                   <Typography variant="body2" sx={{ fontWeight: 600, overflowWrap: "anywhere" }}>
                     {file.name}

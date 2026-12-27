@@ -37,9 +37,12 @@
 //! its `web/` folder renders it.
 
 pub mod db;
+pub mod events;
 pub mod http;
+pub mod jobs;
 pub mod model;
 pub mod module;
+pub mod observers;
 pub mod permissions;
 pub mod privacy;
 pub mod service;
@@ -47,8 +50,8 @@ pub mod settings;
 
 pub use model::{
     Around, Assignment, Change, Closed, Counts, Given, HandedInFile, Happened, Mark, Mine, Neighbour, Order,
-    Outcome, Person, Preview, Problem, Refused, Reviewing, Rules, Standing, State, What, Work, Worker,
-    Workers, Wrong,
+    Outcome, OwnDates, Person, Preview, Problem, Refused, Reviewing, Rules, Standing, State, What, Work,
+    Worker, Workers, Wrong,
 };
 pub use module::MODULE;
-pub use service::{Assignments, Listing};
+pub use service::{Assignments, Listing, NewDates};
